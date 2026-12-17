@@ -1,0 +1,741 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Ai-Bot</title><style>
+:root{color-scheme:dark}html,body{margin:0;min-height:100%;background:#080f20;color:#eef5ff;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}body{padding:14px 14px 92px;box-sizing:border-box}img{max-width:100%}button,a{touch-action:manipulation} .xw-page-title{max-width:1180px;margin:8px auto 16px;color:#dbeafe;font-weight:700;font-size:20px}
+</style><style>
+/* ===== AI BOT Widget - Floating Bot Head Only ===== */
+:root {
+  --bot-blue: #4A90D9;
+  --bot-blue-dark: #2C5F9E;
+  --bot-blue-light: #7BB3F0;
+  --bot-screen: #1A3A6C;
+  --chat-bg: #F5F7FA;
+  --chat-border: #E2E8F0;
+  --text-dark: #1E293B;
+  --text-mid: #475569;
+  --text-light: #64748B;
+  --white: #FFFFFF;
+  --hover-bg: #EDF2F7;
+}
+
+/* Bot Head Container - floating, no background */
+#ai-bot-trigger {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 60px;
+  height: 60px;
+  cursor: pointer;
+  z-index: 99998;
+  border: none;
+  background: transparent;
+  padding: 0;
+  outline: none;
+  transition: transform 0.2s ease, filter 0.2s ease;
+  filter: drop-shadow(0 4px 12px rgba(74, 144, 217, 0.35));
+}
+
+#ai-bot-trigger:hover {
+  transform: scale(1.08);
+  filter: drop-shadow(0 6px 18px rgba(74, 144, 217, 0.5));
+}
+
+#ai-bot-trigger:active {
+  transform: scale(0.95);
+}
+
+/* Bot Head SVG inside trigger */
+#ai-bot-trigger svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ===== Chat Panel ===== */
+#ai-bot-chat {
+  position: fixed;
+  bottom: 100px;
+  right: 24px;
+  width: 340px;
+  max-height: 520px;
+  background: var(--white);
+  border-radius: 16px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.08);
+  z-index: 99999;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  border: 1px solid var(--chat-border);
+}
+
+#ai-bot-chat.open {
+  display: flex;
+}
+
+/* Chat Header */
+.chat-header {
+  background: linear-gradient(135deg, var(--bot-blue) 0%, var(--bot-blue-dark) 100%);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chat-header-left svg {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.chat-header-info h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--white);
+  line-height: 1.2;
+}
+
+.chat-header-info span {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: 1.4;
+}
+
+.chat-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: var(--white);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  line-height: 1;
+  padding: 0;
+}
+
+.chat-close-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+/* Chat Body */
+.chat-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 0;
+  background: var(--chat-bg);
+}
+
+.chat-messages {
+  padding: 0 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-msg {
+  background: #E8F0FE;
+  border-radius: 12px 12px 12px 2px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text-dark);
+  max-width: 85%;
+  align-self: flex-start;
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+.chat-msg a {
+  color: var(--bot-blue-dark);
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.chat-msg-user {
+  background: var(--bot-blue);
+  color: #FFFFFF;
+  border-radius: 12px 12px 2px 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  max-width: 85%;
+  align-self: flex-end;
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+.chat-typing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text-light);
+  align-self: flex-start;
+  background: #E8F0FE;
+  border-radius: 12px 12px 12px 2px;
+}
+
+.chat-typing span {
+  width: 6px;
+  height: 6px;
+  background: var(--text-light);
+  border-radius: 50%;
+  animation: typing-bounce 1.4s infinite ease-in-out both;
+}
+
+.chat-typing span:nth-child(1) { animation-delay: 0s; }
+.chat-typing span:nth-child(2) { animation-delay: 0.2s; }
+.chat-typing span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typing-bounce {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.3; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+.chat-greeting {
+  padding: 8px 20px 4px;
+  font-size: 13px;
+  color: var(--text-mid);
+  margin: 0;
+}
+
+.chat-question-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px;
+}
+
+.chat-question-list li {
+  margin: 0;
+  padding: 0;
+}
+
+.chat-question-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 11px 16px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--text-dark);
+  text-align: left;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+  gap: 10px;
+  font-family: inherit;
+  line-height: 1.4;
+}
+
+.chat-question-btn:hover {
+  background: var(--hover-bg);
+}
+
+.chat-question-btn .q-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.chat-question-btn .q-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.q-icon-1 { background: #EEF2FF; color: #4F46E5; }
+.q-icon-2 { background: #FEF3C7; color: #D97706; }
+.q-icon-3 { background: #DCFCE7; color: #16A34A; }
+.q-icon-4 { background: #F3E8FF; color: #9333EA; }
+.q-icon-5 { background: #FCE7F3; color: #DB2777; }
+.q-icon-6 { background: #E0F2FE; color: #0284C7; }
+.q-icon-7 { background: #FFF7ED; color: #EA580C; }
+.q-icon-8 { background: #F1F5F9; color: #475569; }
+
+/* Chat Footer */
+.chat-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--chat-border);
+  background: var(--white);
+  flex-shrink: 0;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-input-row input {
+  flex: 1;
+  border: 1px solid var(--chat-border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  outline: none;
+  font-family: inherit;
+  color: var(--text-dark);
+  background: var(--chat-bg);
+  transition: border-color 0.2s;
+}
+
+.chat-input-row input:focus {
+  border-color: var(--bot-blue);
+}
+
+.chat-input-row input::placeholder {
+  color: var(--text-light);
+}
+
+.chat-send-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  background: var(--bot-blue);
+  color: var(--white);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.chat-send-btn:hover {
+  background: var(--bot-blue-dark);
+}
+
+/* Pulse animation for bot head */
+@keyframes bot-pulse {
+  0%, 100% { filter: drop-shadow(0 4px 12px rgba(74, 144, 217, 0.35)); }
+  50% { filter: drop-shadow(0 4px 20px rgba(74, 144, 217, 0.6)); }
+}
+
+#ai-bot-trigger.idle {
+  animation: bot-pulse 2.5s ease-in-out infinite;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 480px) {
+  #ai-bot-chat {
+    width: calc(100vw - 32px);
+    right: 16px;
+    bottom: 88px;
+    max-height: 60vh;
+  }
+  #ai-bot-trigger {
+    right: 16px;
+    bottom: 20px;
+    width: 52px;
+    height: 52px;
+  }
+}
+</style></head><body><button aria-label="Open AI Chat" class="idle" id="ai-bot-trigger" title="AI Assistant">
+<svg viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- Eye glow -->
+<filter height="260%" id="eye-glow" width="260%" x="-80%" y="-80%">
+<fegaussianblur result="blur" stddeviation="4"></fegaussianblur>
+<femerge>
+<femergenode in="blur"></femergenode>
+<femergenode in="blur"></femergenode>
+<femergenode in="SourceGraphic"></femergenode>
+</femerge>
+</filter>
+<!-- Screen rainbow border gradient -->
+<lineargradient id="rainbow-border" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#FF00FF"></stop>
+<stop offset="20%" stop-color="#6B00FF"></stop>
+<stop offset="40%" stop-color="#0055FF"></stop>
+<stop offset="60%" stop-color="#00CCFF"></stop>
+<stop offset="80%" stop-color="#00FFAA"></stop>
+<stop offset="100%" stop-color="#AA00FF"></stop>
+</lineargradient>
+<!-- Head shadow for 3D effect -->
+<radialgradient cx="40%" cy="35%" id="head-shine" r="55%">
+<stop offset="0%" stop-color="#FFFFFF"></stop>
+<stop offset="70%" stop-color="#F8FAFC"></stop>
+<stop offset="100%" stop-color="#E8ECF0"></stop>
+</radialgradient>
+</defs>
+<!-- Head body - perfect circle, white with subtle gradient -->
+<circle cx="60" cy="60" fill="url(#head-shine)" r="54" stroke="#D0D8E0" stroke-width="1.5"></circle>
+<!-- Screen - dark rounded rect with rainbow glowing border -->
+<rect fill="#0A0A14" height="38" rx="19" stroke="url(#rainbow-border)" stroke-width="3" width="88" x="16" y="42"></rect>
+<!-- Screen outer glow -->
+<rect fill="none" height="38" opacity="0.3" rx="19" stroke="url(#rainbow-border)" stroke-width="6" width="88" x="16" y="42"></rect>
+<!-- Eyes - blue glowing circles -->
+<circle cx="40" cy="61" fill="#00BFFF" filter="url(#eye-glow)" r="13"></circle>
+<circle cx="80" cy="61" fill="#00BFFF" filter="url(#eye-glow)" r="13"></circle>
+</svg>
+</button>
+<div id="ai-bot-chat">
+<!-- Header -->
+<div class="chat-header">
+<div class="chat-header-left">
+<svg style="width:36px;height:36px;" viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<filter height="260%" id="eye-glow-h" width="260%" x="-80%" y="-80%">
+<fegaussianblur result="blur" stddeviation="3.5"></fegaussianblur>
+<femerge>
+<femergenode in="blur"></femergenode>
+<femergenode in="blur"></femergenode>
+<femergenode in="SourceGraphic"></femergenode>
+</femerge>
+</filter>
+<lineargradient id="rainbow-border-h" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="rgba(255,0,255,0.9)"></stop>
+<stop offset="20%" stop-color="rgba(107,0,255,0.9)"></stop>
+<stop offset="40%" stop-color="rgba(0,85,255,0.9)"></stop>
+<stop offset="60%" stop-color="rgba(0,204,255,0.9)"></stop>
+<stop offset="80%" stop-color="rgba(0,255,170,0.9)"></stop>
+<stop offset="100%" stop-color="rgba(170,0,255,0.9)"></stop>
+</lineargradient>
+</defs>
+<circle cx="60" cy="60" fill="rgba(255,255,255,0.95)" r="54" stroke="rgba(255,255,255,0.5)" stroke-width="1.5"></circle>
+<rect fill="rgba(255,255,255,0.08)" height="38" rx="19" stroke="url(#rainbow-border-h)" stroke-width="3" width="88" x="16" y="42"></rect>
+<rect fill="none" height="38" opacity="0.25" rx="19" stroke="url(#rainbow-border-h)" stroke-width="6" width="88" x="16" y="42"></rect>
+<circle cx="40" cy="61" fill="#00BFFF" filter="url(#eye-glow-h)" r="13"></circle>
+<circle cx="80" cy="61" fill="#00BFFF" filter="url(#eye-glow-h)" r="13"></circle>
+</svg>
+<div class="chat-header-info">
+<h3>AI Assistant</h3>
+<span>Online · How can I help?</span>
+</div>
+</div>
+<button aria-label="Close chat" class="chat-close-btn" id="chat-close">×</button>
+</div>
+<!-- Body -->
+<div class="chat-body">
+<ul class="chat-question-list">
+<li><button class="chat-question-btn" data-answer='On the homepage, users can first obtain the address of the currency they want to deposit into. After clicking on the currency they want to deposit into, they can click "Receive," which will display the wallet address. Click "Copy" (when submitting, you must enter the obtained currency wallet address in the "wallet address" field).'><span class="q-icon"><img alt="Deposit" src="https://i.pinimg.com/1200x/ea/93/7b/ea937b7a36da395955cac7a961c74a1d.jpg"/></span>How to Deposit</button></li>
+<li><button class="chat-question-btn" data-answer='Before withdrawing, please ensure you have sufficient funds. After selecting the currency you wish to withdraw, enter the amount (USDT). The corresponding amount will be automatically displayed. First-time users must create a withdrawal password. After creating the password, click "Forgot Password" and then change your password. After changing it, click "Confirm Withdrawal Password." Next, enter your wallet address (you must click "Confirm Wallet Address"). After confirmation, the order number and H1N1 number will be displayed (you can copy and save or take a screenshot). You can view your withdrawal records in "View Withdrawal Records'><span class="q-icon"><img alt="Withdraw" src="https://i.pinimg.com/736x/d5/18/32/d518328d2aa38a99cfb9f91ac8736883.jpg"/></span>How to Withdraw</button></li>
+<li><button class="chat-question-btn" data-answer='Before purchasing, you must ensure your account balance is sufficient. Once you have sufficient funds, you can select the cryptocurrency you wish to purchase. Transaction durations are as follows: 30 seconds (41%), 60 seconds (72%), 120 seconds (95%), and 180 seconds (100%). After clicking "Trade," your profit and cryptocurrency balance will increase according to the selected duration. After successful completion, you will need to wait for the selected duration to settle. Two options are provided: View transaction history (order history) and cryptocurrency holdings (this will display the purchased cryptocurrency; to sell cryptocurrency, you must first hold it before using the "Sell" function to convert it into cash).'><span class="q-icon"><img alt="Trade" src="https://i.pinimg.com/736x/e3/c9/2e/e3c92e54b1062ddbce1851911d61e490.jpg"/></span>How to Trade</button></li>
+<li><button class="chat-question-btn" data-answer="There are 6 different terms: 1 day/2 days/3 days/7 days/10 days/20 days. Each term has a minimum deposit and a corresponding interest rate. After clicking on a term, users can start depositing and earning interest. (*Note: Users must complete the deposit within 180 seconds, otherwise the order will be automatically cancelled.) The minimum deposit + one day's interest rate = the total amount. The amount spent on the term will be displayed in the term's total amount, not in the total amount displayed on the homepage."><span class="q-icon"><img alt="Plan" src="https://i.pinimg.com/736x/49/94/6a/49946a1e7b2f109ab9ae8b2629053c24.jpg"/></span>How to Invest in PLAN</button></li>
+<li><button class="chat-question-btn" data-answer='You can only exchange the currencies you own for USDT. The currency amount will be automatically calculated in USDT, but you need to click the "Confirm" button to complete the exchange (you can view the amount on the homepage).'><span class="q-icon"><img alt="Swap" src="https://i.pinimg.com/736x/9a/51/be/9a51be8f1985cfe7a8d3c7357ab19382.jpg"/></span>How to Swap</button></li>
+<li><button class="chat-question-btn" data-answer="Loan program, minimum loan amount from 1,000 USDT to 1,000,000 USDT, minimum daily interest rate of 0.16%. A minimum deposit is required before application. Applicants need to submit photos of the front and back of their ID card, and a photo of themselves holding their ID card for verification. Application is pending approval."><span class="q-icon"><img alt="Loan" src="https://i.pinimg.com/736x/69/fa/13/69fa13878a50956097c617f01b926012.jpg"/></span>How to Loan</button></li>
+<li><button class="chat-question-btn" data-answer='On the homepage, users can first obtain the address of the currency they want to deposit into. After clicking on the currency they want to deposit into, they can click "Receive," which will display the wallet address. Click "Copy" (when submitting, you must enter the obtained currency wallet address in the "wallet address" field).'><span class="q-icon q-icon-7">📍</span>How to Get Deposit Address</button></li>
+<li><button class="chat-question-btn" data-answer="Yes, there is a newcomer bonus🎁. The bonus amount is random, and you can get up to $25 USD.🎉"><span class="q-icon q-icon-5">🎁</span>Do new users get a newcomer bonus🎁?</button></li>
+<li><button class="chat-question-btn" data-answer="Yes, there is a daily check-in bonus🎁 . You can view the specific details by clicking on the top right corner of your 👤profile avatar to check the daily check-in bonus."><span class="q-icon q-icon-6">📅</span>Does the X-Wallet platform have a daily check-in bonus🎁?</button></li>
+<li><button class="chat-question-btn" data-answer="As long as you check in for 7 consecutive days, you can get a free lucky spin game, and the winning amount will be automatically added to your account."><span class="q-icon q-icon-3">🎡</span>What happens after 7 consecutive days of daily check-ins?</button></li>
+<li><button class="chat-question-btn" data-link="https://t.me/nexbitsafebot"><span class="q-icon q-icon-1">🤖</span>AI BOT</button></li>
+<li><button class="chat-question-btn" data-link="https://t.me/xwallettonlineservice"><span class="q-icon q-icon-8">💬</span>Contact Live Support</button></li>
+</ul>
+<div class="chat-messages" id="chat-messages">
+<div class="chat-msg">Hello! Welcome to X-Wallet AI BOT. How may I help you?</div>
+</div>
+</div>
+<!-- Footer -->
+<div class="chat-footer">
+<div class="chat-input-row">
+<input aria-label="Chat input" id="chat-input" placeholder="Type your message..." type="text"/>
+<button aria-label="Send message" class="chat-send-btn" id="chat-send">
+<svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewbox="0 0 24 24" width="18">
+<line x1="22" x2="11" y1="2" y2="13"></line>
+<polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+</svg>
+</button>
+</div>
+</div>
+</div><script>
+(function() {
+  const trigger = document.getElementById('ai-bot-trigger');
+  const chat = document.getElementById('ai-bot-chat');
+  const closeBtn = document.getElementById('chat-close');
+  const sendBtn = document.getElementById('chat-send');
+  const input = document.getElementById('chat-input');
+  const questionBtns = document.querySelectorAll('.chat-question-btn');
+
+  function openChat() {
+    chat.classList.add('open');
+    trigger.classList.remove('idle');
+    requestAnimationFrame(function() {
+      scrollToBottom();
+    });
+  }
+
+  function closeChat() {
+    chat.classList.remove('open');
+    trigger.classList.add('idle');
+  }
+
+  function toggleChat() {
+    if (chat.classList.contains('open')) {
+      closeChat();
+    } else {
+      openChat();
+    }
+  }
+
+  const msgDiv = document.getElementById('chat-messages');
+  const chatBody = document.querySelector('.chat-body');
+
+  function scrollToBottom() {
+    chatBody.scrollTop = chatBody.scrollHeight;
+  }
+
+  function addMessage(text, type) {
+    const bubble = document.createElement('div');
+    bubble.className = type === 'user' ? 'chat-msg-user' : 'chat-msg';
+    if (type === 'bot' && /https?:\/\/\S+/.test(text)) {
+      bubble.innerHTML = text.replace(/(https?:\/\/\S+)/g, '<a href="$1" target="_blank">$1</a>');
+    } else {
+      bubble.textContent = text;
+    }
+    msgDiv.appendChild(bubble);
+    scrollToBottom();
+  }
+
+  function addLinkBubble(text, link) {
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-msg';
+    bubble.innerHTML = text + ': <a href="' + link + '" target="_blank">' + link + '</a>';
+    msgDiv.appendChild(bubble);
+    scrollToBottom();
+  }
+
+  function showTyping() {
+    const typing = document.createElement('div');
+    typing.className = 'chat-typing';
+    typing.id = 'typing-indicator';
+    typing.innerHTML = '<span></span><span></span><span></span>';
+    msgDiv.appendChild(typing);
+    scrollToBottom();
+  }
+
+  function removeTyping() {
+    const typing = document.getElementById('typing-indicator');
+    if (typing) typing.remove();
+  }
+
+  function getBotResponse(userMsg) {
+    const msg = userMsg.toLowerCase();
+    // Link requests — must be checked first so "充值链接" doesn't get caught by Deposit handler
+    if (msg.includes('link') || msg.includes('链接') || msg.includes('url') || msg.includes('网址') || (msg.includes('地址') && msg.includes('链接'))) {
+      if (msg.includes('bot') || msg.includes('ai bot') || msg.includes('机器人')) {
+        return "AI BOT: https://t.me/nexbitsafebot";
+      }
+      if (msg.includes('support') || msg.includes('客服') || msg.includes('contact') || msg.includes('live')) {
+        return "Contact Live Support: https://t.me/xwallettonlineservice";
+      }
+      if (msg.includes('deposit') || msg.includes('充值') || msg.includes('入金')) {
+        return "Deposit tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('withdraw') || msg.includes('提现') || msg.includes('出金') || msg.includes('提款')) {
+        return "Withdraw tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('trade') || msg.includes('交易')) {
+        return "Trade tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('swap') || msg.includes('兑换')) {
+        return "Swap tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('plan') || msg.includes('投资')) {
+        return "PLAN tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('loan') || msg.includes('借') || msg.includes('贷')) {
+        return "Loan tutorial: /wallet.htmltutorial";
+      }
+      return "All links:\nTutorial: /wallet.htmltutorial\nAI BOT: https://t.me/nexbitsafebot\nSupport: https://t.me/xwallettonlineservice";
+    }
+    // Deposit / Withdraw
+    if (msg.includes('deposit') || msg.includes('充值') || msg.includes('入金')) {
+      return "To deposit funds, please visit the tutorial page: /wallet.htmltutorial";
+    }
+    if (msg.includes('withdraw') || msg.includes('提现') || msg.includes('出金') || msg.includes('提款')) {
+      return "To withdraw funds, navigate to the Withdraw section: /wallet.htmltutorial";
+    }
+    // Trade / Swap
+    if (msg.includes('trade') || msg.includes('交易')) {
+      return "Trading tutorial: /wallet.htmltutorial";
+    }
+    if (msg.includes('swap') || msg.includes('兑换') || msg.includes('交换')) {
+      return "Swap tutorial: /wallet.htmltutorial";
+    }
+    // PLAN
+    if (msg.includes('plan') || msg.includes('投资') || msg.includes('invest')) {
+      return "PLAN investment guide: /wallet.htmltutorial";
+    }
+    // Loan
+    if (msg.includes('loan') || msg.includes('借') || msg.includes('贷')) {
+      return "Loan guide: /wallet.htmltutorial";
+    }
+    // Address
+    if (msg.includes('address') || msg.includes('地址') || msg.includes('钱包')) {
+      return "Deposit address guide: /wallet.htmltutorial";
+    }
+    // Newcomer bonus
+    if (msg.includes('newcomer') || msg.includes('bonus') || msg.includes('新人') || msg.includes('奖励')) {
+      return "Yes, there is a newcomer bonus🎁. The bonus amount is random, and you can get up to $25 USD.🎉";
+    }
+    // Daily check-in
+    if (msg.includes('check-in') || msg.includes('checkin') || msg.includes('签到') || msg.includes('daily')) {
+      return "Yes, there is a daily check-in bonus🎁. You can view the specific details by clicking on the top right corner of your 👤profile avatar to check the daily check-in bonus.";
+    }
+    // 7 consecutive days
+    if (msg.includes('consecutive') || msg.includes('7 days') || msg.includes('连续') || msg.includes('lucky spin')) {
+      return "As long as you check in for 7 consecutive days, you can get a free lucky spin game, and the winning amount will be automatically added to your account.";
+    }
+    // Support / Help
+    if (msg.includes('support') || msg.includes('help') || msg.includes('客服') || msg.includes('帮助') || msg.includes('contact')) {
+      return "Contact Live Support: https://t.me/xwallettonlineservice";
+    }
+    // Greeting
+    if (msg.includes('hello') || msg.includes('hi') || msg.includes('hey') || msg.includes('你好') || msg.includes('您好')) {
+      return "Hello! I'm the X-Wallet AI assistant. How can I help you today? You can ask me about deposits, withdrawals, trading, PLAN investments, loans, or anything else.";
+    }
+    // Thanks
+    if (msg.includes('thank') || msg.includes('thanks') || msg.includes('谢谢') || msg.includes('感谢')) {
+      return "You're welcome! Is there anything else I can help you with?";
+    }
+    // Price / Market
+    if (msg.includes('price') || msg.includes('价格') || msg.includes('market') || msg.includes('行情')) {
+      return "For real-time prices and market data, please check the Trading section on our platform. Market conditions change rapidly, so always verify before making decisions.";
+    }
+    // Security
+    if (msg.includes('security') || msg.includes('安全') || msg.includes('2fa') || msg.includes('verify')) {
+      return "Security is our top priority. We recommend enabling 2FA, using strong passwords, and never sharing your private keys. For account security tips, check our platform guides.";
+    }
+    // Fee
+    if (msg.includes('fee') || msg.includes('手续费') || msg.includes('费用') || msg.includes('gas')) {
+      return "Fees vary by transaction type. Deposit fees, withdrawal fees, trading fees, and network gas fees are all transparently displayed before you confirm any transaction.";
+    }
+    // Default
+    const defaults = [
+      "I'm here to help with X-Wallet related questions. You can ask about deposits, withdrawals, trading, PLAN investments, loans, or click one of the options above.",
+      "That's a good question. For the most accurate information, you can check our tutorial pages or contact live support for personalized assistance.",
+      "I'd recommend checking the tutorial links above for detailed guides on that topic. If you need further help, our support team is available via Telegram.",
+      "Let me help you with that. Could you provide more details about what you're looking for? In the meantime, feel free to browse the quick-access options above.",
+      "I understand your question. While I can provide general guidance, for specific account-related inquiries, please use 'Contact Live Support' for direct assistance."
+    ];
+    return defaults[Math.floor(Math.random() * defaults.length)];
+  }
+
+  function handleQuestion(btn) {
+    const text = btn.textContent.trim();
+    const answer = btn.getAttribute('data-answer');
+    if (answer) {
+      addMessage(answer, 'bot');
+      return;
+    }
+    const link = btn.getAttribute('data-link');
+    if (!link) return;
+    addLinkBubble(text, link);
+  }
+
+  function handleSend() {
+    const msg = input.value.trim();
+    if (!msg) return;
+    // Show user message
+    addMessage(msg, 'user');
+    input.value = '';
+    // Show typing indicator
+    showTyping();
+    // Simulate AI response delay
+    setTimeout(function() {
+      removeTyping();
+      addMessage(getBotResponse(msg), 'bot');
+    }, 800 + Math.random() * 1200);
+  }
+
+  trigger.addEventListener('click', toggleChat);
+  closeBtn.addEventListener('click', closeChat);
+
+  questionBtns.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      handleQuestion(btn);
+    });
+  });
+
+  sendBtn.addEventListener('click', handleSend);
+  input.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') handleSend();
+  });
+
+  // Close on Escape
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && chat.classList.contains('open')) {
+      closeChat();
+    }
+  });
+
+  // Close when clicking outside
+  document.addEventListener('click', function(e) {
+    if (chat.classList.contains('open') &&
+        !chat.contains(e.target) &&
+        !trigger.contains(e.target)) {
+      closeChat();
+    }
+  });
+})();
+
+/* =========================================================
+   锁屏感知：应用锁屏时隐藏机器人，解锁后恢复显示
+========================================================= */
+(function() {
+  const trigger = document.getElementById('ai-bot-trigger');
+  const chat = document.getElementById('ai-bot-chat');
+  if (!trigger || !chat) return;
+
+  function isAppLocked() {
+    // 锁屏遮罩元素可见（display:flex / block）
+    const lockUI = document.getElementById('lock-screen-ui');
+    if (lockUI) {
+      const inline = (lockUI.style && lockUI.style.display) || '';
+      if (inline === 'flex' || inline === 'block') return true;
+      try {
+        const cs = window.getComputedStyle(lockUI);
+        if (cs && (cs.display === 'flex' || cs.display === 'block')) return true;
+      } catch (e) {}
+    }
+    // body 处于锁屏状态
+    if (document.body && document.body.classList.contains('locked-state')) return true;
+    return false;
+  }
+
+  function syncLockState() {
+    if (isAppLocked()) {
+      trigger.style.display = 'none';
+      chat.classList.remove('open');
+      chat.style.display = 'none';
+    } else {
+      trigger.style.display = '';
+      chat.style.display = '';
+    }
+  }
+
+  // 初始同步
+  syncLockState();
+
+  // 监听锁屏遮罩与 body 状态变化
+  const observer = new MutationObserver(syncLockState);
+  if (document.body) {
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+      subtree: true
+    });
+  }
+
+  // 定时兜底：应对动态渲染等场景
+  setInterval(syncLockState, 800);
+})();
+</script></body></html>

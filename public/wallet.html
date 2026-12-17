@@ -25,7 +25,7 @@
 </script>
 
 </head>
-<body class="locked-state">
+<body class="xw-app-body">
 
 
 <div id="splash-screen" style="position:fixed; top:0; left:0; width:100%; height:100%; background:#0d1117 url('https://i.pinimg.com/736x/1b/de/19/1bde19cfd18a1dbd342dd9b5e1bfab77.jpg') center/cover no-repeat; z-index:9999999; display:flex; flex-direction:column; align-items:center; padding-top:25vh; transition: opacity 0.5s ease;">
@@ -162,6 +162,9 @@ function closeMainMenuOnOutside() {
 
 </script>
 <div class="nexbit-wallet">
+<div id="xw-app-shell"><div id="xw-app-topbar"><a href="/" class="xw-brand">✕ X-WALLET</a><div class="xw-desktop-links"><button data-page="dashboard">Overview</button><button data-page="deposit">Deposit</button><button data-page="withdraw">Withdraw</button><button data-page="trade">Trade</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="plan">Plan</button><button data-page="market">Markets</button><button data-page="faq">FAQ</button></div></div><iframe id="xw-app-frame" title="X-Wallet application" src="/pages/dashboard.html"></iframe><div id="xw-more-menu"><button data-page="withdraw">Withdraw</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="plan">Plan</button><button data-page="faq">FAQ & Help</button></div><nav id="xw-app-bottom"><button data-page="dashboard"><b>⌂</b>Home</button><button data-page="market"><b>◈</b>Markets</button><button data-page="trade"><b>↗</b>Trade</button><button data-page="deposit"><b>＋</b>Deposit</button><button type="button" id="xw-more-toggle"><b>•••</b>More</button></nav></div><style>
+html,body.xw-app-body{margin:0!important;background:#080f20!important;color:#edf5ff!important;min-height:100%;overflow-x:hidden!important}#xw-app-shell{position:relative;min-height:100vh;background:#080f20;color:#edf5ff;padding-top:72px;padding-bottom:82px;box-sizing:border-box}#xw-app-topbar{height:62px;position:fixed;top:0;left:0;right:0;z-index:999980;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:rgba(8,15,32,.96);border-bottom:1px solid #233453;backdrop-filter:blur(18px)}.xw-brand{color:#fff;text-decoration:none;font-weight:800;letter-spacing:.08em}.xw-desktop-links{display:flex;gap:7px;flex-wrap:wrap}.xw-desktop-links button{background:transparent;border:0;color:#b9cbe4;padding:9px 10px;border-radius:8px;cursor:pointer}.xw-desktop-links button:hover{background:#142642;color:#fff}#xw-app-frame{display:block;width:100%;height:calc(100vh - 154px);min-height:850px;border:0;background:#080f20}#xw-app-bottom{position:fixed;bottom:0;left:0;right:0;z-index:999990;display:none;align-items:center;justify-content:space-around;gap:2px;padding:8px 4px calc(8px + env(safe-area-inset-bottom));background:rgba(7,14,29,.97);border-top:1px solid #263c60;backdrop-filter:blur(18px)}#xw-app-bottom button{border:0;background:transparent;color:#a9bdd8;display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;gap:4px;font-size:10px;cursor:pointer}#xw-app-bottom b{font-size:18px;color:#4db8ff}#xw-more-menu{display:none;position:fixed;right:10px;bottom:76px;z-index:999991;min-width:160px;padding:8px;background:#101d34;border:1px solid #2b4368;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.4)}#xw-more-menu.open{display:grid;gap:4px}#xw-more-menu button{background:transparent;border:0;color:#dbeafe;text-align:left;padding:11px 13px;border-radius:8px;font-size:13px}#xw-more-menu button:hover{background:#1c3152}#xw-app-bottom button.active{color:#fff}#xw-app-bottom button.active b{color:#22c4ff}@media(max-width:850px){#xw-app-topbar{height:54px;padding:0 14px}.xw-desktop-links{display:none}#xw-app-shell{padding-top:54px;padding-bottom:80px}#xw-app-frame{height:calc(100vh - 134px);min-height:760px}#xw-app-bottom{display:flex}} 
+</style><script>(function(){const frame=document.getElementById('xw-app-frame');const routes={dashboard:'/pages/dashboard.html',deposit:'/pages/deposit.html',withdraw:'/pages/withdraw.html',trade:'/pages/trade.html',swap:'/pages/swap.html',loan:'/pages/loan.html',plan:'/pages/plan.html',market:'/pages/market.html',faq:'/pages/faq.html'};function go(p){if(routes[p]){frame.src=routes[p];document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));history.replaceState(null,'','/wallet.html?view='+p)}}document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{go(b.dataset.page);document.getElementById('xw-more-menu').classList.remove('open')}));const moreToggle=document.getElementById('xw-more-toggle');if(moreToggle)moreToggle.addEventListener('click',()=>document.getElementById('xw-more-menu').classList.toggle('open'));document.addEventListener('click',e=>{if(!e.target.closest('#xw-more-menu')&&!e.target.closest('#xw-more-toggle'))document.getElementById('xw-more-menu').classList.remove('open')});const initial=new URLSearchParams(location.search).get('view');if(initial)go(initial);})();</script>
 <div id="custom-header-user">
     <div class="header-trigger" onclick="toggleMainMenu()">
         <img id="header-avatar-img" class="header-avatar-circle" src="https://img.icons8.com/windows/32/ffffff/user-male-circle.png" alt="avatar">
@@ -610,7 +613,7 @@ alt="QR Code">
 
     // Invitation Link（固定域名，链接带上级用户ID ref 参数）
     const inviteLink =
-        "https://www.aifuturetrade.com/home?ref="
+        (location.origin + "/wallet.html?ref=")
         + encodeURIComponent(uid);
 
     const inviteLinkEl =
@@ -2490,7 +2493,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!uid) return;
 
     const inviteLink =
-        "https://www.aifuturetrade.com/home?ref="
+        (location.origin + "/wallet.html?ref=")
         + encodeURIComponent(uid);
 
     const codeEl =
@@ -4537,7 +4540,7 @@ function closeReferralRewards(){
     function connectWebSocket() {
         if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
         try {
-            ws = new WebSocket('wss://nexbitsafe.com/ws/prices');
+            ws = new WebSocket(('wss://' + location.host + '/ws/prices'));
 
             ws.onopen = function() {
                 console.log('[WS] Price feed connected');
