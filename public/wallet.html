@@ -166,13 +166,22 @@ function closeMainMenuOnOutside() {
 <div id="xw-app-topbar">
   <a href="/wallet.html?view=wallet" class="xw-brand" aria-label="X-Wallet home"><span class="xw-logo-mark">X</span><span class="xw-brand-word">X-WALLET</span></a>
   <nav class="xw-desktop-links" aria-label="Wallet navigation">
-    <button data-page="wallet">Wallet</button><button data-page="market">Market</button><button data-page="deposit">Deposit</button><button data-page="trade">Trade</button><button data-page="plan">Plan</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="withdraw">Withdraw</button><button data-page="faq">FAQ</button>
+    <a class="xw-home-link" href="/" aria-label="Home">Home</a><button data-page="wallet">Wallet</button><button data-page="market">Market</button><button data-page="deposit">Deposit</button><button data-page="trade">Trade</button><button data-page="plan">Plan</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="withdraw">Withdraw</button><button data-page="faq">FAQ</button>
   </nav>
 </div>
 <iframe id="xw-app-frame" title="X-Wallet application" src="/pages/dashboard.html"></iframe>
 <div id="xw-more-menu" aria-label="More wallet pages"><button data-page="plan">Plan</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="withdraw">Withdraw</button><button data-page="faq">FAQ & Help</button></div>
-<nav id="xw-app-bottom" aria-label="Mobile wallet navigation"><button data-page="wallet"><b>⌂</b><span>Wallet</span></button><button data-page="market"><b>◈</b><span>Market</span></button><button data-page="deposit"><b>＋</b><span>Deposit</span></button><button data-page="trade"><b>↗</b><span>Trade</span></button><button type="button" id="xw-more-toggle"><b>•••</b><span>More</span></button></nav>
-</div><style id="xw-shell-layout-v3"></style><script>
+<nav id="xw-app-bottom" aria-label="Mobile wallet navigation"><a class="xw-mobile-home" href="/" aria-label="Home"><b>⌂</b><span>Home</span></a><button data-page="wallet"><b>⌂</b><span>Wallet</span></button><button data-page="market"><b>◈</b><span>Market</span></button><button data-page="deposit"><b>＋</b><span>Deposit</span></button><button data-page="trade"><b>↗</b><span>Trade</span></button><button type="button" id="xw-more-toggle"><b>•••</b><span>More</span></button></nav>
+</div><style id="xw-shell-layout-v4">
+.xw-home-link,.xw-mobile-home{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#dcecff;text-decoration:none;font-weight:700;white-space:nowrap;border-radius:9px;padding:8px 10px;line-height:1}
+.xw-home-link:hover,.xw-mobile-home:hover{background:#172a46;color:#35c8ff}
+.xw-mobile-home{display:none}
+#xw-app-topbar{gap:10px;min-width:0}
+.xw-desktop-links{min-width:0;flex-wrap:nowrap;gap:clamp(5px,.7vw,13px)}
+.xw-desktop-links button{white-space:nowrap}
+.lr-overlay-close{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;left:max(12px,env(safe-area-inset-left))!important;z-index:2147483647!important;display:flex!important;align-items:center;justify-content:center;min-width:42px;min-height:42px;padding:8px 14px!important;background:#172a46!important;border:1px solid #39bfff!important;color:#fff!important;box-shadow:0 4px 18px #0009!important}
+@media(max-width:900px){.xw-home-link{display:none}.xw-mobile-home{display:flex;flex:1 1 0;min-width:0;flex-direction:column;padding:5px 2px;font-size:10px}#xw-app-bottom{display:flex;gap:2px}#xw-app-bottom button{flex:1 1 0;min-width:0}}
+</style><script>
 (function(){
   const frame=document.getElementById('xw-app-frame');
   const menu=document.getElementById('xw-more-menu');

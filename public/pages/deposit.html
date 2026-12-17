@@ -287,7 +287,23 @@ input::-webkit-input-placeholder {
 }
 .center-toast-box .toast-btn:hover { background: rgba(0,210,255,0.2); }
 @keyframes toastFadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style></head><body><div class="notice-bar">
+</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
+<style id="xw-deposit-layout-v4">
+html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f20!important}
+.app-container{width:100%!important;display:flex!important;justify-content:center!important;padding:18px 14px 90px!important;box-sizing:border-box!important}
+.app-container>.container{width:min(100%,760px)!important;max-width:760px!important;margin:0 auto!important;box-sizing:border-box!important}
+#xwDepositAmountGrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important;width:100%!important;align-items:end!important;margin:10px 0 14px!important}
+#xwDepositAmountGrid .xw-deposit-field{min-width:0!important;display:flex!important;flex-direction:column!important;gap:6px!important}
+#xwDepositAmountGrid label{display:block!important;margin:0!important;min-height:20px}
+#xwDepositAmountGrid input{width:100%!important;min-width:0!important;margin:0!important}
+#walletAddressInput,#uploadLabel,#uploadedImage,#uploadNotice,#submitBtn,#submitLimitInfo,#successMsg,#rechargeRecordToggle,#rechargeHistoryBox{max-width:100%!important}
+#walletAddressInput{width:100%!important}
+@media(max-width:560px){#xwDepositAmountGrid{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}}
+</style>
+<script id="xw-deposit-layout-v4-script">
+(function(){function arrange(){var c=document.querySelector('.app-container>.container');if(!c||document.getElementById('xwDepositAmountGrid'))return;var a=c.querySelector('label[for="amountInput"]'),ai=c.querySelector('#amountInput'),b=c.querySelector('label[for="currencyInput"]'),bi=c.querySelector('#currencyInput');if(!a||!ai||!b||!bi)return;var g=document.createElement('div');g.id='xwDepositAmountGrid';var f1=document.createElement('div'),f2=document.createElement('div');f1.className=f2.className='xw-deposit-field';f1.append(a,ai);f2.append(b,bi);g.append(f1,f2);var anchor=c.querySelector('label[for="walletAddressInput"]');if(anchor)c.insertBefore(g,anchor);else c.appendChild(g);}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arrange);else arrange();})();
+</script>
+</head><body><div class="notice-bar">
 <div class="notice-text">
     📢 Official Notice: Our company supports online deposits. 🛡Please strictly ensure the security of your account and funds🛡. Any deposit address sent by unauthorized individuals is NOT official and may involve fraud. Do NOT transfer funds without verification. If you receive any suspicious information, please contact our official online customer support immediately: @xwallettonlineservice. Thank you for your cooperation.
   </div>
