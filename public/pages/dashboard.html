@@ -148,26 +148,31 @@
   .bonus-modal {
     display: none;
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
+    inset: 0;
+    width: 100%;
     height: 100vh;
-    background: transparent;
+    min-height: 100%;
+    padding: 24px;
+    box-sizing: border-box;
+    background: rgba(3,8,20,.72);
     z-index: 10000;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
+    overflow-y: auto;
   }
 
   .bonus-modal-card {
     background: rgba(18, 20, 28, 0.94);
     padding: 25px;
     border-radius: 20px;
-    width: 85%;
-    max-width: 400px;
+    width: min(100%, 420px);
+    max-width: 420px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
     text-align: center;
     border: 1px solid rgba(255, 255, 255, 0.08);
-    margin-top: 80px;
+    margin: auto;
     position: relative;
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -280,9 +285,11 @@
 <style>
 body {
     margin: 0;
-    padding: 0;
-    background: transparent !important;
+    padding: 0 0 96px;
+    background: #080f20 !important;
+    color: #eef5ff;
     font-family: Arial, sans-serif;
+    overflow-x: hidden;
 }
 
 .menu {
@@ -1244,6 +1251,17 @@ html, body {
     }
     .leverage-tag{font-size:9px;padding:1px 5px;border-radius:6px}
   }
+</style><style id="xw-dashboard-layout-v3">
+html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}
+body{padding-bottom:110px!important;max-width:100%!important}
+img,canvas,svg{max-width:100%}
+.wallet-widget,.mainContainer,.detailPage,.swapPage{max-width:100%;}
+.bonus-modal{z-index:2147483000!important}
+.bonus-modal-card{margin:auto!important;width:min(100%,420px)!important}
+</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style><style id="xw-dashboard-actions-v3">
+.menu{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;width:100%!important;max-width:1180px!important;margin:0 auto!important;padding:16px!important}
+.menu .btn{display:flex!important;flex:initial!important;max-width:none!important;width:100%!important;min-width:0!important;min-height:42px!important;justify-content:center!important;white-space:normal!important;text-align:center!important;padding:10px 8px!important;font-size:13px!important;line-height:1.25!important}
+@media(max-width:620px){.menu{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;padding:10px!important}.menu .btn{min-height:42px!important;font-size:12px!important}}
 </style></head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
@@ -1300,7 +1318,7 @@ html, body {
 </div>
 <div style="width:100%;box-sizing:border-box;">
 <!-- ===== Welcome Bonus 横幅 ===== -->
-<div class="welcome-bonus-banner" id="welcomeBonusBanner" onclick="if(window.MarvisBonus){MarvisBonus.open();}else{var m=document.getElementById('bonusModal');if(m){document.body.appendChild(m);m.style.cssText='position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;';document.body.style.overflow='hidden';}}return false;">
+<div class="welcome-bonus-banner" id="welcomeBonusBanner" onclick="if(window.MarvisBonus){window.MarvisBonus.open();}else{var m=document.getElementById('bonusModal');if(m){m.style.display='flex';m.style.position='fixed';m.style.inset='0';m.style.zIndex='2147483000';}}return false;">
 <span class="bonus-icon">🎁</span>
 <span class="bonus-text">Get Up to $25 Welcome Bonus!<span class="btn-hint">Claim Now →</span></span>
 </div>
@@ -1716,16 +1734,10 @@ html, body {
   /* ==== 宿主顶层文档：Strikingly 自定义 HTML 区块是独立 iframe，fixed 视口被钳在 iframe
      （约 55px 高）内，弹窗超出部分被裁剪，看起来“点了没反应”。这里把弹窗与余额同步
      提升到 window.top 文档（同源直接访问），并回扫所有同源 iframe 内的余额元素。 ==== */
+  // Railway app is rendered in its own same-origin iframe. Keep modal and styles
+  // in this document; promoting it to the outer shell loses component CSS.
   var HOST = window;
   var HD = document;
-  (function () {
-    try {
-      if (window.self !== window.top && window.top.document && window.top.document.body) {
-        HOST = window.top;
-        HD = window.top.document;
-      }
-    } catch (e) { /* 跨域：退回当前文档，尽力自弹 */ }
-  })();
 
   /* 把组件 <style> 同步注入宿主文档 head，让弹窗卡片样式在主文档同样生效，
      否则弹窗 HTML 被提升到顶层后只剩无样式的内容，会显示在页面角落 */
@@ -1895,7 +1907,7 @@ html, body {
   }
 
   /* 新人奖金：后端领取接口（与主余额组件同一后端） */
-  var BONUS_BACKEND = "https://crypto-management-production-5e04.up.railway.app";
+  var BONUS_BACKEND = ""; // same-origin Railway proxy forwards /wallet/* to the legacy backend
   var claiming = false;
 
   /* 取当前用户 UID：优先 CURRENT_UID / NEXBIT_USER_ID 全局，其次 localStorage */
@@ -1937,10 +1949,9 @@ html, body {
 
     /* 兜底：后端不可用/失败时本地叠加并提示 */
     function localFallback(msg) {
+      // Never credit a bonus only in the browser when the backend did not confirm it.
       claiming = false;
       try { alert(msg); } catch (e) {}
-      applyLocalBonus(amount);
-      finishClaim(amount);
     }
 
     if (!uid) {
@@ -2269,24 +2280,45 @@ function copyIndividualAddress(element) {
 
 // 列表加载
 async function loadCoins() {
-    // 先尝试 CoinGecko
+    // Primary source: CoinGecko.
     const cgSuccess = await fetchFromCoinGecko();
     if (cgSuccess) return;
 
-    // CoinGecko 失败，直接使用 localStorage 缓存（即使只有 1 条也渲染）
+    // Secondary source: Binance.US public 24h ticker (live prices, no invented values).
+    const binanceSuccess = await fetchFromBinanceUS();
+    if (binanceSuccess) return;
+
+    // Last resort: previously cached market data.
     const cache = localStorage.getItem('nexbit_coins_cache');
     if (cache) {
-        try {
-            const cached = JSON.parse(cache);
-            allCoins = cached;
-            renderFilteredCoins();
-            return;
-        } catch (e) {}
+        try { const cached = JSON.parse(cache); if (Array.isArray(cached) && cached.length) { allCoins = cached; renderFilteredCoins(); return; } } catch (e) {}
     }
-
-    // 无缓存，显示空状态
     allCoins = [];
     renderFilteredCoins();
+}
+
+async function fetchFromBinanceUS() {
+    try {
+        const res = await fetch('https://api.binance.us/api/v3/ticker/24hr', {cache:'no-store'});
+        if (!res.ok) throw new Error('Binance.US HTTP ' + res.status);
+        const rows = await res.json();
+        const preferred = ['BTC','ETH','BNB','XRP','SOL','ADA','DOGE','TRX','LINK','AVAX','DOT','LTC','BCH','NEAR'];
+        const byBase = new Map();
+        rows.filter(r => String(r.symbol || '').endsWith('USDT')).forEach(r => {
+            const base = r.symbol.slice(0, -4);
+            if (!byBase.has(base)) byBase.set(base, r);
+        });
+        const symbols = [...preferred.filter(x=>byBase.has(x)), ...[...byBase.keys()].filter(x=>!preferred.includes(x))];
+        const coins = symbols.map(base => {
+            const r = byBase.get(base);
+            return {id:base.toLowerCase(),symbol:base,name:base,image:'https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/'+base.toLowerCase()+'.png',current_price:Number(r.lastPrice),total_volume:Number(r.quoteVolume),market_cap:0,price_change_percentage_24h:Number(r.priceChangePercent)};
+        }).filter(c=>Number.isFinite(c.current_price) && c.current_price>0);
+        if (!coins.length) throw new Error('No USDT tickers returned');
+        allCoins=coins;
+        try { localStorage.setItem('nexbit_coins_cache', JSON.stringify(coins)); } catch(e) {}
+        renderFilteredCoins();
+        return true;
+    } catch(e) { console.warn('[market] Binance.US fallback failed:', e.message); return false; }
 }
 
 async function fetchFromCoinGecko() {

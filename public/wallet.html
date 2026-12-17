@@ -162,9 +162,45 @@ function closeMainMenuOnOutside() {
 
 </script>
 <div class="nexbit-wallet">
-<div id="xw-app-shell"><div id="xw-app-topbar"><a href="/" class="xw-brand">✕ X-WALLET</a><div class="xw-desktop-links"><button data-page="dashboard">Overview</button><button data-page="deposit">Deposit</button><button data-page="withdraw">Withdraw</button><button data-page="trade">Trade</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="plan">Plan</button><button data-page="market">Markets</button><button data-page="faq">FAQ</button></div></div><iframe id="xw-app-frame" title="X-Wallet application" src="/pages/dashboard.html"></iframe><div id="xw-more-menu"><button data-page="withdraw">Withdraw</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="plan">Plan</button><button data-page="faq">FAQ & Help</button></div><nav id="xw-app-bottom"><button data-page="dashboard"><b>⌂</b>Home</button><button data-page="market"><b>◈</b>Markets</button><button data-page="trade"><b>↗</b>Trade</button><button data-page="deposit"><b>＋</b>Deposit</button><button type="button" id="xw-more-toggle"><b>•••</b>More</button></nav></div><style>
-html,body.xw-app-body{margin:0!important;background:#080f20!important;color:#edf5ff!important;min-height:100%;overflow-x:hidden!important}#xw-app-shell{position:relative;min-height:100vh;background:#080f20;color:#edf5ff;padding-top:72px;padding-bottom:82px;box-sizing:border-box}#xw-app-topbar{height:62px;position:fixed;top:0;left:0;right:0;z-index:999980;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:rgba(8,15,32,.96);border-bottom:1px solid #233453;backdrop-filter:blur(18px)}.xw-brand{color:#fff;text-decoration:none;font-weight:800;letter-spacing:.08em}.xw-desktop-links{display:flex;gap:7px;flex-wrap:wrap}.xw-desktop-links button{background:transparent;border:0;color:#b9cbe4;padding:9px 10px;border-radius:8px;cursor:pointer}.xw-desktop-links button:hover{background:#142642;color:#fff}#xw-app-frame{display:block;width:100%;height:calc(100vh - 154px);min-height:850px;border:0;background:#080f20}#xw-app-bottom{position:fixed;bottom:0;left:0;right:0;z-index:999990;display:none;align-items:center;justify-content:space-around;gap:2px;padding:8px 4px calc(8px + env(safe-area-inset-bottom));background:rgba(7,14,29,.97);border-top:1px solid #263c60;backdrop-filter:blur(18px)}#xw-app-bottom button{border:0;background:transparent;color:#a9bdd8;display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;gap:4px;font-size:10px;cursor:pointer}#xw-app-bottom b{font-size:18px;color:#4db8ff}#xw-more-menu{display:none;position:fixed;right:10px;bottom:76px;z-index:999991;min-width:160px;padding:8px;background:#101d34;border:1px solid #2b4368;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.4)}#xw-more-menu.open{display:grid;gap:4px}#xw-more-menu button{background:transparent;border:0;color:#dbeafe;text-align:left;padding:11px 13px;border-radius:8px;font-size:13px}#xw-more-menu button:hover{background:#1c3152}#xw-app-bottom button.active{color:#fff}#xw-app-bottom button.active b{color:#22c4ff}@media(max-width:850px){#xw-app-topbar{height:54px;padding:0 14px}.xw-desktop-links{display:none}#xw-app-shell{padding-top:54px;padding-bottom:80px}#xw-app-frame{height:calc(100vh - 134px);min-height:760px}#xw-app-bottom{display:flex}} 
-</style><script>(function(){const frame=document.getElementById('xw-app-frame');const routes={dashboard:'/pages/dashboard.html',deposit:'/pages/deposit.html',withdraw:'/pages/withdraw.html',trade:'/pages/trade.html',swap:'/pages/swap.html',loan:'/pages/loan.html',plan:'/pages/plan.html',market:'/pages/market.html',faq:'/pages/faq.html'};function go(p){if(routes[p]){frame.src=routes[p];document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));history.replaceState(null,'','/wallet.html?view='+p)}}document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{go(b.dataset.page);document.getElementById('xw-more-menu').classList.remove('open')}));const moreToggle=document.getElementById('xw-more-toggle');if(moreToggle)moreToggle.addEventListener('click',()=>document.getElementById('xw-more-menu').classList.toggle('open'));document.addEventListener('click',e=>{if(!e.target.closest('#xw-more-menu')&&!e.target.closest('#xw-more-toggle'))document.getElementById('xw-more-menu').classList.remove('open')});const initial=new URLSearchParams(location.search).get('view');if(initial)go(initial);})();</script>
+<div id="xw-app-shell">
+<div id="xw-app-topbar">
+  <a href="/wallet.html?view=wallet" class="xw-brand" aria-label="X-Wallet home"><span class="xw-logo-mark">X</span><span class="xw-brand-word">X-WALLET</span></a>
+  <nav class="xw-desktop-links" aria-label="Wallet navigation">
+    <button data-page="wallet">Wallet</button><button data-page="market">Market</button><button data-page="deposit">Deposit</button><button data-page="trade">Trade</button><button data-page="plan">Plan</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="withdraw">Withdraw</button><button data-page="faq">FAQ</button>
+  </nav>
+</div>
+<iframe id="xw-app-frame" title="X-Wallet application" src="/pages/dashboard.html"></iframe>
+<div id="xw-more-menu" aria-label="More wallet pages"><button data-page="plan">Plan</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="withdraw">Withdraw</button><button data-page="faq">FAQ & Help</button></div>
+<nav id="xw-app-bottom" aria-label="Mobile wallet navigation"><button data-page="wallet"><b>⌂</b><span>Wallet</span></button><button data-page="market"><b>◈</b><span>Market</span></button><button data-page="deposit"><b>＋</b><span>Deposit</span></button><button data-page="trade"><b>↗</b><span>Trade</span></button><button type="button" id="xw-more-toggle"><b>•••</b><span>More</span></button></nav>
+</div><style id="xw-shell-layout-v3"></style><script>
+(function(){
+  const frame=document.getElementById('xw-app-frame');
+  const menu=document.getElementById('xw-more-menu');
+  const routes={wallet:'/pages/dashboard.html',dashboard:'/pages/dashboard.html',market:'/pages/market.html',deposit:'/pages/deposit.html',trade:'/pages/trade.html',plan:'/pages/plan.html',swap:'/pages/swap.html',loan:'/pages/loan.html',withdraw:'/pages/withdraw.html',faq:'/pages/faq.html'};
+  function prepareFrame(){
+    try{
+      const d=frame.contentDocument;if(!d||!d.head)return;
+      let st=d.getElementById('xw-frame-host-fix');
+      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
+    }catch(e){}
+  }
+  frame.addEventListener('load',prepareFrame);
+  function go(p,writeHistory=true){
+    if(p==='dashboard')p='wallet';if(!routes[p])p='wallet';
+    frame.src=routes[p];
+    document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
+    if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
+    if(menu)menu.classList.remove('open');
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
+  const moreToggle=document.getElementById('xw-more-toggle');
+  if(moreToggle)moreToggle.addEventListener('click',e=>{e.stopPropagation();menu.classList.toggle('open')});
+  document.addEventListener('click',e=>{if(menu&&!e.target.closest('#xw-more-menu')&&!e.target.closest('#xw-more-toggle'))menu.classList.remove('open')});
+  window.addEventListener('popstate',()=>{const p=new URLSearchParams(location.search).get('view')||'wallet';go(p,false)});
+  const initial=new URLSearchParams(location.search).get('view')||'wallet';go(initial,false);
+})();
+</script>
 <div id="custom-header-user">
     <div class="header-trigger" onclick="toggleMainMenu()">
         <img id="header-avatar-img" class="header-avatar-circle" src="https://img.icons8.com/windows/32/ffffff/user-male-circle.png" alt="avatar">
@@ -5847,29 +5883,8 @@ function closeReferralRewards(){
 (function() {
     'use strict';
 
-    // ===== 1. innerHTML / insertAdjacentHTML Protector 解码 Strikingly CDN 实体编码 =====
-    (function() {
-        try {
-            var desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
-            if (desc && desc.set) {
-                Object.defineProperty(Element.prototype, 'innerHTML', {
-                    set: function(v) {
-                        var d = String(v).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-                        desc.set.call(this, d);
-                    },
-                    get: desc.get,
-                    configurable: true
-                });
-            }
-        } catch(e) {}
-        try {
-            var insOrig = Element.prototype.insertAdjacentHTML;
-            Element.prototype.insertAdjacentHTML = function(pos, html) {
-                var d = String(html).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-                return insOrig.call(this, pos, d);
-            };
-        } catch(e) {}
-    })();
+    // Railway build: do not monkey-patch innerHTML. That Strikingly-only workaround
+    // can decode ordinary FAQ/user text into markup and corrupt page content.
 
     // ===== 2. Strikingly 编辑模式检测 + 钱包UI隐藏 =====
     function isStrikinglyEditor() {
@@ -5946,6 +5961,39 @@ function closeReferralRewards(){
   <button type="button" onclick="if(typeof openSettings==='function'){openSettings()}else if(typeof toggleMainMenu==='function'){toggleMainMenu()}"><span>⚙</span>Security</button>
   <button type="button" onclick="window.open('https://t.me/xwallettonlineservice','_blank','noopener')"><span>◌</span>Support</button>
 </nav>
+
+
+<style id="xw-railway-layout-v3">
+:root{color-scheme:dark;--xw-bg:#080f20;--xw-panel:#111d33;--xw-line:#263b5c;--xw-blue:#168cff;--xw-cyan:#12c8e8}
+html,body{margin:0!important;min-height:100%!important;background:var(--xw-bg)!important;color:#edf5ff!important;overflow-x:hidden!important}
+#xw-app-shell{position:relative;min-height:100vh;background:var(--xw-bg)!important;color:#edf5ff;padding-top:64px;padding-bottom:20px;box-sizing:border-box}
+#xw-app-topbar{height:64px;position:fixed;inset:0 0 auto 0;z-index:999980;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 22px;background:rgba(8,15,32,.97);border-bottom:1px solid #233453;backdrop-filter:blur(18px);box-sizing:border-box}
+.xw-brand{display:flex;align-items:center;gap:10px;flex:0 0 auto;color:#fff!important;text-decoration:none!important;font-weight:800;letter-spacing:.09em;white-space:nowrap}
+.xw-logo-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#34c6ff,#1769e8 72%);box-shadow:0 5px 18px rgba(22,140,255,.32),inset 0 1px 0 rgba(255,255,255,.35);font-size:23px;line-height:1;font-weight:900;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.2)}
+.xw-brand-word{font-size:17px}
+.xw-desktop-links{display:flex;align-items:center;justify-content:flex-end;gap:2px;flex:1 1 auto;min-width:0;margin:0 235px 0 auto;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.xw-desktop-links::-webkit-scrollbar{display:none}
+.xw-desktop-links button{flex:0 0 auto;background:transparent!important;border:0!important;box-shadow:none!important;color:#c9d7eb!important;padding:9px 8px!important;border-radius:8px!important;font-size:12px!important;font-weight:600;cursor:pointer;white-space:nowrap}
+.xw-desktop-links button:hover,.xw-desktop-links button.active{background:#142642!important;color:#fff!important}
+#xw-app-frame{display:block;width:100%;height:calc(100vh - 64px);min-height:760px;border:0!important;background:var(--xw-bg)!important;overflow:auto}
+#custom-header-user{position:fixed!important;top:8px!important;right:16px!important;z-index:999999!important;max-width:220px!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;background:transparent!important}
+#custom-header-user .header-trigger{display:flex!important;align-items:center!important;gap:7px!important;min-height:42px!important;white-space:nowrap!important}
+#custom-header-user .header-avatar-circle{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important}
+#custom-header-user .vip-badge{display:inline-flex!important;align-items:center!important;gap:3px!important;white-space:nowrap!important}
+#main-menu-panel{top:62px!important;right:16px!important;z-index:1000000!important}
+#xw-app-bottom{display:none;position:fixed;bottom:0;left:0;right:0;z-index:999990;align-items:stretch;justify-content:space-around;gap:2px;padding:7px 5px calc(7px + env(safe-area-inset-bottom));min-height:62px;background:rgba(7,14,29,.98);border-top:1px solid #263c60;backdrop-filter:blur(18px);box-sizing:content-box}
+#xw-app-bottom button{border:0!important;box-shadow:none!important;background:transparent!important;color:#a9bdd8!important;display:flex;flex:1 1 0;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 2px!important;font-size:10px!important;line-height:1.1;cursor:pointer;white-space:nowrap}
+#xw-app-bottom button b{font-size:19px;line-height:1;color:#4db8ff}
+#xw-app-bottom button span{display:block;font-size:10px}
+#xw-app-bottom button.active{color:#fff!important}#xw-app-bottom button.active b{color:#22c4ff}
+#xw-more-menu{display:none;position:fixed;right:10px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:999991;min-width:170px;padding:8px;background:#101d34;border:1px solid #2b4368;border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.4)}
+#xw-more-menu.open{display:grid;gap:4px}
+#xw-more-menu button{background:transparent!important;border:0!important;box-shadow:none!important;color:#dbeafe!important;text-align:left;padding:11px 13px!important;border-radius:8px;font-size:13px!important}
+#xw-more-menu button:hover{background:#1c3152!important}
+@media(max-width:1100px){.xw-desktop-links{margin-right:235px;gap:0}.xw-desktop-links button{padding:8px 5px!important;font-size:11px!important}}
+@media(max-width:850px){#xw-app-shell{padding-top:54px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}#xw-app-topbar{height:54px;padding:0 12px}.xw-brand-word{font-size:15px}.xw-logo-mark{width:30px;height:30px;font-size:20px;border-radius:9px}.xw-desktop-links{display:none!important}#xw-app-frame{height:calc(100vh - 130px);min-height:680px}#xw-app-bottom{display:flex}#custom-header-user{top:5px!important;right:10px!important;max-width:190px!important}#custom-header-user .header-avatar-circle{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important}#custom-header-user .vip-badge{font-size:11px!important}#main-menu-panel{top:54px!important;right:8px!important}}
+@media(max-width:380px){#custom-header-user{right:7px!important}#custom-header-user #header-nickname-text{max-width:58px;overflow:hidden;text-overflow:ellipsis}#xw-app-bottom button span{font-size:9px}}
+</style>
 
 </body>
 </html>
