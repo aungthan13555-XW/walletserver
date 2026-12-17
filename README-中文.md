@@ -1,19 +1,26 @@
-# X-Wallet Railway 完整前端 v2
+# X-Wallet Railway Full v3 — 修复版
+
+## 本次修改
+- 用户端顶部导航按指定顺序：Wallet、Market、Deposit、Trade、Plan、Swap、Loan、Withdraw、FAQ。
+- 手机底部导航调整为 Wallet、Market、Deposit、Trade、More，More 中保留 Plan、Swap、Loan、Withdraw、FAQ。
+- iframe 改为按实际内容高度自动调整，避免页面被固定视口裁切、底部按钮看不到。
+- FAQ 改为响应式卡片布局，移除长串等号分隔线，并将上传的 13 张 FAQ 插图按主题放入对应内容。
+- Welcome Bonus 弹窗保留在 Wallet iframe 内，确保组件 CSS 生效；奖励请求通过同源 `/wallet/*` 代理访问旧后台。
+- Trade 页面修复多个 `.container` 全局 CSS 冲突，调整为左侧交易表单、右侧 K 线图，下方订单簿和行情列表；手机端按顺序堆叠。
+- Dashboard 行情接口增加 Binance.US 实时 ticker 备用来源，仍失败时使用本地缓存，不生成假价格。
+- Landing 页面 Platform、Markets、Learn 锚点现在对应真实页面区块。
+- X-Wallet 标识换成统一蓝色渐变 X 标志。
+- 所有用户页面统一深蓝背景和移动端底部留白。
 
 ## 部署
-1. 将本目录内容解压后，作为独立 Railway Service 部署（不要覆盖旧 Crypto-Management Service）。
-2. Variables 设置 `BACKEND_API_URL=https://crypto-management-production-5e04.up.railway.app`。
-3. 启动命令 `npm start`。
-4. Railway 生成测试域名后先检查 `/health`，再访问 `/` 与 `/wallet.html`。
+使用当前 Railway `web` Service，保留旧后台不动。
 
-## 页面
-- `/`：广告官网，原始广告网站 1、2、4、5、7、9 页面通过 iframe 原样呈现，素材位于 `/marketing/`。
-- `/wallet.html`：X-Wallet 用户工作台壳层，包含桌面导航与手机固定底部导航。
-- `/pages/dashboard.html`：余额、充值地址/币种详情、Bonus、快捷入口、行情池等原始组件。
-- `/pages/deposit.html`、`withdraw.html`、`swap.html`、`loan.html`、`plan.html`、`trade.html`、`market.html`、`faq.html`：原始页面组件独立页面。
+Variables：
+`BACKEND_API_URL=https://crypto-management-production-5e04.up.railway.app`
 
-## 重要限制
-- 本版本将原始代码组件独立页面化并接入前端路由，不等于已完成真实生产环境端到端验收。
-- 旧后台未被修改；推荐关系、用户级服务端 2FA、余额/充值地址数据是否正常，仍需使用测试账户联调。
-- 原始代码中的第三方 SDK、API、图片地址仍依赖其原服务可用性。
-- 不要将任何 Token、Firebase Service Account 或管理员密码放进前端 Variables/源码。
+本地运行：
+`npm install`
+`npm start`
+
+## 重要说明
+本次为前端代码布局、页面路由和 FAQ 资源修复包。需要在 Railway 环境继续验证登录态、实时市场 API、充值/提现提交、Trade 下单、Plan/Loan、Swap、Bonus 领取和推荐关系等真实业务接口。没有在此包内更换旧后台数据库或重置业务数据。
