@@ -6025,6 +6025,47 @@ html,body{margin:0!important;min-height:100%!important;background:var(--xw-bg)!i
 #vip-upgrade-panel .vip-claim-btn.locked,#vip-upgrade-panel .vip-claim-btn.insufficient{background:linear-gradient(135deg,#263e5e,#1a2d48)!important;border:1px solid #3a5c83!important;color:#c2d4ea!important}
 @media(max-width:480px){#vip-upgrade-panel .vip-upgrade-main-box{padding:18px 14px!important;max-height:calc(100dvh - 90px)!important}#vip-upgrade-panel .vip-upgrade-list{max-height:calc(100dvh - 220px)!important}}
 </style>
+
+<style id="xw-v8-fullscreen-splash-passcode-fix">
+/* Full-screen splash artwork: use a true viewport image, not a centered square tile. */
+#splash-screen{
+  position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+  min-height:100svh!important;padding:0!important;margin:0!important;overflow:hidden!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  background:#06142a url('/assets/xwallet-splash-desktop.png') center center/cover no-repeat!important;
+  z-index:2147483000!important;border:0!important;border-radius:0!important;
+}
+#splash-screen>div:first-child{display:none!important}
+#splash-screen #splash-xwallet-text{bottom:0!important;padding-bottom:max(24px,env(safe-area-inset-bottom))!important;z-index:2!important;text-shadow:0 1px 8px rgba(0,0,0,.45)!important}
+@media(max-width:768px){
+  #splash-screen{background-image:url('/assets/xwallet-splash-mobile.png')!important;background-position:center center!important;background-size:cover!important}
+}
+/* Create / confirm / unlock must own the complete viewport and sit above every navigation layer. */
+#lock-screen-ui{
+  position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+  min-height:100svh!important;max-height:none!important;margin:0!important;padding:calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))!important;
+  box-sizing:border-box!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+  z-index:2147483647!important;background-color:#07152c!important;background-position:center!important;background-size:cover!important;
+}
+body.locked-state{overflow:hidden!important;height:100%!important;max-height:100%!important;touch-action:none!important}
+body.locked-state #xw-app-shell,
+body.locked-state #xw-app-topbar,
+body.locked-state #xw-app-frame,
+body.locked-state #xw-app-bottom,
+body.locked-state #xw-mobile-bottom-nav,
+body.locked-state #xw-desktop-links,
+body.locked-state #custom-header-user,
+body.locked-state #main-menu-panel,
+body.locked-state #xw-more-menu,
+body.locked-state .nexbit-wallet>header,
+body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!important;pointer-events:none!important}
+#lock-screen-ui[style*="display: flex"],#lock-screen-ui[style*="display:flex"]{display:flex!important}
+@media(max-width:768px){
+ #lock-screen-ui{padding-top:calc(24px + env(safe-area-inset-top))!important;padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
+ #lock-screen-ui .keypad{max-width:420px!important;width:min(86vw,420px)!important}
+}
+</style>
+
 </body>
 </html>
 

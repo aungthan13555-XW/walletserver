@@ -3204,6 +3204,19 @@ window.addEventListener('load', () => {
   window.addEventListener('resize',scheduleFit);
 })();
 </script>
+
+<style id="xw-v8-dashboard-list-width-fix">
+@media(min-width:621px){
+  /* Featured Pools content is capped at 1180px; align the market list and filters to it. */
+  #mainContainer{width:calc(100% - 48px)!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}
+  #mainContainer .crypto-list{width:100%!important;max-width:1180px!important;margin:0 auto!important;padding:20px 0 0!important;box-sizing:border-box!important}
+  #mainContainer .filter-bar{width:100%!important;max-width:1180px!important;margin:0 auto!important;padding:14px 0 4px!important;box-sizing:border-box!important}
+}
+@media(max-width:620px){
+  #mainContainer .crypto-list,#mainContainer .filter-bar{width:100%!important;max-width:100%!important}
+}
+</style>
+
 </body></html>
 
 

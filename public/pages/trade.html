@@ -5035,7 +5035,24 @@ function getCooldownMs(freq) {
   setInterval(fetchData,30000);
   setInterval(generateTrade,1200);
 })();
-</script></body></html>
+</script>
+<style id="xw-v8-trade-even-panels-fix">
+@media(min-width:769px){
+  .main-wrapper{
+    display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    gap:16px!important;align-items:stretch!important;width:min(100%,1600px)!important;
+    max-width:1600px!important;margin-left:auto!important;margin-right:auto!important;
+  }
+  #trading-section,#chart-section{width:100%!important;max-width:none!important;min-width:0!important;min-height:0!important;box-sizing:border-box!important}
+  #trading-section{display:flex!important;flex-direction:column!important}
+  #chart-section{display:flex!important;flex-direction:column!important;align-self:stretch!important}
+  #trading-section .trade-form-container,#chart-section{height:100%!important;min-height:520px!important;box-sizing:border-box!important}
+  #chart-section .tradingview-widget-container,#chart-section .chart-container,
+  #chart-section #tradingview_chart,#chart-section iframe{max-width:100%!important}
+}
+</style>
+
+</body></html>
 <style id="xw-v7-orderbook-responsive-alignment">
 html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
 .orderbook-container{display:block!important;width:100%!important;max-width:1600px!important;min-width:0!important;margin:0 auto 16px!important;padding:12px!important;box-sizing:border-box!important;transform:none!important;transform-origin:initial!important;}
