@@ -1,5 +1,4 @@
 <!doctype html><html lang="en"><head>
-<style id="xw-followup-dark-canvas">html,body{background-color:#080f20!important;color-scheme:dark}</style>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Market</title><style>
 :root{color-scheme:dark}html,body{margin:0;min-height:100%;background:#080f20;color:#eef5ff;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}body{padding:14px 14px 92px;box-sizing:border-box}img{max-width:100%}button,a{touch-action:manipulation} .xw-page-title{max-width:1180px;margin:8px auto 16px;color:#dbeafe;font-weight:700;font-size:20px}
 </style><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><style>
@@ -422,6 +421,8 @@ table{width:100%!important;min-width:850px!important}
 .status-bar{max-width:100%!important;white-space:normal!important}
 @media(max-width:700px){.container{padding:12px 10px 90px!important}.nav-tabs{gap:14px!important;overflow-x:auto!important;flex-wrap:nowrap!important}.filter-bar{overflow-x:auto!important;flex-wrap:nowrap!important;white-space:nowrap!important}.subtitle{max-width:100%!important;white-space:normal!important}}
 </style>
+
+<style id="xw-v9-20261219-dark-first-paint">html,body{background-color:#080f20!important;color-scheme:dark!important}</style>
 </head><body><div class="container">
 <!-- Header -->
 <div class="header">
@@ -936,12 +937,17 @@ async function fetchCoinGecko() {
       if (d && d.usd != null) {
         // Always update prices from CoinGecko when fallback is active,
         // or if Binance WS hasn't provided data for this coin yet
-        if (cgFallbackActive || !priceData[coin.bs] || !priceData[coin.bs].price) {
+        if (!priceData[coin.bs] || !priceData[coin.bs].price || (cgFallbackActive && priceData[coin.bs].source === 'coingecko')) {
           priceData[coin.bs] = {
             price: d.usd,
             change: d.usd_24h_change ?? 0,
-            volume: d.usd_24h_vol ?? 0
+            volume: d.usd_24h_vol ?? 0,
+            source: 'coingecko'
           };
+        } else if (priceData[coin.bs].source === 'binance-rest') {
+          // Keep the faster Binance price, but enrich the row with CoinGecko's 24h metrics.
+          priceData[coin.bs].change = d.usd_24h_change ?? priceData[coin.bs].change ?? 0;
+          priceData[coin.bs].volume = d.usd_24h_vol ?? priceData[coin.bs].volume ?? 0;
         }
         if (d.usd_market_cap) {
           marketCaps[coin.bs] = d.usd_market_cap;
@@ -959,6 +965,52 @@ async function fetchCoinGecko() {
     console.warn('CoinGecko fetch error:', e.message);
     updateStatus();
   }
+}
+
+// Fast first-price bootstrap: fetch only the symbols used by this Market table.
+async function fetchBinanceSnapshot() {
+  const endpoints = [
+    'https://api.binance.com/api/v3/ticker/price',
+    'https://api.binance.us/api/v3/ticker/price'
+  ];
+  for (const endpoint of endpoints) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4200);
+    try {
+      const response = await fetch(endpoint, {headers:{'Accept':'application/json'}, signal:controller.signal, cache:'no-store'});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const rows = await response.json();
+      if (!Array.isArray(rows) || !rows.length) throw new Error('Empty ticker response');
+      const bySymbol = Object.create(null);
+      rows.forEach(row => { bySymbol[row.symbol] = row; });
+      let updated = 0;
+      COINS.forEach(coin => {
+        const row = bySymbol[coin.bs];
+        const price = row ? Number(row.price) : 0;
+        const existing = priceData[coin.bs];
+        if (price > 0 && !(wsConnected && existing && existing.source === 'binance-ws')) {
+          priceData[coin.bs] = {
+            price,
+            change: existing && existing.change != null ? existing.change : 0,
+            volume: existing && existing.volume != null ? existing.volume : 0,
+            source: 'binance-rest'
+          };
+          updated++;
+        }
+      });
+      if (updated) {
+        dataReady = true;
+        updateStatus();
+        render();
+        return true;
+      }
+    } catch (error) {
+      console.warn('Fast market snapshot unavailable:', error && error.message ? error.message : error);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return false;
 }
 
 function startCoinGeckoPolling() {
@@ -1037,7 +1089,8 @@ function connectToEndpoint(url) {
           priceData[bs] = {
             price: parseFloat(t.c),
             change: parseFloat(t.P),
-            volume: parseFloat(t.q)
+            volume: parseFloat(t.q),
+            source: 'binance-ws'
           };
         }
       });
@@ -1292,11 +1345,14 @@ document.addEventListener('click', (e) => {
 
 // ==================== INIT ====================
 function init() {
-  // Start CoinGecko immediately for instant data
+  // Prime the table with a fast Binance snapshot; do not wait for CoinGecko.
+  fetchBinanceSnapshot();
+  setInterval(fetchBinanceSnapshot, 20000);
+  // CoinGecko remains the market-cap/fallback source.
   startCoinGeckoPolling();
 
-  // Also try Binance WebSocket for better real-time data
-  setTimeout(connectWebSocket, 500);
+  // Also try Binance WebSocket for real-time updates.
+  setTimeout(connectWebSocket, 250);
 
   // Initial render
   render();
@@ -1532,48 +1588,4 @@ init();
   setInterval(fetchData,30000);
   setInterval(generateTrade,1200);
 })();
-</script>
-<script id="xw-v92-market-asset-deeplink">
-(function(){
-  function selectRequestedAsset(){
-    var asset=(new URLSearchParams(location.search).get('asset')||'').toUpperCase().trim();
-    if(!asset)return;
-    var input=document.getElementById('searchInput');
-    if(!input)return;
-    var supported=(typeof COINS!=='undefined')&&COINS.some(function(c){return c.sym===asset||c.name.toUpperCase()===asset;});
-    if(!supported)return;
-    input.value=asset;
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-    setTimeout(function(){var row=document.querySelector('#tableBody tr');if(row)row.scrollIntoView({block:'center',behavior:'smooth'});},250);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',selectRequestedAsset,{once:true});else setTimeout(selectRequestedAsset,0);
-})();
-</script>
-
-
-<script id="xw-v92-shared-language-bridge">
-(function(){
-  'use strict';
-  var supported={en:1,fr:1,ko:1,it:1};
-  var started=false;
-  function apply(){
-    var lang=localStorage.getItem('nexbit_language')||'en';
-    if(!supported[lang]||lang==='en')return;
-    var combo=document.querySelector('.goog-te-combo');
-    if(combo){if(combo.value!==lang){combo.value=lang;combo.dispatchEvent(new Event('change'));}return;}
-    if(started)return;started=true;
-    if(!document.getElementById('google_translate_element')){var host=document.createElement('div');host.id='google_translate_element';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';document.body.appendChild(host);}
-    window.googleTranslateElementInit=function(){
-      try{new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,fr,ko,it',autoDisplay:false},'google_translate_element');}
-      catch(e){}
-      setTimeout(apply,700);setTimeout(apply,1600);
-    };
-    var script=document.createElement('script');script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';script.async=true;document.head.appendChild(script);
-  }
-  window.addEventListener('storage',function(e){if(e.key==='nexbit_language')setTimeout(apply,120);});
-  window.addEventListener('pageshow',function(){setTimeout(apply,300);});
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
-})();
-</script>
-
-</body></html>
+</script></body></html>
