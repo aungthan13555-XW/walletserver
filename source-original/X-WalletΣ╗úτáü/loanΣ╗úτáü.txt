@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loan Application</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: transparent;
+    margin: 0;
+    padding: 20px;
+    color: white;
+}
+
+.container {
+    max-width: 500px;
+    width: 90%;
+    margin: auto;
+    padding: 20px;
+    border-radius: 12px;
+    background: transparent; /* 透明背景 */
+    box-sizing: border-box;
+}
+
+/* Labels */
+label { font-size: 14px; }
+
+/* Inputs */
+input, select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #1fa2ff;
+    margin-top: 6px;
+    background: transparent; /* 透明背景 */
+    color: white;  /* 字体颜色 */
+    box-sizing: border-box;
+    font-size: 14px; /* 字体大小 */
+}
+
+select {
+    /* 保留原生下拉箭头以兼容 Telegram WebView */
+    -webkit-appearance: auto;
+    appearance: auto;
+}
+
+select option {
+    background: #0a0a1a;
+    color: #ffffff;
+}
+
+
+
+/* Buttons */
+.btn {
+    width: 100%;
+    padding: 12px;
+    background: transparent; /* 透明背景 */
+    border: 2px solid #1fa2ff;
+    border-radius: 10px;
+    font-size: 17px;
+    margin-top: 20px;
+    color: #1fa2ff;
+    cursor: pointer;
+    transition: 0.25s;
+}
+.btn:hover {
+    background: rgba(31,162,255,0.2); /* 半透明悬停效果 */
+    box-shadow: 0 0 10px #1fa2ff;
+}
+
+.choose-btn {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 2px solid #1fa2ff;
+    background: transparent; /* 透明背景 */
+    color: #1fa2ff;
+    font-size: 14px;
+    margin-top: 6px;
+    cursor: pointer;
+    transition: 0.25s;
+}
+.choose-btn:hover {
+    background: rgba(31,162,255,0.2); /* 半透明悬停效果 */
+    box-shadow: 0 0 8px #1fa2ff;
+}
+
+.upload-box {
+    border: 1px dashed #1fa2ff;
+    padding: 12px;
+    border-radius: 8px;
+    margin-top: 10px;
+    background: transparent; /* 透明背景 */
+}
+
+.photo-preview {
+    width: 100%;
+    margin-top: 8px;
+    border-radius: 10px;
+    display: none;
+}
+
+#interestBox p { margin: 4px 0; }
+
+@media screen and (max-width:480px){
+    .container { width: 95%; padding: 15px; }
+}
+
+#loanRecordToggle {
+  color: #00d2ff !important; 
+  text-shadow: 0 0 8px rgba(0, 210, 255, 0.6) !important;
+  opacity: 1 !important;
+}
+
+/* 居中提示弹窗 */
+.center-toast-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 99999;
+}
+.center-toast {
+    background: #0a0a1a;
+    border: 2px solid #1fa2ff;
+    border-radius: 12px;
+    padding: 24px 28px;
+    max-width: 400px;
+    width: 88%;
+    color: #ffffff;
+    text-align: center;
+    box-shadow: 0 0 20px rgba(31,162,255,0.3);
+    box-sizing: border-box;
+}
+.center-toast-title {
+    font-size: 17px;
+    font-weight: bold;
+    color: #1fa2ff;
+    margin-bottom: 12px;
+}
+.center-toast-msg {
+    font-size: 14px;
+    line-height: 1.6;
+    word-break: break-word;
+}
+.center-toast-btn {
+    margin-top: 18px;
+    padding: 8px 32px;
+    background: transparent;
+    border: 2px solid #1fa2ff;
+    border-radius: 8px;
+    color: #1fa2ff;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.25s;
+}
+.center-toast-btn:hover {
+    background: rgba(31,162,255,0.2);
+    box-shadow: 0 0 10px #1fa2ff;
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2 style="text-align:center;">Loan Application</h2>
+
+<label>Loan Amount (USDT):</label>
+<select id="loanSelect" onchange="updateInterest()"></select>
+
+<label style="margin-top:15px;">Enter Custom Loan Amount:</label>
+<input type="number" id="loanAmount" placeholder="Enter amount" oninput="updateInterest()">
+
+<div id="interestBox" style="margin-top:15px;">
+    <p><b>Daily Interest (0.16%):</b></p>
+    <p id="interestValue">0.00 USDT / day</p>
+</div>
+
+<div style="margin-top:15px;">
+    <p><b>Real-time USDT:</b> <span id="usdtPrice">Loading…</span></p>
+</div>
+
+<label style="margin-top:15px;">Repayment Period:</label>
+<select id="period">
+    <option value="7">7 Days</option>
+</select>
+
+<h3 style="margin-top:20px;">Upload Required Photos</h3>
+
+<div class="upload-box">
+    <label>ID Card Front:</label>
+    <button type="button" class="choose-btn" onclick="document.getElementById('frontInput').click()">Choose File</button>
+    <input type="file" accept="image/*" id="frontInput" onchange="previewPhoto(event, 'frontPhoto')" style="display:none;">
+    <img id="frontPhoto" class="photo-preview">
+</div>
+
+<div class="upload-box">
+    <label>ID Card Back:</label>
+    <button type="button" class="choose-btn" onclick="document.getElementById('backInput').click()">Choose File</button>
+    <input type="file" accept="image/*" id="backInput" onchange="previewPhoto(event, 'backPhoto')" style="display:none;">
+    <img id="backPhoto" class="photo-preview">
+</div>
+
+<div class="upload-box">
+    <label>Hand-held ID Photo:</label>
+    <button type="button" class="choose-btn" onclick="document.getElementById('handInput').click()">Choose File</button>
+    <input type="file" accept="image/*" id="handInput" onchange="previewPhoto(event, 'handPhoto')" style="display:none;">
+    <img id="handPhoto" class="photo-preview">
+</div>
+
+<button class="btn" id="submitBtn" onclick="submitLoan()">Submit Loan Request</button>
+
+<div id="loanRecordToggle"
+     style="
+       margin-top:14px;
+       text-align:center;
+       font-size:14px;
+       color:#ffffff;
+       cursor:pointer;
+       opacity:.85;
+     ">
+  📥 View Loan Records
+</div>
+
+<div id="loanRecordsContainer"
+     style="
+       display:none;
+       margin-top:10px;
+       font-size:13px;
+       color:#ffffff;
+       text-align:left;
+     ">
+</div>
+
+</div>
+
+<script>
+// 居中提示弹窗（与充值/提款/swap/plan版一致）
+function showCenterNotify(msg, type) {
+  if (document.querySelector('.center-toast-overlay')) return;
+  const overlay = document.createElement('div');
+  overlay.className = 'center-toast-overlay';
+  const title = type === 'success' ? 'Success' : type === 'error' ? 'Error' : 'Notice';
+  const color = type === 'success' ? '#00ff88' : type === 'error' ? '#ff4444' : '#1fa2ff';
+  overlay.innerHTML = `
+    <div class="center-toast">
+      <div class="center-toast-title" style="color:${color};">${title}</div>
+      <div class="center-toast-msg">${msg}</div>
+      <button class="center-toast-btn">OK</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('.center-toast-btn').addEventListener('click', () => {
+    overlay.parentNode.removeChild(overlay);
+  });
+}
+
+// ===== 用户ID解析：localStorage → Telegram → 浏览器指纹（与提款页一致，永不落 test_user）=====
+const API_BASE = "https://crypto-management-production-5e04.up.railway.app";
+let USERID = "test_user";
+let FINGERPRINT = "";
+let _uidReady = null;
+
+function sha256Hex(str) {
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function(buf){
+    return Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
+  });
+}
+
+async function resolveUserId() {
+  if (USERID !== 'test_user') return USERID;
+  // 1. 先尝试从 localStorage 获取主前端存储的 uid
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const stored = localStorage.getItem('uid') || localStorage.getItem('userId') || localStorage.getItem('nexbit_uid') || localStorage.getItem('USERID');
+      if (stored && stored.startsWith('U')) {
+        USERID = stored;
+        return USERID;
+      }
+    }
+  } catch (e) {}
+  // 2. 从 Telegram initDataUnsafe 构造
+  try {
+    if (typeof window !== 'undefined' && window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user && window.Telegram.WebApp.initDataUnsafe.user.id) {
+      const u = window.Telegram.WebApp.initDataUnsafe.user;
+      let suffix = '';
+      try {
+        const initData = window.Telegram.WebApp.initData || '';
+        const params = new URLSearchParams(initData);
+        const hash = params.get('hash') || '';
+        if (hash) {
+          suffix = '_' + parseInt(hash.substring(0, 6), 16).toString().substring(0, 6);
+        }
+      } catch (e) {}
+      if (!suffix) {
+        suffix = '_' + Math.floor(Math.random() * 999999);
+      }
+      USERID = 'U' + u.id + suffix;
+      try { localStorage.setItem('nexbit_uid', USERID); } catch (e) {}
+      return USERID;
+    }
+  } catch (e) {}
+  // 3. 指纹兜底（与提款页一致：服务端基于浏览器指纹分配稳定 uid）
+  try {
+    const fp = await sha256Hex([
+      screen.width, screen.height, screen.colorDepth,
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+      navigator.language, navigator.platform,
+      navigator.hardwareConcurrency || 4
+    ].join('|'));
+    FINGERPRINT = fp;
+    const r = await fetch(API_BASE + '/wallet/init?fp=' + encodeURIComponent(fp));
+    const d = await r.json();
+    if (d.ok && d.uid) {
+      USERID = d.uid;
+      try { localStorage.setItem('nexbit_uid', USERID); localStorage.setItem('uid', USERID); } catch (e) {}
+    }
+  } catch (e) {
+    console.warn("Fingerprint uid fallback failed.");
+  }
+  return USERID;
+}
+
+// 页面加载即开始解析 USERID
+_uidReady = resolveUserId();
+
+// Populate loan select — execute immediately (script is at body bottom, DOM ready)
+(function() {
+    let select = document.getElementById("loanSelect");
+    for (let i = 1000; i <= 100000; i += 1000) {
+        select.innerHTML += `<option value="${i}">${i} USDT</option>`;
+    }
+    updateInterest();
+    simulateUSDT();
+})();
+
+function updateInterest() {
+    let chosen = Number(document.getElementById("loanSelect").value);
+    let manual = Number(document.getElementById("loanAmount").value);
+    let amount = manual > 0 ? manual : chosen;
+    let dailyInterest = amount * 0.0016;
+    document.getElementById("interestValue").innerText = dailyInterest.toFixed(4) + " USDT / day";
+}
+
+function previewPhoto(evt, id) {
+    const img = document.getElementById(id);
+    img.src = URL.createObjectURL(evt.target.files[0]);
+    img.style.display = "block";
+}
+
+function simulateUSDT() {
+    let price = (1 + Math.random() * 0.01).toFixed(4);
+    document.getElementById("usdtPrice").innerText = price;
+    setTimeout(simulateUSDT, 2000);
+}
+
+// Submit action - send all photos in one message with beautified caption
+
+async function submitLoan() {
+  const submitBtn = document.getElementById('submitBtn');
+  submitBtn.disabled = true;
+  submitBtn.innerText = "Submitting...";
+
+  try {
+    // ===== 0. 确保 USERID 已就绪（等待指纹/Telegram 解析完成，绝不使用 test_user）=====
+    await resolveUserId();
+
+    // ===== 1. 计算最终金额 =====
+    const chosen = Number(document.getElementById("loanSelect").value);
+    const manual = Number(document.getElementById("loanAmount").value);
+    const finalAmount = manual > 0 ? manual : chosen;
+
+    // ===== 2. 还款周期 =====
+    const period = document.getElementById("period").value;
+
+    // ===== 3. 文件对象 =====
+    const frontFile = document.getElementById("frontInput").files[0];
+    const backFile  = document.getElementById("backInput").files[0];
+    const handFile  = document.getElementById("handInput").files[0];
+
+    if (!frontFile || !backFile || !handFile) {
+      showCenterNotify("Please upload all required photos.", "warning");
+      submitBtn.disabled = false;
+      submitBtn.innerText = "Submit Loan Request";
+      return;
+    }
+
+    // ===== 4. 组装表单 =====
+    const formData = new FormData();
+    formData.append("amount", finalAmount);
+    formData.append("period", period);
+
+    // 直接使用顶部全局 USERID（与充值/提款一致），附带指纹供后端兜底解析
+    formData.append("userId", USERID);
+    if (FINGERPRINT) formData.append("fp", FINGERPRINT);
+
+    // ===== 文件上传 =====
+    formData.append("front", frontFile);
+    formData.append("back", backFile);
+    formData.append("hand", handFile);
+
+    // ===== 5. 发送请求（携带 X-User-Id 请求头，与充值/提款一致）=====
+    const res = await fetch(API_BASE + "/api/order/loan", {
+      method: "POST",
+      headers: { "X-User-Id": USERID },
+      body: formData
+    });
+
+    if (!res.ok) {
+      throw new Error("Server error: " + res.status);
+    }
+
+    const data = await res.json();
+
+    // ===== 6. 处理返回 =====
+    if (!data.success) {
+      showCenterNotify(data.message || "Submit failed", "error");
+      submitBtn.disabled = false;
+      submitBtn.innerText = "Submit Loan Request";
+      return;
+    }
+
+    showCenterNotify("Loan Request Submitted Successfully!", "success");
+    console.log("Loan Order ID:", data.orderId);
+
+  } catch (err) {
+    console.error("Loan submit error:", err);
+    showCenterNotify("Submit failed. Please check your network or try again.", "error");
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerText = "Submit Loan Request";
+  }
+}
+
+async function loadLoanRecords() {
+  const container = document.getElementById('loanRecordsContainer');
+  container.style.display = 'block';
+  container.innerHTML = '<p style="color:#00d2ff;">Loading loan records...</p>';
+
+  try {
+    // 确保 USERID 已就绪（与提交保持一致）
+    await resolveUserId();
+    const res = await fetch(API_BASE + `/api/order/loans/user/${USERID}`, {
+      headers: { "X-User-Id": USERID }
+    });
+    if (!res.ok) throw new Error('Failed to fetch loan records');
+    const data = await res.json();
+
+    if (!data.success || !data.orders || data.orders.length === 0) {
+      container.innerHTML = '<p>No loan records found.</p>';
+      return;
+    }
+
+    let html = '';
+    data.orders.forEach(order => {
+      const statusColor = order.status === 'success' || order.status === 'approved' ? '#00ff88' : order.status === 'rejected' || order.status === 'failed' ? '#ff4444' : '#ffaa00';
+      const notice = order.frontNote ? `<div style="margin-top:4px;color:#ffaa00;font-size:13px;"><b>notice:</b> ${order.frontNote}</div>` : '';
+      html += `<div style="border:1px solid #00d2ff;padding:8px;margin:6px 0;border-radius:6px;background:rgba(0,210,255,0.05);">
+        <div><b>Order:</b> ${order.orderId || 'N/A'}</div>
+        <div><b>Amount:</b> ${order.amount || 'N/A'} USDT</div>
+        <div><b>Status:</b> <span style="color:${statusColor}">${order.status || 'pending'}</span></div>
+        <div><b>Date:</b> ${order.createdAt ? new Date(order.createdAt).toLocaleString('en-US', { timeZone: 'America/New_York' }) : 'N/A'}</div>
+        ${notice}
+      </div>`;
+    });
+    container.innerHTML = html;
+  } catch (e) {
+    container.innerHTML = '<p style="color:#ff4444;">Failed to load loan records. Please try again.</p>';
+  }
+}
+
+document.getElementById('loanRecordToggle').addEventListener('click', loadLoanRecords);
+</script>
+</body>
+</html>
