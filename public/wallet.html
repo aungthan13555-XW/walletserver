@@ -148,9 +148,7 @@ if(ref){
 function toggleMainMenu() {
     const panel = document.getElementById('main-menu-panel');
     const header = document.getElementById('custom-header-user');
-    if (!panel) return;
-    const isOpen = window.getComputedStyle(panel).display !== 'none';
-    if (isOpen) {
+    if (panel.style.display === 'flex') {
         panel.style.display = 'none';
         if (header) header.classList.remove('menu-open');
         document.removeEventListener('click', closeMainMenuOnOutside);
@@ -160,6 +158,15 @@ function toggleMainMenu() {
         setTimeout(() => document.addEventListener('click', closeMainMenuOnOutside), 0);
     }
 }
+document.addEventListener('DOMContentLoaded',function(){
+    const panel=document.getElementById('main-menu-panel');
+    if(panel&&!panel.__xwAlwaysClose){
+      panel.__xwAlwaysClose=true;
+      panel.addEventListener('click',function(e){
+        if(e.target.closest('.action-item-btn')) setTimeout(closeMainMenuOnOutside,0);
+      });
+    }
+});
 function closeMainMenuOnOutside() {
     const panel = document.getElementById('main-menu-panel');
     const header = document.getElementById('custom-header-user');
@@ -172,7 +179,7 @@ function closeMainMenuOnOutside() {
 <div class="nexbit-wallet">
 <div id="xw-app-shell">
 <div id="xw-app-topbar">
-  <a href="/wallet.html?view=wallet" class="xw-brand" aria-label="X-Wallet home"><span class="xw-logo-mark">X</span><span class="xw-brand-word">X-WALLET</span></a>
+  <a href="/wallet.html?view=wallet" class="xw-brand" aria-label="X-Wallet home"><span class="xw-logo-mark"><img src="/assets/xwallet-mark.png" alt="X-Wallet"></span><span class="xw-brand-word">X-WALLET</span></a>
   <nav class="xw-desktop-links" aria-label="Wallet navigation">
     <a class="xw-home-link" href="/" aria-label="Home">Home</a><button data-page="wallet">Wallet</button><button data-page="market">Market</button><button data-page="deposit">Deposit</button><button data-page="trade">Trade</button><button data-page="plan">Plan</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="withdraw">Withdraw</button><button data-page="faq">FAQ</button>
   </nav>
@@ -201,10 +208,13 @@ function closeMainMenuOnOutside() {
       if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
     }catch(e){}
   }
+  frame.style.backgroundColor='#080f20';
+  frame.setAttribute('allowtransparency','false');
   frame.addEventListener('load',prepareFrame);
   function go(p,writeHistory=true){
     if(p==='dashboard')p='wallet';if(!routes[p])p='wallet';
-    frame.src=routes[p];
+    var requestedAsset=p==='market'?(new URLSearchParams(location.search).get('asset')||''):'';
+    frame.src=routes[p]+(requestedAsset?'?asset='+encodeURIComponent(requestedAsset):'');
     document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
     if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
     if(menu)menu.classList.remove('open');
@@ -5978,7 +5988,7 @@ html,body{margin:0!important;min-height:100%!important;background:var(--xw-bg)!i
 .xw-desktop-links::-webkit-scrollbar{display:none}
 .xw-desktop-links button{flex:0 0 auto;background:transparent!important;border:0!important;box-shadow:none!important;color:#c9d7eb!important;padding:9px 8px!important;border-radius:8px!important;font-size:12px!important;font-weight:600;cursor:pointer;white-space:nowrap}
 .xw-desktop-links button:hover,.xw-desktop-links button.active{background:#142642!important;color:#fff!important}
-#xw-app-frame{display:block;width:100%;height:calc(100vh - 64px);min-height:760px;border:0!important;background:var(--xw-bg)!important;overflow:auto}
+#xw-app-frame{display:block;width:100%;height:calc(100vh - 64px);min-height:760px;border:0!important;background:#080f20!important;color-scheme:dark;overflow:auto}
 #custom-header-user{position:fixed!important;top:8px!important;right:16px!important;z-index:999999!important;max-width:220px!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;background:transparent!important}
 #custom-header-user .header-trigger{display:flex!important;align-items:center!important;gap:7px!important;min-height:42px!important;white-space:nowrap!important}
 #custom-header-user .header-avatar-circle{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important}
@@ -6069,34 +6079,83 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
 </style>
 
 
-<script id="xw-v9-20261219-menu-selection-close">
+<!-- XW V9.2 targeted repair: startup, login visibility, passcode background, brand mark -->
+<style id="xw-v92-requested-ui-fixes">
+  .xw-logo-mark{background:#080f20!important;box-shadow:none!important;padding:0!important;overflow:hidden!important;border:1px solid rgba(83,173,255,.32)!important}
+  .xw-logo-mark img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:inherit!important}
+  #lock-screen-ui,#password-force-overlay{background:#080f20!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  #lock-screen-ui .lock-avatar{object-fit:cover!important}
+  #splash-screen{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100dvh!important;padding:0!important;margin:0!important;overflow:hidden!important;background:#080f20!important;display:flex!important;align-items:center!important;justify-content:center!important}
+  #splash-screen>div:first-child{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;margin:0!important}
+  #splash-screen>div:first-child>img{position:absolute!important;inset:0!important;display:block!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-height:none!important;max-width:none!important;object-fit:cover!important;object-position:center center!important;margin:0!important;border-radius:0!important;box-shadow:none!important}
+  #splash-buttons{position:absolute!important;left:50%!important;top:calc(50% + 280px)!important;transform:translateX(-50%)!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:12px!important;width:min(92vw,440px)!important;margin:0!important;z-index:10000002!important}
+  #splash-buttons button{width: min(48%,205px)!important;min-width:0!important;height:48px!important;padding:0 12px!important;white-space:nowrap!important;font-size:14px!important;box-sizing:border-box!important}
+  #splash-xwallet-text{z-index:10000001!important;pointer-events:none!important}
+  #splash-screen[style*="opacity: 0"],#splash-screen[style*="opacity:0"]{pointer-events:none!important}
+  @media(max-width:768px){
+    #splash-screen>div:first-child>img{content:url('/assets/xwallet-splash-mobile.png')!important;object-fit:cover!important;object-position:center center!important}
+    #splash-buttons{top:calc(50% + 250px)!important;width:min(94vw,420px)!important;gap:9px!important}
+    #splash-buttons button{width:calc(50% - 5px)!important;height:46px!important;font-size:13px!important;padding:0 7px!important}
+  }
+  @media(min-width:769px){#splash-screen>div:first-child>img{content:url('/assets/xwallet-splash-desktop.png')!important}}
+</style>
+<script id="xw-v92-entry-and-header-fix">
 (function(){
-  var panel=document.getElementById('main-menu-panel');
-  if(!panel || panel.dataset.xwAutoCloseBound==='1')return;
-  panel.dataset.xwAutoCloseBound='1';
-  panel.addEventListener('click',function(event){
-    var choice=event.target && event.target.closest ? event.target.closest('button.action-item-btn,a.action-item-btn') : null;
-    if(!choice)return;
-    setTimeout(function(){ if(typeof window.closeMainMenuOnOutside==='function')window.closeMainMenuOnOutside(); else {panel.style.display='none';var h=document.getElementById('custom-header-user');if(h)h.classList.remove('menu-open');}},0);
-  });
+  'use strict';
+  function hasExistingWallet(){
+    var a=localStorage.getItem('wallet_pass_val')||'';
+    var b=localStorage.getItem('KEY_PASS')||'';
+    return a.length>=6||b.length>=6;
+  }
+  function tuneSplash(){
+    var splash=document.getElementById('splash-screen');
+    if(!splash)return;
+    var img=splash.querySelector('img');
+    if(img){img.src=window.matchMedia('(max-width: 768px)').matches?'/assets/xwallet-splash-mobile.png':'/assets/xwallet-splash-desktop.png';img.alt='X-Wallet';}
+    var buttons=splash.querySelector('#splash-buttons');
+    var create=splash.querySelector('#btn-create-wallet');
+    var login=splash.querySelector('#btn-login-wallet');
+    if(buttons)buttons.style.setProperty('display','flex','important');
+    if(create)create.style.setProperty('display',hasExistingWallet()?'none':'block','important');
+    if(login)login.style.setProperty('display','block','important');
+  }
+  function syncAccountHeader(){
+    var header=document.getElementById('custom-header-user');
+    if(!header)return;
+    var splash=document.getElementById('splash-screen');
+    var lock=document.getElementById('lock-screen-ui');
+    var splashVisible=!!splash&&splash.getAttribute('aria-hidden')!=='true'&&getComputedStyle(splash).display!=='none'&&getComputedStyle(splash).visibility!=='hidden';
+    var lockVisible=!!lock&&getComputedStyle(lock).display!=='none'&&getComputedStyle(lock).visibility!=='hidden';
+    var preLogin=(typeof isHomePage==='function'&&isHomePage())&&(splashVisible||lockVisible||document.body.classList.contains('locked-state'));
+    header.style.setProperty('display',preLogin?'none':'flex','important');
+    header.style.setProperty('visibility',preLogin?'hidden':'visible','important');
+  }
+  function boot(){
+    tuneSplash();syncAccountHeader();
+    var splash=document.getElementById('splash-screen');
+    if(splash)new MutationObserver(function(){tuneSplash();syncAccountHeader();}).observe(splash,{attributes:true,attributeFilter:['style','aria-hidden'],childList:true,subtree:true});
+    var lock=document.getElementById('lock-screen-ui');
+    if(lock)new MutationObserver(syncAccountHeader).observe(lock,{attributes:true,attributeFilter:['style','class']});
+    new MutationObserver(function(){
+      var sp=document.getElementById('splash-screen');if(sp&&!sp.__xw92Observed){sp.__xw92Observed=true;new MutationObserver(function(){tuneSplash();syncAccountHeader();}).observe(sp,{attributes:true,attributeFilter:['style','aria-hidden'],childList:true,subtree:true});tuneSplash();}
+      syncAccountHeader();
+    }).observe(document.body,{childList:true,subtree:true});
+    window.addEventListener('resize',tuneSplash);
+    window.addEventListener('pageshow',function(){tuneSplash();syncAccountHeader();});
+    window.addEventListener('storage',function(e){if(e.key==='wallet_pass_val'||e.key==='KEY_PASS')tuneSplash();});
+    var close=window.closeLockUI; if(typeof close==='function'&&!window.__xw92CloseWrapped){window.__xw92CloseWrapped=true;window.closeLockUI=function(){var r=close.apply(this,arguments);setTimeout(syncAccountHeader,0);setTimeout(syncAccountHeader,120);return r;};}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 </script>
 
-<style id="xw-v9-20261219-wallet-ui-stability">
-/* Desktop only: lift the splash artwork slightly while keeping the action button group centered below it. */
-@media (min-width:769px){
-  #splash-screen>div:first-child img{transform:translateY(-34px)!important}
-  #splash-buttons{position:relative!important;z-index:2!important}
-}
-/* The mobile check-in overlay begins below the fixed wallet header, so the back arrow and title remain visible. */
-@media (max-width:768px){
-  #daily-checkin-panel{padding-top:calc(154px + env(safe-area-inset-top))!important}
-  #daily-checkin-panel .checkin-nav{padding:8px 20px 20px!important;min-height:60px!important;flex:0 0 auto!important;box-sizing:border-box!important}
-  #daily-checkin-panel .checkin-nav .nav-icon{display:flex!important;align-items:center!important;justify-content:flex-start!important;min-width:38px!important;min-height:40px!important;flex:0 0 38px!important;visibility:visible!important;opacity:1!important}
-  #daily-checkin-panel .checkin-nav .nav-title{display:block!important;visibility:visible!important;opacity:1!important}
-}
-/* Keep the iframe canvas navy during route transitions, before the next document paints. */
-#xw-app-frame{background:#080f20!important;background-color:#080f20!important;color-scheme:dark!important}
+<style id="xw-v92-checkin-header-clearance">
+#daily-checkin-panel{padding-top:24px!important}
+#daily-checkin-panel .checkin-nav{min-height:58px!important;padding:12px 20px 22px!important;align-items:center!important;position:relative!important;z-index:2!important}
+#daily-checkin-panel .checkin-nav .nav-icon{display:flex!important;align-items:center!important;justify-content:flex-start!important;min-width:42px!important;min-height:42px!important;padding:6px!important;line-height:1!important;flex:0 0 42px!important}
+@media(max-width:900px){#daily-checkin-panel{padding-top:calc(150px + env(safe-area-inset-top))!important}#daily-checkin-panel .checkin-nav{padding-top:10px!important;padding-bottom:22px!important}}
+@media(min-width:901px){#daily-checkin-panel{padding-top:24px!important}}
+@media(min-width:769px){#splash-screen>div:first-child>img{transform:translateY(-18px)!important}}
 </style>
 </body>
 </html>
@@ -6531,7 +6590,7 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
             '#daily-checkin-panel .checkin-day-box.checked{background:linear-gradient(145deg,#123b70,#142d50)!important;border-color:#258cff!important}',
             '#daily-checkin-panel .checkin-day-box.checked .check-mark-icon{background:#168cff!important;color:#fff!important}',
             '#daily-checkin-panel .checkin-total-val{color:#38bdf8!important}',
-            '@media(max-width:768px){#settings-panel .edit-content-container{padding-top:calc(118px + env(safe-area-inset-top))!important}#settings-panel .edit-nav{padding:8px 0 28px!important;min-height:54px!important}#settings-panel .section-label{padding:18px 4px!important}#daily-checkin-panel{padding-top:calc(118px + env(safe-area-inset-top))!important;padding-bottom:calc(28px + env(safe-area-inset-bottom))!important}#daily-checkin-panel .checkin-nav{max-width:100%!important;padding:8px 20px 22px!important;gap:8px!important}#daily-checkin-panel .checkin-body{max-width:440px!important;padding:0 20px!important}#vip-upgrade-panel{align-items:flex-start!important;justify-content:flex-start!important;padding:calc(env(safe-area-inset-top) + 84px) 10px calc(env(safe-area-inset-bottom) + 16px)!important}#vip-upgrade-panel .vip-upgrade-main-box{width:min(95vw,430px)!important;max-height:calc(100dvh - 112px - env(safe-area-inset-top))!important;margin:0 auto!important;padding:18px 14px!important}#vip-upgrade-panel .vip-upgrade-list{max-height:calc(100dvh - 280px - env(safe-area-inset-top))!important;overflow-y:auto!important}#vip-upgrade-panel .vip-upgrade-title{padding-left:48px!important;padding-right:6px!important;font-size:15px!important}}'
+            '@media(max-width:768px){#settings-panel .edit-content-container{padding-top:calc(118px + env(safe-area-inset-top))!important}#settings-panel .edit-nav{padding:8px 0 28px!important;min-height:54px!important}#settings-panel .section-label{padding:18px 4px!important}#daily-checkin-panel{padding-top:calc(150px + env(safe-area-inset-top))!important;padding-bottom:calc(28px + env(safe-area-inset-bottom))!important}#daily-checkin-panel .checkin-nav{max-width:100%!important;padding:8px 20px 22px!important;gap:8px!important}#daily-checkin-panel .checkin-body{max-width:440px!important;padding:0 20px!important}#vip-upgrade-panel{align-items:flex-start!important;justify-content:flex-start!important;padding:calc(env(safe-area-inset-top) + 84px) 10px calc(env(safe-area-inset-bottom) + 16px)!important}#vip-upgrade-panel .vip-upgrade-main-box{width:min(95vw,430px)!important;max-height:calc(100dvh - 112px - env(safe-area-inset-top))!important;margin:0 auto!important;padding:18px 14px!important}#vip-upgrade-panel .vip-upgrade-list{max-height:calc(100dvh - 280px - env(safe-area-inset-top))!important;overflow-y:auto!important}#vip-upgrade-panel .vip-upgrade-title{padding-left:48px!important;padding-right:6px!important;font-size:15px!important}}'
 
         ].join('\n');
 

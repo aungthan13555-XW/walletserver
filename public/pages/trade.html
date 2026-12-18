@@ -1,5 +1,4 @@
-<!doctype html><html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Trade</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Trade</title><style>
 :root{color-scheme:dark}html,body{margin:0;min-height:100%;background:#080f20;color:#eef5ff;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}body{padding:14px 14px 92px;box-sizing:border-box}img{max-width:100%}button,a{touch-action:manipulation} .xw-page-title{max-width:1180px;margin:8px auto 16px;color:#dbeafe;font-weight:700;font-size:20px}
 </style><style>
 
@@ -1310,7 +1309,31 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 (function(){function reorder(){var body=document.body,book=body.querySelector('.orderbook-container'),wrap=body.querySelector('.main-wrapper'),divider=body.querySelector('.section-divider');if(!body||!book||!wrap)return;if(divider)divider.remove();if(book.nextElementSibling!==wrap)body.insertBefore(book,wrap);var form=wrap.querySelector('#trading-section'),chart=wrap.querySelector('#chart-section');if(form&&chart&&form.parentElement===wrap&&chart.parentElement===wrap){wrap.append(form,chart);}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',reorder);else reorder();})();
 </script>
 
-<style id="xw-v9-20261219-dark-first-paint">html,body{background-color:#080f20!important;color-scheme:dark!important}</style>
+<style id="xw-v92-trade-desktop-equal-columns">
+@media(min-width:901px){
+ .main-wrapper{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:16px!important;align-items:stretch!important;width:min(100%,1600px)!important;margin-left:auto!important;margin-right:auto!important}
+ #trading-section,#chart-section{width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important;align-self:stretch!important}
+ #trading-section .trade-form-container,#chart-section{height:100%!important;min-height:520px!important;box-sizing:border-box!important}
+ #chart-section{display:flex!important;flex-direction:column!important}
+ #chart{width:100%!important;flex:1 1 auto!important;min-height:400px!important;height:auto!important}
+}
+</style>
+
+<style id="xw-v92-trade-50-50-final-fix">
+@media(min-width:901px){
+  .orderbook-container,.main-wrapper{width:min(100%,1600px)!important;max-width:1600px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}
+  .main-wrapper{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(520px,auto)!important;column-gap:16px!important;align-items:stretch!important}
+  #trading-section,#chart-section{display:block!important;min-width:0!important;width:100%!important;max-width:none!important;min-height:520px!important;height:100%!important;align-self:stretch!important;box-sizing:border-box!important;overflow:hidden!important}
+  #trading-section .trade-form-container{display:flex!important;flex-direction:column!important;width:100%!important;max-width:none!important;min-width:0!important;min-height:520px!important;height:100%!important;margin:0!important;box-sizing:border-box!important;overflow:hidden!important}
+  #chart-section{display:flex!important;flex-direction:column!important;padding:12px!important}
+  #chart-section>*{max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+  #chart{display:block!important;position:relative!important;width:100%!important;max-width:100%!important;min-width:0!important;min-height:0!important;height:100%!important;flex:1 1 auto!important;margin:8px 0 0!important;overflow:hidden!important;contain:layout paint size!important}
+  #chart canvas,#chart svg,#chart iframe{max-width:100%!important}
+  .transaction-type{width:100%!important;display:flex!important;gap:4%!important}
+  .transaction-type .btn{width:48%!important;flex:0 0 48%!important;max-width:48%!important}
+}
+@media(max-width:900px){#trading-section .trade-form-container{max-width:none!important;width:100%!important}}
+</style>
 </head><body><div class="frozen-modal-overlay" id="frozenModalOverlay">
 <div class="frozen-modal-box">
 <h3>Account Frozen</h3>
@@ -5056,43 +5079,31 @@ function getCooldownMs(freq) {
 </style>
 
 
-<style id="xw-v9-20261219-trade-equal-halves">
-@media (min-width:769px){
-  html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
-  body{padding-left:clamp(8px,1.5vw,22px)!important;padding-right:clamp(8px,1.5vw,22px)!important;box-sizing:border-box!important}
-  .orderbook-container,.main-wrapper,.market-data-container{
-    width:100%!important;max-width:1600px!important;min-width:0!important;
-    margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important;
+<script id="xw-v92-shared-language-bridge">
+(function(){
+  'use strict';
+  var supported={en:1,fr:1,ko:1,it:1};
+  var started=false;
+  function apply(){
+    var lang=localStorage.getItem('nexbit_language')||'en';
+    if(!supported[lang]||lang==='en')return;
+    var combo=document.querySelector('.goog-te-combo');
+    if(combo){if(combo.value!==lang){combo.value=lang;combo.dispatchEvent(new Event('change'));}return;}
+    if(started)return;started=true;
+    if(!document.getElementById('google_translate_element')){var host=document.createElement('div');host.id='google_translate_element';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';document.body.appendChild(host);}
+    window.googleTranslateElementInit=function(){
+      try{new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,fr,ko,it',autoDisplay:false},'google_translate_element');}
+      catch(e){}
+      setTimeout(apply,700);setTimeout(apply,1600);
+    };
+    var script=document.createElement('script');script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';script.async=true;document.head.appendChild(script);
   }
-  .main-wrapper{
-    display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-    gap:16px!important;align-items:stretch!important;
-  }
-  #trading-section,#chart-section{
-    display:flex!important;flex-direction:column!important;flex:initial!important;
-    width:100%!important;min-width:0!important;max-width:none!important;
-    min-height:520px!important;box-sizing:border-box!important;margin:0!important;
-  }
-  #trading-section .trade-form-container{
-    width:100%!important;max-width:none!important;min-width:0!important;
-    min-height:520px!important;height:100%!important;box-sizing:border-box!important;
-  }
-  #chart-section{
-    height:520px!important;max-height:520px!important;overflow:hidden!important;
-    position:relative!important;contain:layout paint!important;
-  }
-  #chart-section .tradingview-widget-container,
-  #chart-section .chart-container,
-  #chart-section #tradingview_chart,
-  #chart-section>div,
-  #chart-section iframe,
-  #chart-section canvas{
-    width:100%!important;max-width:100%!important;min-width:0!important;
-    box-sizing:border-box!important;
-  }
-  #chart-section iframe,#chart-section canvas{display:block!important}
-}
-</style>
+  window.addEventListener('storage',function(e){if(e.key==='nexbit_language')setTimeout(apply,120);});
+  window.addEventListener('pageshow',function(){setTimeout(apply,300);});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
+})();
+</script>
+
 </body></html>
 <style id="xw-v7-orderbook-responsive-alignment">
 html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}

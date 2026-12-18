@@ -2138,6 +2138,50 @@ app.post('/api/telegram/recharge', upload.single('photo'), async (req, res) => {
 /* ---------------------------------------------------------
    Withdraw endpoint (deduct immediately)
 --------------------------------------------------------- */
+async function getPlanAWithdrawalGate(userId) {
+  const [withdrawOrdersSnap, planOrdersSnap] = await Promise.all([
+    db.ref('orders/withdraw').once('value'),
+    db.ref('orders/plan').once('value')
+  ]);
+  const allWithdrawOrders = withdrawOrdersSnap.exists() ? withdrawOrdersSnap.val() : {};
+  const approvedWithdrawals = Object.values(allWithdrawOrders || {}).filter(order => {
+    if (String(order.userId || order.user || '') !== String(userId)) return false;
+    const status = String(order.status || '').toLowerCase();
+    return ['success','approved','pass','通过'].includes(status);
+  });
+  if (!approvedWithdrawals.length) return { eligible: true, lastApprovedWithdrawalAt: 0 };
+
+  const lastApprovedWithdrawalAt = approvedWithdrawals.reduce((latest, order) => {
+    const stamp = Number(order.updated || order.timestamp || order.createdAt || 0);
+    return Math.max(latest, Number.isFinite(stamp) ? stamp : 0);
+  }, 0);
+  const allPlanOrders = planOrdersSnap.exists() ? planOrdersSnap.val() : {};
+  const completedPlanA = Object.values(allPlanOrders || {}).some(order => {
+    if (String(order.userId || order.user || '') !== String(userId)) return false;
+    const planName = String(order.plan || order.planName || '').toUpperCase();
+    const isPlanA = /(^|\b)A\s*PLAN\b/.test(planName) || planName.includes('PLAN A');
+    if (!isPlanA || Number(order.amount || 0) < 500) return false;
+    const startedAt = Number(order.timestamp || order.startTime || 0);
+    const durationDays = Math.max(1, Number(order.days || 1));
+    const completedAt = startedAt + durationDays * 24 * 60 * 60 * 1000;
+    return startedAt >= lastApprovedWithdrawalAt && startedAt > 0 && Date.now() >= completedAt;
+  });
+  return { eligible: completedPlanA, lastApprovedWithdrawalAt };
+}
+
+app.get('/api/withdraw/eligibility', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok: false, error: 'no-db' });
+    const userId = String(req.query.userId || req.headers['x-user-id'] || '');
+    if (!userId || !isSafeUid(userId)) return res.status(400).json({ ok: false, error: 'invalid uid' });
+    const gate = await getPlanAWithdrawalGate(userId);
+    return res.json({ ok: true, eligible: gate.eligible, code: gate.eligible ? null : 'PLAN_A_REQUIRED', requiredPlan: gate.eligible ? null : 'A PLAN — 1 DAY', minimumAmount: gate.eligible ? null : 500, lastApprovedWithdrawalAt: gate.lastApprovedWithdrawalAt });
+  } catch (error) {
+    console.error('[withdraw eligibility]', error.message);
+    return res.status(500).json({ ok: false, error: 'eligibility-check-failed' });
+  }
+});
+
 app.post('/api/order/withdraw', async (req, res) => {
   try {
     if (!db) return res.json({ ok:false, error:'no-db' });
@@ -2164,6 +2208,18 @@ app.post('/api/order/withdraw', async (req, res) => {
     }
     if (user.withdrawSwitch === false) {
       return res.status(403).json({ ok:false, error:'Account abnormal, withdrawal prohibited' });
+    }
+
+    const planAGate = await getPlanAWithdrawalGate(userId);
+    if (!planAGate.eligible) {
+      return res.status(403).json({
+        ok: false,
+        code: 'PLAN_A_REQUIRED',
+        error: 'A completed A PLAN order is required before another withdrawal.',
+        requiredPlan: 'A PLAN — 1 DAY',
+        minimumAmount: 500,
+        lastApprovedWithdrawalAt: planAGate.lastApprovedWithdrawalAt
+      });
     }
 
     // ===== 关键字段 =====

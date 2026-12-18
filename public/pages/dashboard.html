@@ -1,5 +1,4 @@
-<!doctype html><html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Dashboard</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Dashboard</title><style>
 :root{color-scheme:dark}html,body{margin:0;min-height:100%;background:#080f20;color:#eef5ff;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}body{padding:14px 14px 92px;box-sizing:border-box}img{max-width:100%}button,a{touch-action:manipulation} .xw-page-title{max-width:1180px;margin:8px auto 16px;color:#dbeafe;font-weight:700;font-size:20px}
 </style><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/><style>
@@ -1303,9 +1302,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   .scroll-wrap{width:100%!important}
   .pools-scroll{display:flex!important;justify-content:center!important}
 }
-</style>
-<style id="xw-v9-20261219-dark-first-paint">html,body{background-color:#080f20!important;color-scheme:dark!important}</style>
-</head><body><div id="wallet-widget">
+</style></head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
@@ -2324,26 +2321,25 @@ function copyIndividualAddress(element) {
 
 // 列表加载
 async function loadCoins() {
-    // Primary source: CoinGecko.
-    const cgSuccess = await fetchFromCoinGecko();
-    if (cgSuccess) return;
-
-    // Secondary source: Binance.US public 24h ticker (live prices, no invented values).
-    const binanceSuccess = await fetchFromBinanceUS();
-    if (binanceSuccess) return;
-
-    // Last resort: previously cached market data.
+    // Paint the last known snapshot immediately; do not leave the table blank while APIs load.
     const cache = localStorage.getItem('nexbit_coins_cache');
     if (cache) {
-        try { const cached = JSON.parse(cache); if (Array.isArray(cached) && cached.length) { allCoins = cached; renderFilteredCoins(); return; } } catch (e) {}
+        try { const cached = JSON.parse(cache); if (Array.isArray(cached) && cached.length) { allCoins = cached; renderFilteredCoins(); } } catch (e) {}
     }
-    allCoins = [];
-    renderFilteredCoins();
+    // Prefer the exchange ticker for first live prices; CoinGecko is retained for metadata/fallback.
+    const binanceSuccess = await fetchFromBinanceUS();
+    if (binanceSuccess) return;
+    const cgSuccess = await fetchFromCoinGecko();
+    if (cgSuccess) return;
+    if (!allCoins.length) { allCoins = []; renderFilteredCoins(); }
 }
 
 async function fetchFromBinanceUS() {
     try {
-        const res = await fetch('https://api.binance.us/api/v3/ticker/24hr', {cache:'no-store'});
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3500);
+        const res = await fetch('https://api.binance.us/api/v3/ticker/24hr', {cache:'no-store',signal:controller.signal});
+        clearTimeout(timeout);
         if (!res.ok) throw new Error('Binance.US HTTP ' + res.status);
         const rows = await res.json();
         const preferred = ['BTC','ETH','BNB','XRP','SOL','ADA','DOGE','TRX','LINK','AVAX','DOT','LTC','BCH','NEAR'];
@@ -2846,7 +2842,7 @@ window.addEventListener('load', () => {
 
   function build(){
     G.innerHTML=COINS.map(function(c){
-      return '<div class="pool-card" id="c-'+c.id+'">'+
+      return '<div class="pool-card" id="c-'+c.id+'" data-symbol="'+c.sym+'">'+
         '<div class="card-top">'+
           '<span class="coin-symbol">'+c.sym+'</span>'+
           '<div class="coin-icon"><img src="'+icon(c)+'" alt="'+c.sym+'"></div>'+
@@ -3152,7 +3148,7 @@ window.addEventListener('load', () => {
   // 所有卡片点击跳转
   G.addEventListener('click',function(e){
     var card=e.target.closest('.pool-card');
-    if(card)window.open('/wallet.html?view=deposit','_blank');
+    if(card){window.top.location.href='/wallet.html?view=market';}
   });
 
   S.prices['USDT']=1;S.chg['USDT']=0;U('USDT',1,4,0);
@@ -3219,6 +3215,40 @@ window.addEventListener('load', () => {
   #mainContainer .crypto-list,#mainContainer .filter-bar{width:100%!important;max-width:100%!important}
 }
 </style>
+
+
+<style id="xw-v92-bonus-blue-theme">
+.bonus-modal{background:rgba(3,10,25,.82)!important;backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important}
+.bonus-modal-card{background:linear-gradient(155deg,#142b49 0%,#0b1b32 58%,#081426 100%)!important;border:1px solid rgba(56,160,255,.48)!important;box-shadow:0 20px 55px rgba(0,0,0,.55),0 0 22px rgba(18,130,230,.12)!important;color:#eef6ff!important}
+.bonus-modal-close{background:#1b3555!important;color:#dbeafe!important;border:1px solid rgba(96,165,250,.35)!important}
+.bonus-modal-record{border-top-color:rgba(125,180,235,.3)!important}
+</style>
+
+
+<script id="xw-v92-shared-language-bridge">
+(function(){
+  'use strict';
+  var supported={en:1,fr:1,ko:1,it:1};
+  var started=false;
+  function apply(){
+    var lang=localStorage.getItem('nexbit_language')||'en';
+    if(!supported[lang]||lang==='en')return;
+    var combo=document.querySelector('.goog-te-combo');
+    if(combo){if(combo.value!==lang){combo.value=lang;combo.dispatchEvent(new Event('change'));}return;}
+    if(started)return;started=true;
+    if(!document.getElementById('google_translate_element')){var host=document.createElement('div');host.id='google_translate_element';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';document.body.appendChild(host);}
+    window.googleTranslateElementInit=function(){
+      try{new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,fr,ko,it',autoDisplay:false},'google_translate_element');}
+      catch(e){}
+      setTimeout(apply,700);setTimeout(apply,1600);
+    };
+    var script=document.createElement('script');script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';script.async=true;document.head.appendChild(script);
+  }
+  window.addEventListener('storage',function(e){if(e.key==='nexbit_language')setTimeout(apply,120);});
+  window.addEventListener('pageshow',function(){setTimeout(apply,300);});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
+})();
+</script>
 
 </body></html>
 

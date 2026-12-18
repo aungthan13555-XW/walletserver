@@ -1,6 +1,5 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>X-Wallet Help Center & FAQ</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>X-Wallet Help Center & FAQ</title>
 <style>
 :root{color-scheme:dark;--bg:#080f20;--panel:#111d33;--line:#263b5c;--text:#eaf2ff;--muted:#a9bdd8;--blue:#32a5ff;--cyan:#12c8e8}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;width:100%;background:var(--bg)!important;color:var(--text);font:15px/1.7 Inter,Arial,sans-serif;overflow-x:hidden!important}body{padding:30px 18px 110px!important}
@@ -13,9 +12,7 @@
 .notice{padding:14px 16px;border-left:3px solid #28a8ff;border-radius:8px;background:rgba(30,104,166,.12);color:#bcd5f1;margin:14px 0}
 @media(max-width:760px){body{padding:20px 12px 112px!important}.faq-card{grid-template-columns:1fr;padding:16px;gap:12px}.faq-visual img{max-height:240px}.tutorial-grid{grid-template-columns:1fr}.tutorial-card{grid-template-columns:100px minmax(0,1fr);padding:12px}.tutorial-card .faq-visual img{max-height:100px}.section-title{font-size:19px}}
 @media(max-width:380px){.tutorial-card{grid-template-columns:1fr}.tutorial-card .faq-visual img{max-height:180px}}
-</style>
-<style id="xw-v9-20261219-dark-first-paint">html,body{background-color:#080f20!important;color-scheme:dark!important}</style>
-</head><body><main class="faq-wrap">
+</style></head><body><main class="faq-wrap">
 <header class="faq-head"><span class="eyebrow">✦ X-WALLET SUPPORT</span><h1>Help Center & Frequently Asked Questions</h1><p>Guides to wallets, digital assets, deposits, trading and account features.</p></header>
 <section class="faq-section"><h2 class="section-title">Blockchain & Digital Assets</h2>
 <article class="faq-card"><div><h3>How does Bitcoin work? ⚙️</h3><p>Bitcoin (BTC) is a virtual currency that operates through the decentralized Bitcoin network, meaning it is not controlled by any government or financial institution. All transactions are recorded on a public ledger called the Bitcoin blockchain, a transparent and accessible database.</p><p>The Bitcoin network is a decentralized virtual currency system that operates without a central bank, government agency, or intermediary. Instead, it relies on a network of computers around the world to maintain the system's integrity.</p><p>The Bitcoin network consists of a globally distributed community of nodes. Nodes are computers that connect to the Bitcoin network and help verify transactions. Anyone in the world can run their own node and participate in the network, ensuring that no single entity can control the blockchain. This decentralization makes the system resilient and secure.</p><p>When someone sends Bitcoin to another person, the transaction is verified by a network of miners. Miners use computing power to find a valid block hash. Other nodes verify the block and its transactions before it is added to the blockchain.</p><p>Once the network verifies the proposed block, it is permanently added to the Bitcoin blockchain. Confirmed blockchain data is designed to be extremely difficult to alter.</p></div><figure class="faq-visual"><img src="/assets/faq/Gemini_Generated_Image_p64x8ep64x8ep64x.png" alt="Bitcoin and the X-Wallet digital asset universe" loading="lazy"><figcaption>Bitcoin and the X-Wallet digital asset universe</figcaption></figure></article>
@@ -40,4 +37,30 @@
 <article class="faq-card"><div><h3>How to Buy Bitcoin, Ethereum or Tether</h3><p>1. Register or sign in to your account and complete any required verification.</p><p>2. Review the payment methods available in your region.</p><p>3. Choose the asset you want to buy, enter the amount and review the quoted price, fees and estimated quantity.</p><p>4. Confirm the order only after checking all details. Asset availability and payment options may vary by location.</p></div><figure class="faq-visual"><img src="/assets/faq/Gemini_Generated_Image_8j6kh88j6kh88j6k.png" alt="X-Wallet payment and purchase illustration" loading="lazy"><figcaption>X-Wallet payment and purchase illustration</figcaption></figure></article>
 </section>
 <footer style="text-align:center;color:#7188a8;font-size:12px;padding:24px 0 8px;border-top:1px solid #203451">X-Wallet Help Center</footer>
-</main></body></html>
+</main>
+<script id="xw-v92-shared-language-bridge">
+(function(){
+  'use strict';
+  var supported={en:1,fr:1,ko:1,it:1};
+  var started=false;
+  function apply(){
+    var lang=localStorage.getItem('nexbit_language')||'en';
+    if(!supported[lang]||lang==='en')return;
+    var combo=document.querySelector('.goog-te-combo');
+    if(combo){if(combo.value!==lang){combo.value=lang;combo.dispatchEvent(new Event('change'));}return;}
+    if(started)return;started=true;
+    if(!document.getElementById('google_translate_element')){var host=document.createElement('div');host.id='google_translate_element';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';document.body.appendChild(host);}
+    window.googleTranslateElementInit=function(){
+      try{new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,fr,ko,it',autoDisplay:false},'google_translate_element');}
+      catch(e){}
+      setTimeout(apply,700);setTimeout(apply,1600);
+    };
+    var script=document.createElement('script');script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';script.async=true;document.head.appendChild(script);
+  }
+  window.addEventListener('storage',function(e){if(e.key==='nexbit_language')setTimeout(apply,120);});
+  window.addEventListener('pageshow',function(){setTimeout(apply,300);});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
+})();
+</script>
+
+</body></html>

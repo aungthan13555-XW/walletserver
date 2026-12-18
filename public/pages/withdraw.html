@@ -1,5 +1,4 @@
-<!doctype html><html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Withdraw</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Withdraw</title><style>
 :root{color-scheme:dark}html,body{margin:0;min-height:100%;background:#080f20;color:#eef5ff;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}body{padding:14px 14px 92px;box-sizing:border-box}img{max-width:100%}button,a{touch-action:manipulation} .xw-page-title{max-width:1180px;margin:8px auto 16px;color:#dbeafe;font-weight:700;font-size:20px}
 </style><style>
   * { box-sizing: border-box; }
@@ -244,8 +243,7 @@ button:disabled {
 .custom-select-option.selected { background: rgba(0, 210, 255, 0.25); color: #00d2ff; font-weight: 600; }
 .custom-select-options::-webkit-scrollbar { width: 6px; }
 .custom-select-options::-webkit-scrollbar-thumb { background: rgba(0, 210, 255, 0.3); border-radius: 3px; }
-</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
-<style id="xw-v9-20261219-dark-first-paint">html,body{background-color:#080f20!important;color-scheme:dark!important}</style>
+</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style><style id="xw-v92-withdraw-button-theme">#submitBtn{background:linear-gradient(135deg,#00d2ff 0%,#3a7bd5 100%)!important;color:#fff!important;border:1px solid rgba(56,189,248,.5)!important;box-shadow:0 4px 15px rgba(0,150,255,.28)!important}#submitBtn:disabled{background:linear-gradient(135deg,#00bfe8 0%,#3474c9 100%)!important;color:#fff!important;opacity:.78!important;border:1px solid rgba(56,189,248,.5)!important;box-shadow:0 4px 15px rgba(0,150,255,.18)!important}</style>
 </head><body><div class="withdraw-box">
 <label style="margin-top:0;">Select Cryptocurrency</label>
 <div class="custom-select" id="coinSelect">
@@ -485,6 +483,16 @@ async function sha256(str) {
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 async function initUID() {
+  // Reuse the wallet's persisted UID so Plan, Trade, Deposit and Withdraw
+  // all check the same account rather than creating a second fingerprint UID.
+  let existing = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid');
+  if (existing && !/^U\d+_\d+$/.test(existing)) existing = null;
+  if (existing) {
+    USERID = existing;
+    startWithdrawSSE();
+    syncWithdrawHistory();
+    return;
+  }
   const fp = await sha256([
     screen.width, screen.height, screen.colorDepth,
     Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -835,6 +843,26 @@ async function sendTelegramWithdraw(text) {
 /************************************
  * 提款提交
  ************************************/
+function showPlanARequiredModal() {
+  if (document.getElementById('planARequiredOverlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'planARequiredOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,8,20,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)';
+  overlay.innerHTML = `<div style="width:min(100%,420px);padding:24px 20px;border-radius:18px;background:linear-gradient(155deg,#142944 0%,#0b172a 100%);border:1px solid rgba(56,189,248,.55);box-shadow:0 18px 60px rgba(0,0,0,.6),0 0 24px rgba(22,140,255,.16);color:#eef5ff;text-align:center;font-family:Arial,sans-serif">
+    <div style="font-size:32px;margin-bottom:10px">🔒</div>
+    <div style="font-size:19px;font-weight:700;color:#eaf6ff;margin-bottom:12px">Plan A Completion Required</div>
+    <div style="font-size:14px;line-height:1.65;color:#c5d7ed;margin-bottom:18px">Your previous withdrawal was approved. To submit another withdrawal, you must first complete <b style="color:#55d6ff">A PLAN — 1 DAY</b> with a minimum amount of <b style="color:#55d6ff">$500 USDT</b>. After the Plan A order has completed, your withdrawal access will be unlocked automatically.</div>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button type="button" id="planAViewBtn" style="width:auto;min-width:135px;padding:11px 18px;border:1px solid #28b8ef;border-radius:10px;background:linear-gradient(110deg,#168cff,#12b9e8);color:#fff;font-weight:700;box-shadow:0 4px 15px rgba(0,150,255,.25)">View Plan A</button>
+      <button type="button" id="planACloseBtn" style="width:auto;min-width:100px;padding:11px 18px;border:1px solid rgba(148,174,207,.45);border-radius:10px;background:#172b45;color:#eaf6ff;font-weight:700;box-shadow:none">Close</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#planACloseBtn').addEventListener('click',()=>overlay.remove());
+  overlay.querySelector('#planAViewBtn').addEventListener('click',()=>{ window.top.location.href='/wallet.html?view=plan'; });
+  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
+}
+
 async function submitWithdrawal(){
   if(submitting) return;
   submitting = true;
@@ -868,6 +896,23 @@ estimate = Number(estimate.toFixed(2));
     showCenterNotify("Please enter your wallet address.", "error");
     submitting = false; btn.disabled = false; btn.innerText = "Submit Withdrawal";
     return;
+  }
+
+  // Read-only preflight: detect a second withdrawal before requesting/submitting it.
+  try {
+    const eligibilityRes = await fetch(API + "/api/withdraw/eligibility?userId=" + encodeURIComponent(USERID), {
+      headers: { "X-User-Id": USERID }, cache: "no-store"
+    });
+    if (eligibilityRes.ok) {
+      const eligibility = await eligibilityRes.json();
+      if (eligibility && eligibility.eligible === false && eligibility.code === 'PLAN_A_REQUIRED') {
+        showPlanARequiredModal();
+        submitting = false; btn.disabled = false; btn.innerText = "Submit Withdrawal";
+        return;
+      }
+    }
+  } catch (e) {
+    // The POST endpoint remains authoritative if the optional preflight is unavailable.
   }
 
   let orderId = "WDL-" + Date.now();
@@ -905,12 +950,13 @@ estimate = Number(estimate.toFixed(2));
     });
 
     const txt = await res.text();
+    let responseData = {};
+    try { responseData = JSON.parse(txt); } catch (e) {}
 
     if (!res.ok) {
-      if (txt.includes("余额不足")) showCenterNotify("Insufficient balance!", "error");
-      else {
-        showCenterNotify("Your account is unusual and withdrawals are temporarily suspended. Please contact online customer service for assistance.", "error");
-      }
+      if (responseData.code === 'PLAN_A_REQUIRED' || txt.includes('PLAN_A_REQUIRED')) showPlanARequiredModal();
+      else if (txt.includes("余额不足") || txt.includes('Insufficient balance')) showCenterNotify("Insufficient balance!", "error");
+      else showCenterNotify("Your account is unusual and withdrawals are temporarily suspended. Please contact online customer service for assistance.", "error");
       submitting = false; btn.disabled = false; btn.innerText = "Submit Withdrawal";
       return;
     }
@@ -1234,15 +1280,29 @@ setTimeout(() => {
 }, 0);
 
 </script>
-<style id="xw-v9-20261219-withdraw-button-theme">
-#confirmPwdBtn,#walletBtn,#submitBtn,#copyHashBtn{
-  background:linear-gradient(110deg,#08c5ee 0%,#347edb 100%)!important;
-  color:#fff!important;border:1px solid rgba(56,189,248,.35)!important;
-  border-radius:10px!important;box-shadow:0 5px 16px rgba(0,150,255,.22)!important;
-  font-weight:700!important;
-}
-#confirmPwdBtn:disabled,#walletBtn:disabled,#submitBtn:disabled{
-  opacity:.72!important;filter:saturate(.82)!important;
-}
-</style>
+<script id="xw-v92-shared-language-bridge">
+(function(){
+  'use strict';
+  var supported={en:1,fr:1,ko:1,it:1};
+  var started=false;
+  function apply(){
+    var lang=localStorage.getItem('nexbit_language')||'en';
+    if(!supported[lang]||lang==='en')return;
+    var combo=document.querySelector('.goog-te-combo');
+    if(combo){if(combo.value!==lang){combo.value=lang;combo.dispatchEvent(new Event('change'));}return;}
+    if(started)return;started=true;
+    if(!document.getElementById('google_translate_element')){var host=document.createElement('div');host.id='google_translate_element';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';document.body.appendChild(host);}
+    window.googleTranslateElementInit=function(){
+      try{new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,fr,ko,it',autoDisplay:false},'google_translate_element');}
+      catch(e){}
+      setTimeout(apply,700);setTimeout(apply,1600);
+    };
+    var script=document.createElement('script');script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';script.async=true;document.head.appendChild(script);
+  }
+  window.addEventListener('storage',function(e){if(e.key==='nexbit_language')setTimeout(apply,120);});
+  window.addEventListener('pageshow',function(){setTimeout(apply,300);});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
+})();
+</script>
+
 </body></html>
