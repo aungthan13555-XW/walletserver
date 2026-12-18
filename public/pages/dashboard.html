@@ -1302,7 +1302,27 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   .scroll-wrap{width:100%!important}
   .pools-scroll{display:flex!important;justify-content:center!important}
 }
-</style></head><body><div id="wallet-widget">
+</style>
+<style id="xw-v10-bonus-modal-navy-theme">
+.bonus-modal{background:rgba(3,10,27,.86)!important;backdrop-filter:blur(9px)!important;-webkit-backdrop-filter:blur(9px)!important;}
+.bonus-modal-card{background:linear-gradient(155deg,#142b49 0%,#0b1930 58%,#081326 100%)!important;border:1px solid rgba(56,189,248,.34)!important;box-shadow:0 20px 60px rgba(0,0,0,.58),0 0 24px rgba(20,140,255,.12)!important;color:#eef6ff!important;}
+.bonus-modal-close{background:#1d3554!important;color:#dbeafe!important;border:1px solid rgba(96,165,250,.35)!important;}
+.bonus-modal-title{color:#f4f8ff!important;}
+.bonus-modal-sub{color:#a9bdd6!important;}
+.bonus-modal-record{border-top-color:rgba(96,165,250,.35)!important;}
+.bonus-record-title{color:#9bb6d5!important;}
+</style>
+
+<style id="xw-v10-bonus-modal-navy-theme">
+.bonus-modal{background:rgba(3,10,27,.86)!important;backdrop-filter:blur(9px)!important;-webkit-backdrop-filter:blur(9px)!important;}
+.bonus-modal-card{background:linear-gradient(155deg,#142b49 0%,#0b1930 58%,#081326 100%)!important;border:1px solid rgba(56,189,248,.34)!important;box-shadow:0 20px 60px rgba(0,0,0,.58),0 0 24px rgba(20,140,255,.12)!important;color:#eef6ff!important;}
+.bonus-modal-close{background:#1d3554!important;color:#dbeafe!important;border:1px solid rgba(96,165,250,.35)!important;}
+.bonus-modal-title{color:#f4f8ff!important;}
+.bonus-modal-sub{color:#a9bdd6!important;}
+.bonus-modal-record{border-top-color:rgba(96,165,250,.35)!important;}
+.bonus-record-title{color:#9bb6d5!important;}
+</style>
+</head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
@@ -1923,7 +1943,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       card.style.margin = '80px auto 0';
       card.style.width = '85%';
       card.style.maxWidth = '400px';
-      card.style.background = 'rgba(18,20,28,0.94)';
+      card.style.background = 'linear-gradient(155deg,#142b49 0%,#0b1930 58%,#081326 100%)';
       card.style.padding = '25px';
       card.style.borderRadius = '20px';
       card.style.textAlign = 'center';
@@ -2843,7 +2863,7 @@ window.addEventListener('load', () => {
 
   function build(){
     G.innerHTML=COINS.map(function(c){
-      return '<div class="pool-card" id="c-'+c.id+'">'+
+      return '<div class="pool-card" id="c-'+c.id+'" data-symbol="'+String(c.sym||c.symbol||'').toUpperCase()+'">'+
         '<div class="card-top">'+
           '<span class="coin-symbol">'+c.sym+'</span>'+
           '<div class="coin-icon"><img src="'+icon(c)+'" alt="'+c.sym+'"></div>'+
@@ -3149,7 +3169,10 @@ window.addEventListener('load', () => {
   // 所有卡片点击跳转
   G.addEventListener('click',function(e){
     var card=e.target.closest('.pool-card');
-    if(card)window.open('/wallet.html?view=deposit','_blank');
+    if(!card)return;
+    var symbol=(card.getAttribute('data-symbol')||'').toUpperCase();
+    if(!symbol)return;
+    try{window.parent.postMessage({type:'xw-open-market-coin',symbol:symbol},location.origin);}catch(err){}
   });
 
   S.prices['USDT']=1;S.chg['USDT']=0;U('USDT',1,4,0);
@@ -3217,7 +3240,7 @@ window.addEventListener('load', () => {
 }
 </style>
 
-</body></html>
+<script src="/assets/xw-global-i18n.js"></script></body></html>
 
 
 

@@ -35,7 +35,7 @@
 
     </div>
 
-    <div id="splash-buttons" style="display:none; flex-direction:column; align-items:center; gap:8px; margin-top:30px;">
+    <div id="splash-buttons" style="display:none; flex-direction:row; align-items:center; justify-content:center; gap:12px; margin-top:0;">
         <button id="btn-create-wallet" onclick="startCreateWallet()" style="width:200px; padding:12px 0; color:#fff; background:linear-gradient(135deg, #1a73e8, #4da6ff); box-shadow:0 0 20px rgba(33,139,255,0.5); border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">Create new wallet</button>
         <button id="btn-login-wallet" onclick="startLoginWallet()" style="width:200px; padding:12px 0; background:transparent; color:#218bff; border:1px solid #218bff; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">Login Wallet</button>
     </div>
@@ -43,7 +43,9 @@
     <div id="splash-xwallet-text" style="position:fixed; bottom:0; left:0; width:100%; text-align:center; color:#fff; font-size:11px; letter-spacing:2.5px; padding-bottom:24px;">X-Wallet</div>
 </div>
 <script>
-(function(){var _p=(location.pathname||'/').replace(/\/+$/,'')||'/';var _v=new URLSearchParams(location.search).get('view');var _isWalletHome=_p==='/wallet.html'&&(!_v||_v==='wallet'||_v==='dashboard');var _isHome=(_p==='/'||_p==='/index.html'||_p==='/home'||_p==='/index'||_isWalletHome)||/^https?:\/\/(www\.)?aifuturetrade\.com\/home(\/|$|\?|#)/i.test(location.href);if(!_isHome){var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='none';_sp.remove();}document.body.classList.remove('locked-state');}else{var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='flex';_sp.style.opacity='1';}}})();
+(function(){var _p=(location.pathname||'/').replace(/\/+$/,'')||'/';var _v=new URLSearchParams(location.search).get('view');var _isWalletHome=_p==='/wallet.html'&&(!_v||_v==='wallet'||_v==='dashboard');var _isHome=(_p==='/'||_p==='/index.html'||_p==='/home'||_p==='/index'||_isWalletHome)||/^https?:\/\/(www\.)?aifuturetrade\.com\/home(\/|$|\?|#)/i.test(location.href);if(!_isHome){var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='none';_sp.remove();}document.body.classList.remove('locked-state');
+    document.body.classList.remove('splash-active');
+    document.body.classList.remove('splash-active');}else{document.body.classList.add('splash-active');var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='flex';_sp.style.opacity='1';}}})();
 </script>
 <script>
   // ================================
@@ -76,7 +78,7 @@ if(ref){
         const splash = document.getElementById('splash-screen');
         if (splash) {
             splash.style.opacity = '0';
-            setTimeout(() => { splash.style.display = 'none'; }, 500);
+            setTimeout(() => { splash.style.display = 'none'; document.body.classList.add('splash-active'); }, 500);
         }
         if (typeof openLockUI === 'function') {
             openLockUI('create');
@@ -87,7 +89,7 @@ if(ref){
         const splash = document.getElementById('splash-screen');
         if (splash) {
             splash.style.opacity = '0';
-            setTimeout(() => { splash.style.display = 'none'; }, 500);
+            setTimeout(() => { splash.style.display = 'none'; document.body.classList.add('splash-active'); }, 500);
         }
         if (typeof openLockUI === 'function') {
             openLockUI('unlock');
@@ -111,7 +113,8 @@ if(ref){
         forceReplace();
 
         // B. 智能分流：检测是否已有 passcode
-        const hasPasscode = localStorage.getItem('wallet_pass_val') && localStorage.getItem('wallet_pass_val').length >= 6;
+        const savedPasscode = localStorage.getItem('wallet_pass_val');
+        const hasPasscode = !!(savedPasscode && savedPasscode.length >= 6 && savedPasscode !== '123456');
         const btnCreate = document.getElementById('btn-create-wallet');
         const btnLogin = document.getElementById('btn-login-wallet');
         
@@ -200,19 +203,26 @@ function closeMainMenuOnOutside() {
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
-  function go(p,writeHistory=true){
+  function go(p,writeHistory=true,symbol=''){
     if(p==='dashboard')p='wallet';if(!routes[p])p='wallet';
-    frame.src=routes[p];
+    var target=routes[p];
+    if(p==='market'&&symbol)target+='?symbol='+encodeURIComponent(String(symbol).toUpperCase());
+    frame.src=target;
     document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
-    if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
+    if(writeHistory)history.pushState({view:p,symbol:symbol||''},'','/wallet.html?view='+p+(symbol?'&symbol='+encodeURIComponent(String(symbol).toUpperCase()):''));
     if(menu)menu.classList.remove('open');
     window.scrollTo({top:0,behavior:'instant'});
   }
+  window.addEventListener('message',function(event){
+    if(event.origin!==location.origin||!event.data)return;
+    if(event.data.type==='xw-open-market-coin'){go('market',true,event.data.symbol||'');}
+    if(event.data.type==='xw-language-change'&&frame.contentWindow){try{frame.contentWindow.postMessage(event.data,location.origin);}catch(e){}}
+  });
   document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
   const moreToggle=document.getElementById('xw-more-toggle');
   if(moreToggle)moreToggle.addEventListener('click',e=>{e.stopPropagation();menu.classList.toggle('open')});
   document.addEventListener('click',e=>{if(menu&&!e.target.closest('#xw-more-menu')&&!e.target.closest('#xw-more-toggle'))menu.classList.remove('open')});
-  window.addEventListener('popstate',()=>{const p=new URLSearchParams(location.search).get('view')||'wallet';go(p,false)});
+  window.addEventListener('popstate',()=>{const q=new URLSearchParams(location.search);const p=q.get('view')||'wallet';go(p,false,q.get('symbol')||'')});
   const initial=new URLSearchParams(location.search).get('view')||'wallet';go(initial,false);
 })();
 </script>
@@ -2134,6 +2144,7 @@ window.closeLockUI = function(){
 
     // ✅ 解锁后恢复页面状态
     document.body.classList.remove('locked-state');
+    document.body.classList.remove('splash-active');
 
     setTopHeaderVisible(true);
     showGlobalUI();
@@ -6066,6 +6077,46 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
 }
 </style>
 
+
+<style id="xw-v10-splash-wallet-bonus-fixes">
+/* V10: splash art is centered in the viewport; actions sit below the artwork in one row. */
+#splash-screen{background-position:center center!important;background-size:contain!important;background-repeat:no-repeat!important;background-color:#06142a!important;}
+#splash-screen #splash-buttons{display:flex!important;position:absolute!important;left:50%!important;top:76%!important;transform:translate(-50%,-50%)!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:12px!important;width:max-content!important;max-width:94vw!important;margin:0!important;z-index:10!important;}
+#splash-screen #splash-buttons button{width:clamp(145px,18vw,210px)!important;min-width:0!important;white-space:nowrap!important;padding:13px 10px!important;}
+#splash-screen #splash-xwallet-text{bottom:0!important;padding-bottom:max(24px,env(safe-area-inset-bottom))!important;}
+body.splash-active #custom-header-user{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+@media(max-width:768px){
+ #splash-screen{background-image:url('/assets/xwallet-splash-mobile.png')!important;background-position:center center!important;background-size:cover!important;}
+ #splash-screen #splash-buttons{top:76%!important;gap:10px!important;}
+ #splash-screen #splash-buttons button{width:min(42vw,190px)!important;font-size:14px!important;padding:12px 8px!important;}
+}
+@media(min-width:769px){#splash-screen{background-image:url('/assets/xwallet-splash-desktop.png')!important;background-position:center center!important;background-size:contain!important;} }
+</style>
+
+<style id="xw-v10-final-splash-override">
+#splash-screen{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100svh!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;background-color:#06142a!important;background-image:url('/assets/xwallet-splash-desktop.png')!important;background-position:center center!important;background-size:contain!important;background-repeat:no-repeat!important;}
+#splash-screen>div:first-child{display:none!important}
+#splash-screen #splash-buttons{display:flex!important;position:absolute!important;left:50%!important;top:76%!important;transform:translate(-50%,-50%)!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:12px!important;width:max-content!important;max-width:94vw!important;margin:0!important;z-index:10!important}
+#splash-screen #splash-buttons button{width:clamp(145px,18vw,210px)!important;min-width:0!important;white-space:nowrap!important;padding:13px 10px!important}
+#splash-screen #splash-xwallet-text{position:fixed!important;bottom:0!important;left:0!important;width:100%!important;text-align:center!important;padding-bottom:max(24px,env(safe-area-inset-bottom))!important;z-index:2!important}
+body.splash-active #custom-header-user{display:none!important;visibility:hidden!important;pointer-events:none!important}
+@media(max-width:768px){#splash-screen{background-image:url('/assets/xwallet-splash-mobile.png')!important;background-position:center center!important;background-size:cover!important}#splash-screen #splash-buttons{top:76%!important;gap:10px!important}#splash-screen #splash-buttons button{width:min(42vw,190px)!important;font-size:14px!important;padding:12px 8px!important}}
+</style>
+
+<style id="xw-v10-splash-wallet-bonus-fixes">
+/* V10: splash art is centered in the viewport; actions sit below the artwork in one row. */
+#splash-screen{background-position:center center!important;background-size:contain!important;background-repeat:no-repeat!important;background-color:#06142a!important;}
+#splash-screen #splash-buttons{display:flex!important;position:absolute!important;left:50%!important;top:76%!important;transform:translate(-50%,-50%)!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:12px!important;width:max-content!important;max-width:94vw!important;margin:0!important;z-index:10!important;}
+#splash-screen #splash-buttons button{width:clamp(145px,18vw,210px)!important;min-width:0!important;white-space:nowrap!important;padding:13px 10px!important;}
+#splash-screen #splash-xwallet-text{bottom:0!important;padding-bottom:max(24px,env(safe-area-inset-bottom))!important;}
+body.splash-active #custom-header-user{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+@media(max-width:768px){
+ #splash-screen{background-image:url('/assets/xwallet-splash-mobile.png')!important;background-position:center center!important;background-size:cover!important;}
+ #splash-screen #splash-buttons{top:76%!important;gap:10px!important;}
+ #splash-screen #splash-buttons button{width:min(42vw,190px)!important;font-size:14px!important;padding:12px 8px!important;}
+}
+@media(min-width:769px){#splash-screen{background-image:url('/assets/xwallet-splash-desktop.png')!important;background-position:center center!important;background-size:contain!important;} }
+</style>
 </body>
 </html>
 
@@ -6536,7 +6587,7 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
         div.appendChild(inner);
         var btns = document.createElement('div');
         btns.id = 'splash-buttons';
-        btns.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:30px';
+        btns.style.cssText = 'display:flex;flex-direction:row;align-items:center;justify-content:center;gap:12px;margin-top:0';
         var btnCreate = document.createElement('button');
         btnCreate.id = 'btn-create-wallet';
         btnCreate.textContent = 'Create new wallet';
@@ -7264,6 +7315,12 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
     window.selectLanguage = function(langName, langCode) {
         applyLanguage(langCode);
         localStorage.setItem('nexbit_language_name', langName);
+        /* V10: propagate the selected locale into the active app iframe. */
+        var appFrame = document.getElementById('xw-app-frame');
+        if (appFrame && appFrame.contentWindow) {
+            try { appFrame.contentWindow.postMessage({type:'xw-language-change', langCode:langCode}, location.origin); } catch(e) {}
+        }
+        document.dispatchEvent(new CustomEvent('xw-language-change',{detail:{langCode:langCode}}));
         closeLanguagePanel();
     };
 

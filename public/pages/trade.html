@@ -1308,6 +1308,28 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 <script id="xw-trade-order-v4">
 (function(){function reorder(){var body=document.body,book=body.querySelector('.orderbook-container'),wrap=body.querySelector('.main-wrapper'),divider=body.querySelector('.section-divider');if(!body||!book||!wrap)return;if(divider)divider.remove();if(book.nextElementSibling!==wrap)body.insertBefore(book,wrap);var form=wrap.querySelector('#trading-section'),chart=wrap.querySelector('#chart-section');if(form&&chart&&form.parentElement===wrap&&chart.parentElement===wrap){wrap.append(form,chart);}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',reorder);else reorder();})();
 </script>
+
+<style id="xw-v10-trade-equal-columns">
+@media(min-width:901px){
+ .main-wrapper{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:stretch!important;gap:16px!important;}
+ #trading-section,#chart-section{width:100%!important;min-width:0!important;max-width:none!important;min-height:520px!important;height:100%!important;box-sizing:border-box!important;}
+ #trading-section .trade-form-container{width:100%!important;max-width:none!important;margin:0!important;min-height:100%!important;box-sizing:border-box!important;}
+ #chart-section{display:flex!important;flex-direction:column!important;}
+ #chart{width:100%!important;flex:1 1 auto!important;min-height:420px!important;height:calc(100% - 70px)!important;max-height:none!important;}
+}
+@media(max-width:900px){.main-wrapper{grid-template-columns:minmax(0,1fr)!important;align-items:start!important;} }
+</style>
+
+<style id="xw-v10-trade-equal-columns">
+@media(min-width:901px){
+ .main-wrapper{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:stretch!important;gap:16px!important;}
+ #trading-section,#chart-section{width:100%!important;min-width:0!important;max-width:none!important;min-height:520px!important;height:100%!important;box-sizing:border-box!important;}
+ #trading-section .trade-form-container{width:100%!important;max-width:none!important;margin:0!important;min-height:100%!important;box-sizing:border-box!important;}
+ #chart-section{display:flex!important;flex-direction:column!important;}
+ #chart{width:100%!important;flex:1 1 auto!important;min-height:420px!important;height:calc(100% - 70px)!important;max-height:none!important;}
+}
+@media(max-width:900px){.main-wrapper{grid-template-columns:minmax(0,1fr)!important;align-items:start!important;} }
+</style>
 </head><body><div class="frozen-modal-overlay" id="frozenModalOverlay">
 <div class="frozen-modal-box">
 <h3>Account Frozen</h3>
@@ -5052,7 +5074,7 @@ function getCooldownMs(freq) {
 }
 </style>
 
-</body></html>
+<script src="/assets/xw-global-i18n.js"></script></body></html>
 <style id="xw-v7-orderbook-responsive-alignment">
 html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
 .orderbook-container{display:block!important;width:100%!important;max-width:1600px!important;min-width:0!important;margin:0 auto 16px!important;padding:12px!important;box-sizing:border-box!important;transform:none!important;transform-origin:initial!important;}
