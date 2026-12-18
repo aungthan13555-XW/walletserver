@@ -3149,13 +3149,30 @@ window.addEventListener('load', () => {
   // 所有卡片点击跳转
   G.addEventListener('click',function(e){
     var card=e.target.closest('.pool-card');
-    if(card){var sym=(card.getAttribute('data-symbol')||card.querySelector('[data-symbol]')?.getAttribute('data-symbol')||'').toUpperCase();try{window.top.postMessage({type:'xw-navigate-market',symbol:sym},location.origin);}catch(e){window.location.href='/wallet.html?view=market';}}
+    if(card){try{window.top.location.href='/wallet.html?view=market';}catch(err){window.location.href='/wallet.html?view=market';}}
   });
 
   S.prices['USDT']=1;S.chg['USDT']=0;U('USDT',1,4,0);
   S.prices['USDC']=1;S.chg['USDC']=0;U('USDC',1,4,0);
 })();
-</script></body></html>
+</script>
+<style id="xw-v7-dashboard-desktop-width-final">
+@media(min-width:769px){
+  /* Match the top balance, ticker, bonus and action row to Featured Pools width. */
+  .balance-container{width:100%!important;max-width:1180px!important;padding-left:0!important;padding-right:0!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}
+  .notice-wrapper{width:100%!important;left:auto!important;right:auto!important;margin:0 auto!important;max-width:1180px!important;display:flex!important;justify-content:stretch!important;box-sizing:border-box!important}
+  .notice-bar{width:100%!important;max-width:1180px!important;}
+  .welcome-bonus-banner{width:100%!important;max-width:1180px!important;margin:12px auto 18px!important;}
+  .menu{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
+  .wrapper,.container{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
+  .container{padding-left:0!important;padding-right:0!important;}
+  .ticker{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
+  .section-title,.scroll-wrap{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
+  #mainContainer{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
+}
+</style>
+
+</body></html>
 <style id="xw-v7-dashboard-width-alignment">
 @media(min-width:769px){
  .notice-wrapper{width:100%!important;left:auto!important;right:auto!important;margin-left:0!important;margin-right:0!important;display:flex!important;justify-content:stretch!important;}
@@ -3163,8 +3180,4 @@ window.addEventListener('load', () => {
  .welcome-bonus-banner{width:100%!important;max-width:1600px!important;box-sizing:border-box!important;}
  .xw-page-title{max-width:1600px!important;width:100%!important;box-sizing:border-box!important;}
 }
-</style>
-
-<style id="xw-v8-dashboard-banner-alignment">
-@media(min-width:769px){.welcome-bonus-banner{width:min(calc(100% - 32px),1050px)!important;max-width:1050px!important;margin:12px auto 16px!important;padding:10px 16px!important;min-height:48px!important;box-sizing:border-box!important;box-shadow:0 0 10px rgba(36,161,255,.12)!important}.welcome-bonus-banner:hover{box-shadow:0 0 14px rgba(36,161,255,.2)!important}.bonus-text{font-size:11px!important}.bonus-text .btn-hint{font-size:9px!important}}
 </style>

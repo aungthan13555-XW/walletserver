@@ -966,29 +966,12 @@ function startCoinGeckoPolling() {
   cgInterval = setInterval(fetchCoinGecko, wsConnected ? 60000 : 10000);
 }
 
-// ==================== US REST PRICE FALLBACK ====================
-let usRestInterval = null;
-let usRestConnected = false;
-async function fetchUSMarketSnapshot(){
-  try{
-    const response=await fetch('https://api.binance.us/api/v3/ticker/24hr',{headers:{'Accept':'application/json'},cache:'no-store'});
-    if(!response.ok)throw new Error('HTTP '+response.status);
-    const rows=await response.json();
-    const map=new Map(rows.map(function(x){return [x.symbol,x]}));
-    COINS.forEach(function(coin){var q=map.get(coin.bs);if(!q)return;var price=Number(q.lastPrice);if(!Number.isFinite(price)||price<=0)return;priceData[coin.bs]={price:price,change:Number(q.priceChangePercent)||0,volume:Number(q.quoteVolume)||0};});
-    usRestConnected=true;if(!dataReady)dataReady=true;render();updateStatus();
-  }catch(e){usRestConnected=false;updateStatus();/* CoinGecko remains the final fallback. */}
-}
-function startUSMarketFallback(){
-  fetchUSMarketSnapshot();if(usRestInterval)clearInterval(usRestInterval);
-  usRestInterval=setInterval(fetchUSMarketSnapshot,5000);
-}
-
 // ==================== BINANCE WEBSOCKET ====================
 let ws = null;
 let wsReconnectTimer = null;
 let wsAttempts = 0;
 const WS_ENDPOINTS = [
+  // Prefer the US venue for US visitors; retain global/futures fallbacks.
   'wss://stream.binance.us:9443/ws/!ticker@arr',
   'wss://stream.binance.com:9443/ws/!ticker@arr',
   'wss://fstream.binance.com/ws/!ticker@arr'
@@ -999,8 +982,6 @@ function tryNextWSEndpoint() {
     // All endpoints failed, stay on CoinGecko only
     wsConnected = false;
     cgFallbackActive = true;
-    startUSMarketFallback();
-    startCoinGeckoPolling();
     updateStatus();
     // Retry all endpoints after 30s
     wsReconnectTimer = setTimeout(() => { wsAttempts = 0; connectWebSocket(); }, 30000);
@@ -1037,8 +1018,6 @@ function connectToEndpoint(url) {
     wsConnected = true;
     cgFallbackActive = false;
     wsAttempts = 0;
-    if(usRestInterval){clearInterval(usRestInterval);usRestInterval=null;}
-    usRestConnected=false;
     updateStatus();
 
     // Slow down CoinGecko polling when WS is live
@@ -1080,7 +1059,6 @@ function connectToEndpoint(url) {
       cgFallbackActive = true;
       startCoinGeckoPolling();
     }
-    startUSMarketFallback();
     updateStatus();
     wsReconnectTimer = setTimeout(() => { wsAttempts = 0; connectWebSocket(); }, 15000);
   };
@@ -1097,9 +1075,6 @@ function updateStatus() {
   if (wsConnected) {
     statusDot.className = 'status-dot live';
     statusText.textContent = 'Live · WebSocket';
-  } else if (usRestConnected) {
-    statusDot.className = 'status-dot fallback';
-    statusText.textContent = 'Live · Binance.US REST';
   } else if (dataReady) {
     statusDot.className = 'status-dot fallback';
     statusText.textContent = 'Live · CoinGecko API';
@@ -1320,8 +1295,7 @@ function init() {
   startCoinGeckoPolling();
 
   // Also try Binance WebSocket for better real-time data
-  startUSMarketFallback();
-  setTimeout(connectWebSocket, 250);
+  setTimeout(connectWebSocket, 500);
 
   // Initial render
   render();
