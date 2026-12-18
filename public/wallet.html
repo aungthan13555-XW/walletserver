@@ -196,16 +196,16 @@ function closeMainMenuOnOutside() {
     try{
       const d=frame.contentDocument;if(!d||!d.head)return;
       let st=d.getElementById('xw-frame-host-fix');
-      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
+      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background-color:#080f20!important;color-scheme:dark!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
-  function go(p,writeHistory=true){
+  function go(p,writeHistory=true,assetOverride=''){
     if(p==='dashboard')p='wallet';if(!routes[p])p='wallet';
-    var requestedAsset=p==='market'?(new URLSearchParams(location.search).get('asset')||''):'';
+    var requestedAsset=p==='market'?(assetOverride||new URLSearchParams(location.search).get('asset')||''):'';
     frame.src=routes[p]+(requestedAsset?'?asset='+encodeURIComponent(requestedAsset):'');
     document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
-    if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
+    if(writeHistory)history.pushState({view:p,asset:requestedAsset},'','/wallet.html?view='+p+(requestedAsset?'&asset='+encodeURIComponent(requestedAsset):''));
     if(menu)menu.classList.remove('open');
     window.scrollTo({top:0,behavior:'instant'});
   }
@@ -214,6 +214,11 @@ function closeMainMenuOnOutside() {
   if(moreToggle)moreToggle.addEventListener('click',e=>{e.stopPropagation();menu.classList.toggle('open')});
   document.addEventListener('click',e=>{if(menu&&!e.target.closest('#xw-more-menu')&&!e.target.closest('#xw-more-toggle'))menu.classList.remove('open')});
   window.addEventListener('popstate',()=>{const p=new URLSearchParams(location.search).get('view')||'wallet';go(p,false)});
+  window.addEventListener('message',function(event){
+    if(event.source!==frame.contentWindow || event.origin!==window.location.origin)return;
+    var data=event.data||{};
+    if(data.type==='XW_NAVIGATE' && data.page==='market')go('market',true,String(data.asset||''));
+  });
   const initial=new URLSearchParams(location.search).get('view')||'wallet';go(initial,false);
 })();
 </script>
@@ -8620,3 +8625,28 @@ canvas#lr-wheelCanvas {
   window.addEventListener('pageshow',function(){setTimeout(hideFinishedSplash,0);});
 })();
 </script>
+
+
+<style id="xw-followup-targeted-fixes-20261219">
+/* Desktop only: place the entry buttons below the centered wallet artwork. */
+@media (min-width:769px) {
+  #splash-buttons {top:82vh!important;left:50%!important;transform:translateX(-50%)!important;flex-direction:row!important;justify-content:center!important;align-items:center!important;width:min(92vw,440px)!important;gap:12px!important}
+  #splash-buttons button {width:min(48%,205px)!important;height:48px!important;box-sizing:border-box!important}
+}
+/* Restore the X-Wallet navy/blue modal surfaces. */
+#referral-rewards-panel,#invite-friends-panel,#commission-wallet-panel{background:rgba(5,15,32,.82)!important}
+#referral-rewards-panel .referral-main-box,#invite-friends-panel .referral-main-box,#commission-wallet-panel .referral-main-box{background:linear-gradient(155deg,#102541 0%,#0b1930 58%,#08152a 100%)!important;border:1px solid #294b76!important;color:#edf5ff!important;box-shadow:0 18px 48px rgba(0,0,0,.42),inset 0 1px 0 rgba(120,180,255,.08)!important}
+#referral-rewards-panel .unclaimed-card,#referral-rewards-panel .referral-empty,#referral-rewards-panel .subordinate-empty,#invite-friends-panel .qr-container-box,#commission-wallet-panel .wallet-stats-row{background:#142743!important;border-color:#294b76!important}
+#price-alert-panel{background:rgba(5,15,32,.82)!important}
+#price-alert-panel .pa-content{background:linear-gradient(155deg,#102541 0%,#0b1930 58%,#08152a 100%)!important;border:1px solid #294b76!important;color:#edf5ff!important;box-shadow:0 18px 48px rgba(0,0,0,.42),inset 0 1px 0 rgba(120,180,255,.08)!important}
+#price-alert-panel .pa-row select,#price-alert-panel .pa-row input{background:#0d1d35!important;border-color:#294b76!important;color:#edf5ff!important}
+#price-alert-panel .pa-subtitle{color:#a9bdd8!important}
+#price-alert-panel .pa-alert-item{background:#142743!important;border-color:#294b76!important}
+/* Remove the blue open/focus outline around the account trigger, without changing the menu. */
+#custom-header-user.menu-open .header-trigger,#custom-header-user.menu-open .vip-badge,#custom-header-user .header-trigger:focus,#custom-header-user .header-trigger:focus-visible,#custom-header-user .vip-badge:focus,#custom-header-user .vip-badge:focus-visible{background:transparent!important;border-color:transparent!important;box-shadow:none!important;outline:none!important}
+#custom-header-user.menu-open .vip-badge,#custom-header-user.menu-open .vip-badge #vip-badge-text{color:#dcecff!important}
+#custom-header-user.menu-open .vip-badge svg{stroke:#42c8ff!important}
+/* Keep the iframe canvas navy during page changes to avoid a white flash. */
+#xw-app-frame{background-color:#080f20!important;color-scheme:dark!important}
+#xw-app-shell{background-color:#080f20!important}
+</style>

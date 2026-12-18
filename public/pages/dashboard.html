@@ -1,4 +1,6 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Dashboard</title><style>
+<!doctype html><html lang="en"><head>
+<style id="xw-followup-dark-canvas">html,body{background-color:#080f20!important;color-scheme:dark}</style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Dashboard</title><style>
 :root{color-scheme:dark}html,body{margin:0;min-height:100%;background:#080f20;color:#eef5ff;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}body{padding:14px 14px 92px;box-sizing:border-box}img{max-width:100%}button,a{touch-action:manipulation} .xw-page-title{max-width:1180px;margin:8px auto 16px;color:#dbeafe;font-weight:700;font-size:20px}
 </style><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/><style>
@@ -3149,7 +3151,11 @@ window.addEventListener('load', () => {
   // 所有卡片点击跳转
   G.addEventListener('click',function(e){
     var card=e.target.closest('.pool-card');
-    if(card){var sym=card.getAttribute('data-symbol')||card.id.replace(/^c-/,'');window.top.location.href='/wallet.html?view=market&asset='+encodeURIComponent(sym);}
+    if(card){
+      var sym=card.getAttribute('data-symbol')||card.id.replace(/^c-/,'');
+      try{window.parent.postMessage({type:'XW_NAVIGATE',page:'market',asset:sym},window.location.origin);}
+      catch(err){window.top.location.href='/wallet.html?view=market&asset='+encodeURIComponent(sym);}
+    }
   });
 
   S.prices['USDT']=1;S.chg['USDT']=0;U('USDT',1,4,0);
@@ -3255,3 +3261,5 @@ window.addEventListener('load', () => {
 
 
 
+
+<style id="xw-followup-featured-pool-tap-fix">#scr,#grid,.pool-card{pointer-events:auto!important}.pool-card{touch-action:manipulation!important;position:relative!important;z-index:1!important}</style>
