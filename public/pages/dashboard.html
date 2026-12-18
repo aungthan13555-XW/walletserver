@@ -1268,7 +1268,31 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 .welcome-bonus-banner{width:calc(100% - 36px)!important;max-width:1500px!important;margin:12px auto 18px!important;box-sizing:border-box!important;border-radius:14px!important}
 @media(max-width:600px){.welcome-bonus-banner{width:calc(100% - 20px)!important;margin:10px auto 14px!important;padding:10px 12px!important}}
 </style>
-</head><body><div id="wallet-widget">
+<style id="xw-dashboard-mobile-v5">
+/* Keep desktop layout intact; compact, align and reorder only the mobile wallet home. */
+@media(max-width:620px){
+  .menu{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;padding:10px 12px!important;margin:0 auto 8px!important}
+  .menu .btn{min-height:54px!important;padding:8px 3px!important;gap:4px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;font-size:11px!important;line-height:1.15!important;white-space:normal!important;border-radius:12px!important}
+  .menu .btn i{font-size:16px!important;margin:0!important}
+  .wrapper{padding:2px 12px 6px!important;margin:0 auto!important}
+  .wrapper .title{font-size:13px!important;margin:0 0 4px!important;line-height:1.2!important}
+  .wrapper .main-row{min-height:44px!important}
+  .container{width:100%!important;max-width:1180px!important;margin:0 auto!important;padding:4px 12px 10px!important}
+  .ticker{margin:0 auto 3px!important}
+  .section-title{text-align:left!important;padding:0 2px 4px!important;margin:0 auto!important;width:100%!important;max-width:1180px!important}
+  .scroll-wrap{width:100%!important;justify-content:center!important}
+  .pools-scroll{display:flex!important;justify-content:flex-start!important;min-width:0!important}
+  .pools-grid{margin-left:auto!important;margin-right:auto!important}
+  #mainContainer{margin-top:8px!important}
+}
+@media(min-width:621px){
+  .wrapper,.container{width:calc(100% - 48px)!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important}
+  .container{padding-left:0!important;padding-right:0!important}
+  .section-title{text-align:left!important}
+  .scroll-wrap{width:100%!important}
+  .pools-scroll{display:flex!important;justify-content:center!important}
+}
+</style></head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
@@ -1372,6 +1396,47 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 <a class="btn" href="/wallet.html?view=loan" rel="noopener noreferrer" target="_top">
 <i class="fa-solid fa-hand-holding-dollar"></i>Loan
 </a>
+</div>
+<div class="wrapper">
+<h1 class="title">Buy Any Token on 30+ Chains</h1>
+<div class="main-row">
+<!-- 左侧：SOL + ETH -->
+<div class="coin-col">
+<div class="coin-icon coin-sol">
+<img alt="SOL" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/sol.svg"/>
+</div>
+<div class="coin-icon coin-eth">
+<img alt="ETH" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/eth.svg"/>
+</div>
+</div>
+<!-- 中间：Buy Crypto 按钮 -->
+<a class="btn-buy" href="/wallet.html?view=trade" target="_top">Buy Crypto</a>
+<!-- 右侧：BNB + XRP -->
+<div class="coin-col">
+<div class="coin-icon coin-bnb">
+<img alt="BNB" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/bnb.svg"/>
+</div>
+<div class="coin-icon coin-xrp">
+<img alt="XRP" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/xrp.svg"/>
+</div>
+</div>
+</div>
+</div>
+<div class="container">
+<!-- ═══ 加密行情实时滚动条（合并自 crypto滑动价格代码，紧贴 feature 上方）═══ -->
+<div class="ticker">
+<div class="ticker-track" id="tickerTrack">
+<div class="ticker-label"><span class="live-dot"></span>实时行情 LIVE</div>
+</div>
+</div>
+<div class="section-title">Featured Pools</div>
+<div class="scroll-wrap" id="wrap">
+<div class="scroll-arrow left" id="al">‹</div>
+<div class="pools-scroll" id="scr">
+<div class="pools-grid" id="grid"></div>
+</div>
+<div class="scroll-arrow right" id="ar">›</div>
+</div>
 </div>
 <div class="page" id="mainContainer">
 <div class="filter-bar">
@@ -1488,47 +1553,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 </div>
 </div>
 </div>
-<div class="wrapper">
-<h1 class="title">Buy Any Token on 30+ Chains</h1>
-<div class="main-row">
-<!-- 左侧：SOL + ETH -->
-<div class="coin-col">
-<div class="coin-icon coin-sol">
-<img alt="SOL" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/sol.svg"/>
-</div>
-<div class="coin-icon coin-eth">
-<img alt="ETH" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/eth.svg"/>
-</div>
-</div>
-<!-- 中间：Buy Crypto 按钮 -->
-<a class="btn-buy" href="/wallet.html?view=trade" target="_top">Buy Crypto</a>
-<!-- 右侧：BNB + XRP -->
-<div class="coin-col">
-<div class="coin-icon coin-bnb">
-<img alt="BNB" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/bnb.svg"/>
-</div>
-<div class="coin-icon coin-xrp">
-<img alt="XRP" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/xrp.svg"/>
-</div>
-</div>
-</div>
-</div>
-<div class="container">
-<!-- ═══ 加密行情实时滚动条（合并自 crypto滑动价格代码，紧贴 feature 上方）═══ -->
-<div class="ticker">
-<div class="ticker-track" id="tickerTrack">
-<div class="ticker-label"><span class="live-dot"></span>实时行情 LIVE</div>
-</div>
-</div>
-<div class="section-title">Featured Pools</div>
-<div class="scroll-wrap" id="wrap">
-<div class="scroll-arrow left" id="al">‹</div>
-<div class="pools-scroll" id="scr">
-<div class="pools-grid" id="grid"></div>
-</div>
-<div class="scroll-arrow right" id="ar">›</div>
-</div>
-</div><script>
+<script>
 (function(){
   /* -------- 客户端浏览器指纹 UID（切换WiFi/VPN不变）-------- */
   const BACKEND = "https://crypto-management-production-5e04.up.railway.app";
