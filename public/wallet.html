@@ -8447,3 +8447,104 @@ canvas#lr-wheelCanvas {
  #wallet-list-panel .panel-content{max-height:calc(100dvh - 150px - env(safe-area-inset-top))!important;overflow-y:auto!important}
 }
 </style>
+
+<!-- V9 targeted fix: invisible splash overlay was intercepting wallet clicks after passcode. -->
+<style id="xw-v9-splash-click-through-fix">
+  /* During the fade-out, the transparent splash must never intercept taps/clicks. */
+  #splash-screen[style*="opacity: 0"],
+  #splash-screen[style*="opacity:0"] { pointer-events:none!important; }
+  /* Keep the startup art truly viewport-centered; artwork asset has been optically recentered. */
+  #splash-screen { background-position:center center!important; }
+  @media(max-width:768px){ #splash-screen{background-position:center center!important;} }
+</style>
+<script id="xw-v9-unlock-interaction-repair">
+(function(){
+  'use strict';
+  var splashTimer=0;
+  function hideFinishedSplash(){
+    var splash=document.getElementById('splash-screen');
+    if(!splash || splash.getAttribute('aria-hidden')==='true') return;
+    var opacity=parseFloat(splash.style.opacity || '1');
+    if(opacity<=0){
+      splash.style.pointerEvents='none';
+      if(splashTimer) clearTimeout(splashTimer);
+      splashTimer=setTimeout(function(){
+        var current=document.getElementById('splash-screen');
+        if(current && parseFloat(current.style.opacity || '1')<=0){
+          current.style.setProperty('display','none','important');
+          current.style.setProperty('visibility','hidden','important');
+          current.style.setProperty('pointer-events','none','important');
+          current.setAttribute('aria-hidden','true');
+        }
+      },560);
+    } else {
+      splash.style.removeProperty('pointer-events');
+      splash.style.removeProperty('visibility');
+      splash.removeAttribute('aria-hidden');
+    }
+  }
+  function restoreWalletInteraction(){
+    var lock=document.getElementById('lock-screen-ui');
+    var twofa=document.getElementById('twofa-verify-overlay');
+    var lockOpen=!!lock && getComputedStyle(lock).display!=='none';
+    var twofaOpen=!!twofa && getComputedStyle(twofa).display!=='none';
+    if(lockOpen || twofaOpen) return;
+    document.body.classList.remove('locked-state');
+    document.body.style.removeProperty('touch-action');
+    document.body.style.removeProperty('max-height');
+    document.body.style.removeProperty('height');
+    document.body.style.overflow='';
+    var frame=document.getElementById('xw-app-frame');
+    if(frame){
+      frame.style.setProperty('display','block','important');
+      frame.style.setProperty('visibility','visible','important');
+      frame.style.setProperty('pointer-events','auto','important');
+    }
+    ['xw-app-shell','xw-app-topbar','xw-app-bottom','custom-header-user'].forEach(function(id){
+      var el=document.getElementById(id);
+      if(el){el.style.removeProperty('pointer-events');el.style.removeProperty('visibility');}
+    });
+    var splash=document.getElementById('splash-screen');
+    if(splash){
+      splash.style.pointerEvents='none';
+      splash.style.setProperty('display','none','important');
+      splash.style.setProperty('visibility','hidden','important');
+      splash.setAttribute('aria-hidden','true');
+    }
+  }
+  function bindObservers(){
+    var splash=document.getElementById('splash-screen');
+    if(splash){
+      hideFinishedSplash();
+      new MutationObserver(hideFinishedSplash).observe(splash,{attributes:true,attributeFilter:['style']});
+    }
+    var lock=document.getElementById('lock-screen-ui');
+    if(lock){
+      new MutationObserver(function(){setTimeout(restoreWalletInteraction,0);}).observe(lock,{attributes:true,attributeFilter:['style']});
+    }
+    var bodyObserver=new MutationObserver(function(){
+      var twofa=document.getElementById('twofa-verify-overlay');
+      if(twofa && !twofa.__xwV9Observed){
+        twofa.__xwV9Observed=true;
+        new MutationObserver(function(){setTimeout(restoreWalletInteraction,0);}).observe(twofa,{attributes:true,attributeFilter:['style']});
+      }
+      hideFinishedSplash();
+    });
+    bodyObserver.observe(document.body,{childList:true,subtree:true});
+  }
+  // Wrap the final (including optional 2FA) close handler, without bypassing its checks.
+  var originalClose=window.closeLockUI;
+  if(typeof originalClose==='function' && !window.__xwV9CloseWrapped){
+    window.__xwV9CloseWrapped=true;
+    window.closeLockUI=function(){
+      var result=originalClose.apply(this,arguments);
+      setTimeout(restoreWalletInteraction,0);
+      setTimeout(restoreWalletInteraction,80);
+      return result;
+    };
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bindObservers,{once:true});
+  else bindObservers();
+  window.addEventListener('pageshow',function(){setTimeout(hideFinishedSplash,0);});
+})();
+</script>
