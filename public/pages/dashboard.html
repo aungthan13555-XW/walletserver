@@ -3149,30 +3149,13 @@ window.addEventListener('load', () => {
   // 所有卡片点击跳转
   G.addEventListener('click',function(e){
     var card=e.target.closest('.pool-card');
-    if(card){try{window.top.location.href='/wallet.html?view=market';}catch(err){window.location.href='/wallet.html?view=market';}}
+    if(card)window.open('/wallet.html?view=deposit','_blank');
   });
 
   S.prices['USDT']=1;S.chg['USDT']=0;U('USDT',1,4,0);
   S.prices['USDC']=1;S.chg['USDC']=0;U('USDC',1,4,0);
 })();
 </script>
-<style id="xw-v7-dashboard-desktop-width-final">
-@media(min-width:769px){
-  /* Match the top balance, ticker, bonus and action row to Featured Pools width. */
-  .balance-container{width:100%!important;max-width:1180px!important;padding-left:0!important;padding-right:0!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}
-  .notice-wrapper{width:100%!important;left:auto!important;right:auto!important;margin:0 auto!important;max-width:1180px!important;display:flex!important;justify-content:stretch!important;box-sizing:border-box!important}
-  .notice-bar{width:100%!important;max-width:1180px!important;}
-  .welcome-bonus-banner{width:100%!important;max-width:1180px!important;margin:12px auto 18px!important;}
-  .menu{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
-  .wrapper,.container{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
-  .container{padding-left:0!important;padding-right:0!important;}
-  .ticker{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
-  .section-title,.scroll-wrap{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
-  #mainContainer{width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;}
-}
-</style>
-
-</body></html>
 <style id="xw-v7-dashboard-width-alignment">
 @media(min-width:769px){
  .notice-wrapper{width:100%!important;left:auto!important;right:auto!important;margin-left:0!important;margin-right:0!important;display:flex!important;justify-content:stretch!important;}
@@ -3181,3 +3164,47 @@ window.addEventListener('load', () => {
  .xw-page-title{max-width:1600px!important;width:100%!important;box-sizing:border-box!important;}
 }
 </style>
+<style id="xw-v7-home-desktop-only-fixes-20261219">
+@media (min-width: 769px) {
+  .notice-wrapper { display: none !important; }
+  .welcome-bonus-banner { width: calc(100% - 48px) !important; max-width: 1180px !important; margin: 12px auto 18px !important; box-sizing: border-box !important; }
+  .scroll-wrap { overflow: hidden !important; }
+  .pools-scroll { display: flex !important; flex: 0 1 auto !important; justify-content: flex-start !important; padding-left: 2px !important; padding-right: 2px !important; scroll-padding-left: 2px !important; box-sizing: border-box !important; }
+  .pools-grid { margin-left: 0 !important; margin-right: 0 !important; }
+  .scroll-arrow.left { left: 2px !important; }
+  .scroll-arrow.right { right: 2px !important; }
+}
+</style>
+<script id="xw-v7-fit-feature-pool-cards">
+(function(){
+  function fitDesktopPoolCards(){
+    if(window.matchMedia('(max-width: 768px)').matches) return;
+    var container=document.querySelector('.container');
+    var scroller=document.getElementById('scr');
+    var grid=document.getElementById('grid');
+    var card=grid&&grid.querySelector('.pool-card');
+    if(!container||!scroller||!grid||!card) return;
+    var cardWidth=card.getBoundingClientRect().width;
+    var gridStyle=window.getComputedStyle(grid);
+    var gap=parseFloat(gridStyle.columnGap||gridStyle.gap)||6;
+    var available=Math.max(cardWidth,container.clientWidth-8);
+    var count=Math.max(1,Math.floor((available+gap)/(cardWidth+gap)));
+    var fittedWidth=Math.ceil(count*cardWidth+(count-1)*gap);
+    scroller.style.width=fittedWidth+'px';
+    scroller.style.maxWidth='100%';
+    scroller.style.marginLeft='auto';
+    scroller.style.marginRight='auto';
+  }
+  function scheduleFit(){
+    requestAnimationFrame(fitDesktopPoolCards);
+    setTimeout(fitDesktopPoolCards,250);
+    setTimeout(fitDesktopPoolCards,900);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',scheduleFit,{once:true}); else scheduleFit();
+  window.addEventListener('resize',scheduleFit);
+})();
+</script>
+</body></html>
+
+
+

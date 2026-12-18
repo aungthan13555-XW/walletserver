@@ -963,7 +963,7 @@ function startCoinGeckoPolling() {
   cgFallbackActive = true;
   fetchCoinGecko();
   if (cgInterval) clearInterval(cgInterval);
-  cgInterval = setInterval(fetchCoinGecko, wsConnected ? 60000 : 10000);
+  cgInterval = setInterval(fetchCoinGecko, wsConnected ? 60000 : 15000);
 }
 
 // ==================== BINANCE WEBSOCKET ====================
@@ -971,9 +971,8 @@ let ws = null;
 let wsReconnectTimer = null;
 let wsAttempts = 0;
 const WS_ENDPOINTS = [
-  // Prefer the US venue for US visitors; retain global/futures fallbacks.
-  'wss://stream.binance.us:9443/ws/!ticker@arr',
   'wss://stream.binance.com:9443/ws/!ticker@arr',
+  'wss://stream.binance.us:9443/ws/!ticker@arr',
   'wss://fstream.binance.com/ws/!ticker@arr'
 ];
 

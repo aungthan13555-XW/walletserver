@@ -3205,7 +3205,7 @@ const chart = LightweightCharts.createChart(document.getElementById('chart'), {
 
 const candleSeries = chart.addCandlestickSeries();
 
-let currentSymbol = "XAUUSD";
+let currentSymbol = "BTCUSDT";
 let currentInterval = "1m";
 let ws;
 let reconnectTimeout;
@@ -3213,27 +3213,38 @@ let lastPrice = null;
 
 // ===== 币种 =====
 async function loadSymbols() {
-  // 修改：切换至 binance.us 以支持美国用户[cite: 1]
-  const res = await fetch("https://api.binance.us/api/v3/exchangeInfo");
-  const data = await res.json();
-
   const select = document.getElementById("symbol");
+  if (!select) return;
+  select.innerHTML = "";
 
-// 先插入 XAUUSD
-let goldOpt = document.createElement("option");
-goldOpt.value = "XAUUSD";
-goldOpt.text = "XAUUSD";
-select.appendChild(goldOpt);
+  // BTC/USDT is the first/default chart market; retain all other available pairs.
+  const btcOpt = document.createElement("option");
+  btcOpt.value = "BTCUSDT";
+  btcOpt.text = "BTC/USDT";
+  select.appendChild(btcOpt);
 
-data.symbols
-  .filter(s => s.quoteAsset === "USDT")
-  .forEach(s => {
-      let o = document.createElement("option");
-      o.value = s.symbol;
-      o.text = s.symbol;
-      select.appendChild(o);
-    });
+  try {
+    const res = await fetch("https://api.binance.us/api/v3/exchangeInfo");
+    if (!res.ok) throw new Error("Binance.US exchangeInfo unavailable: " + res.status);
+    const data = await res.json();
+    (data.symbols || [])
+      .filter(s => s.quoteAsset === "USDT" && s.symbol !== "BTCUSDT" && s.status === "TRADING")
+      .forEach(s => {
+        const option = document.createElement("option");
+        option.value = s.symbol;
+        option.text = s.symbol.replace(/USDT$/, "/USDT");
+        select.appendChild(option);
+      });
+  } catch (err) {
+    console.warn("Could not load the full Binance.US symbol list; keeping BTC/USDT available.", err);
+  }
 
+  const goldOpt = document.createElement("option");
+  goldOpt.value = "XAUUSD";
+  goldOpt.text = "XAU/USD";
+  select.appendChild(goldOpt);
+
+  select.value = currentSymbol;
   loadHistory();
 }
 
@@ -5024,19 +5035,7 @@ function getCooldownMs(freq) {
   setInterval(fetchData,30000);
   setInterval(generateTrade,1200);
 })();
-</script>
-<style id="xw-v7-trade-equal-desktop-panels">
-@media(min-width:901px){
-  .main-wrapper{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:16px!important;width:min(100%,1600px)!important;max-width:1600px!important;align-items:stretch!important;}
-  #trading-section,#chart-section{width:100%!important;min-width:0!important;max-width:none!important;min-height:565px!important;height:565px!important;box-sizing:border-box!important;}
-  #trading-section{display:flex!important;flex-direction:column!important;}
-  #trading-section .trade-form-container{width:100%!important;max-width:none!important;min-height:100%!important;height:100%!important;margin:0!important;box-sizing:border-box!important;}
-  #chart-section{display:flex!important;flex-direction:column!important;}
-  #chart{width:100%!important;height:450px!important;min-height:450px!important;max-width:none!important;box-sizing:border-box!important;}
-}
-</style>
-
-</body></html>
+</script></body></html>
 <style id="xw-v7-orderbook-responsive-alignment">
 html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
 .orderbook-container{display:block!important;width:100%!important;max-width:1600px!important;min-width:0!important;margin:0 auto 16px!important;padding:12px!important;box-sizing:border-box!important;transform:none!important;transform-origin:initial!important;}
