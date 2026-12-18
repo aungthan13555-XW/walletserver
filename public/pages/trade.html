@@ -5025,3 +5025,25 @@ function getCooldownMs(freq) {
   setInterval(generateTrade,1200);
 })();
 </script></body></html>
+<style id="xw-v7-orderbook-responsive-alignment">
+html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
+.orderbook-container{display:block!important;width:100%!important;max-width:1600px!important;min-width:0!important;margin:0 auto 16px!important;padding:12px!important;box-sizing:border-box!important;transform:none!important;transform-origin:initial!important;}
+.orderbook-container>.header,.orderbook-container>.title-row,.orderbook-container>.col-headers,.orderbook-container>.panels,.orderbook-container>.price-divider,.orderbook-container>.status{width:100%!important;min-width:0!important;box-sizing:border-box!important}
+.orderbook-container>.header{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important}
+.orderbook-container>.title-row{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important;margin:8px 0!important}
+.orderbook-container>.col-headers{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+.orderbook-container>.panels{display:flex!important;flex-direction:row!important;align-items:stretch!important;gap:0!important;overflow:hidden!important}
+.orderbook-container>.panels>.panel{display:block!important;flex:1 1 50%!important;width:50%!important;min-width:0!important;max-width:50%!important}
+.orderbook-container>.price-divider{display:flex!important;align-items:center!important;gap:8px!important}
+.main-wrapper,.market-data-container{width:100%!important;max-width:1600px!important;box-sizing:border-box!important;margin-left:auto!important;margin-right:auto!important}
+@media(min-width:769px){
+ .orderbook-container,.market-data-container{width:100%!important;max-width:1600px!important}
+ .orderbook-container{min-height:0!important}
+}
+@media(max-width:768px){
+ body{padding-left:8px!important;padding-right:8px!important}
+ .orderbook-container{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;padding:8px!important;transform:none!important}
+ .orderbook-container>.panels>.panel{flex:1 1 50%!important;width:50%!important;max-width:50%!important}
+ .market-data-container{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important}
+}
+</style>
