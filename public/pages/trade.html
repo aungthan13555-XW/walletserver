@@ -5047,3 +5047,16 @@ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!import
  .market-data-container{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important}
 }
 </style>
+
+<style id="xw-v8-trade-equal-desktop-panels">
+@media(min-width:901px){
+ body{background:#080f20!important}
+ .orderbook-container,.main-wrapper,.market-data-container{width:min(100%,1600px)!important;max-width:1600px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}
+ .main-wrapper{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:stretch!important;gap:16px!important}
+ #trading-section,#chart-section{width:100%!important;max-width:none!important;min-width:0!important;min-height:560px!important;height:100%!important;margin:0!important;box-sizing:border-box!important}
+ .trade-form-container{width:100%!important;max-width:none!important;min-height:560px!important;height:100%!important;margin:0!important;background:#0c172b!important;border:1px solid #29466e!important;border-radius:14px!important;padding:16px!important;box-sizing:border-box!important}
+ #chart-section{background:#0c172b!important;border:1px solid #29466e!important;border-radius:14px!important;padding:16px!important;display:flex!important;flex-direction:column!important}
+ #chart{width:100%!important;max-width:none!important;flex:1 1 auto!important;min-height:420px!important;height:420px!important}
+}
+@media(max-width:900px){.main-wrapper{grid-template-columns:minmax(0,1fr)!important}.trade-form-container{max-width:100%!important}}
+</style>

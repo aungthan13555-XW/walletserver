@@ -196,12 +196,29 @@ function closeMainMenuOnOutside() {
     try{
       const d=frame.contentDocument;if(!d||!d.head)return;
       let st=d.getElementById('xw-frame-host-fix');
-      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
+      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important;color:#edf5ff!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
+      let theme=d.getElementById('xw-frame-theme-v8');
+      if(!theme){theme=d.createElement('style');theme.id='xw-frame-theme-v8';theme.textContent=':root{--xw-bg:#080f20;--xw-panel:#0c172b;--xw-panel2:#10213b;--xw-line:#29466e;--xw-blue:#168cff;--xw-cyan:#42c8ff}html,body{background:#080f20!important;color:#edf5ff!important}.container,.panel,.card,.form-card,.deposit-card,.withdraw-card,.content-card,.section-card,.trade-form-container,#chart-section,.market-data-container,.form-container{background-color:#0c172b!important;border-color:#29466e!important;color:#edf5ff!important}input:not([type=checkbox]):not([type=radio]),select,textarea{background:#0b1830!important;border:1px solid #315987!important;color:#edf5ff!important}select option{background:#10213b!important;color:#edf5ff!important}button.primary,button.primary-btn,.primary-btn,.submit-btn,.action-btn,.form-submit,.btn-primary{background:linear-gradient(110deg,#1677ef,#10b8df)!important;border:1px solid #258fe8!important;color:#fff!important}button:not(.buy-btn):not(.sell-btn):not(.tf-btn):not(.filter-chip):not(.nav-tab){background:linear-gradient(110deg,#1677ef,#10b8df)!important;border:1px solid #258fe8!important;color:#fff!important}';d.head.appendChild(theme);}
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
+  function closeTransientOverlays(){
+    // Close only transient UI layers; do not reset wallet/session state.
+    ['lr-overlay','lr-winModal','lr-recordModal','lr-checkinModal','price-alert-panel',
+     'daily-checkin-panel','referral-rewards-panel','vip-upgrade-panel','commission-wallet-panel',
+     'invite-friends-panel','wallet-list-panel','action-menu-modal','notification-panel',
+     'notification-overlay','settings-panel','connect-wallet-panel','language-panel',
+     'autolock-panel','edit-name-panel','forget-pass-view'].forEach(function(id){
+       var el=document.getElementById(id);if(!el)return;
+       el.style.display='none';el.classList.remove('show','open','active');
+     });
+  }
+  window.xwCloseTransientOverlays=closeTransientOverlays;
   function go(p,writeHistory=true){
     if(p==='dashboard')p='wallet';if(!routes[p])p='wallet';
+    closeTransientOverlays();
+    var mainMenu=document.getElementById('main-menu-panel');if(mainMenu)mainMenu.style.display='none';
+    var header=document.getElementById('custom-header-user');if(header)header.classList.remove('menu-open');
     frame.src=routes[p];
     document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
     if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
@@ -209,6 +226,10 @@ function closeMainMenuOnOutside() {
     window.scrollTo({top:0,behavior:'instant'});
   }
   document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
+  document.addEventListener('click',function(e){
+    var item=e.target.closest('#main-menu-panel .action-item-btn');
+    if(item && !item.classList.contains('cancel-text')) closeTransientOverlays();
+  },true);
   const moreToggle=document.getElementById('xw-more-toggle');
   if(moreToggle)moreToggle.addEventListener('click',e=>{e.stopPropagation();menu.classList.toggle('open')});
   document.addEventListener('click',e=>{if(menu&&!e.target.closest('#xw-more-menu')&&!e.target.closest('#xw-more-toggle'))menu.classList.remove('open')});
@@ -5486,8 +5507,6 @@ function closeReferralRewards(){
         document.getElementById('price-alert-panel').style.display = 'flex';
         renderAlertList();
         updateWsStatus(wsConnected ? 'live' : 'dead', wsConnected ? 'Live' : 'Connecting...');
-        var mainMenu = document.getElementById('main-menu-panel');
-        if (mainMenu) mainMenu.style.display = 'none';
         if (typeof window.applyLanguage === 'function') window.applyLanguage();
     }
 
@@ -6920,7 +6939,56 @@ html,body{margin:0!important;min-height:100%!important;background:var(--xw-bg)!i
             langLabel.textContent = langNameMap[langCode] || 'English';
         }
         localStorage.setItem('nexbit_language', langCode);
+        translateParentDocument(langCode);
+        translateActiveFrame(langCode);
     }
+
+    var PAGE_TEXT_I18N = {
+      fr:{'VIP Upgrade':'Mise à niveau VIP','Lucky Roulette':'Roulette chanceuse','Home':'Accueil','Wallet':'Portefeuille','Invite':'Inviter','Security':'Sécurité','Support':'Assistance','Daily Check-in':'Pointage quotidien','Rewards':'Récompenses','Search tokens...':'Rechercher des jetons...','Favorites':'Favoris','Cryptos':'Cryptos','Spot':'Comptant','Futures':'Contrats à terme','Market':'Marché','Deposit':'Dépôt','Withdraw':'Retrait','Trade':'Échanger','Plan':'Plan','Swap':'Échanger','Loan':'Prêt','FAQ':'FAQ','All Networks':'Tous les réseaux','Market Cap':'Capitalisation boursière','Name':'Nom','Price':'Prix','24h Change':'Variation 24 h','24h Volume':'Volume 24 h','Actions':'Actions','Loading...':'Chargement...','Latest Trades':'Dernières transactions','Price (USDT)':'Prix (USDT)','Qty':'Quantité','Time':'Heure','Buy':'Acheter','Sell':'Vendre','Select Coin:':'Choisir une crypto :','Amount (USDT):':'Montant (USDT) :','Amount (Coin):':'Montant (crypto) :','Original Amount:':'Montant initial :','Delivery Time:':'Délai de livraison :','Price Range:':'Plage de prix :','Amount Currency:':'Devise du montant :','Auto-conversion:':'Conversion automatique :','Enable Stop-loss/Take-profit':'Activer Stop-loss/Take-profit','View Trade Records':'Voir les transactions','Cryptocurrency Holdings':'Actifs en cryptomonnaies','Featured Pools':'Pools en vedette','Get Up to $25 Welcome Bonus!':'Recevez jusqu’à 25 $ de bonus de bienvenue !','Claim Now':'Réclamer maintenant','No results':'Aucun résultat','Search':'Rechercher','Connect your wallet':'Connectez votre portefeuille','Help & Support':'Aide et assistance'},
+      ko:{'VIP Upgrade':'VIP 업그레이드','Lucky Roulette':'행운의 룰렛','Home':'홈','Wallet':'지갑','Invite':'초대','Security':'보안','Support':'지원','Daily Check-in':'매일 출석','Rewards':'보상','Search tokens...':'토큰 검색...','Favorites':'즐겨찾기','Cryptos':'암호화폐','Spot':'현물','Futures':'선물','Market':'마켓','Deposit':'입금','Withdraw':'출금','Trade':'거래','Plan':'플랜','Swap':'교환','Loan':'대출','FAQ':'FAQ','All Networks':'전체 네트워크','Market Cap':'시가총액','Name':'이름','Price':'가격','24h Change':'24시간 변동','24h Volume':'24시간 거래량','Actions':'작업','Loading...':'로딩 중...','Latest Trades':'최근 거래','Price (USDT)':'가격 (USDT)','Qty':'수량','Time':'시간','Buy':'매수','Sell':'매도','Select Coin:':'코인 선택:','Amount (USDT):':'금액 (USDT):','Amount (Coin):':'수량 (코인):','Original Amount:':'원래 금액:','Delivery Time:':'처리 시간:','Price Range:':'가격 범위:','Amount Currency:':'금액 통화:','Auto-conversion:':'자동 변환:','Enable Stop-loss/Take-profit':'손절/익절 활성화','View Trade Records':'거래 기록 보기','Cryptocurrency Holdings':'암호화폐 보유량','Featured Pools':'추천 풀','Get Up to $25 Welcome Bonus!':'최대 $25 환영 보너스 받기!','Claim Now':'지금 받기','No results':'결과 없음','Search':'검색','Connect your wallet':'지갑 연결','Help & Support':'도움말 및 지원'},
+      it:{'VIP Upgrade':'Upgrade VIP','Lucky Roulette':'Roulette della fortuna','Home':'Home','Wallet':'Portafoglio','Invite':'Invita','Security':'Sicurezza','Support':'Supporto','Daily Check-in':'Check-in giornaliero','Rewards':'Ricompense','Search tokens...':'Cerca token...','Favorites':'Preferiti','Cryptos':'Criptovalute','Spot':'Spot','Futures':'Futures','Market':'Mercato','Deposit':'Deposito','Withdraw':'Prelievo','Trade':'Trading','Plan':'Piano','Swap':'Scambio','Loan':'Prestito','FAQ':'FAQ','All Networks':'Tutte le reti','Market Cap':'Capitalizzazione','Name':'Nome','Price':'Prezzo','24h Change':'Variazione 24h','24h Volume':'Volume 24h','Actions':'Azioni','Loading...':'Caricamento...','Latest Trades':'Ultime operazioni','Price (USDT)':'Prezzo (USDT)','Qty':'Quantità','Time':'Ora','Buy':'Acquista','Sell':'Vendi','Select Coin:':'Seleziona moneta:','Amount (USDT):':'Importo (USDT):','Amount (Coin):':'Importo (moneta):','Original Amount:':'Importo originale:','Delivery Time:':'Tempo di esecuzione:','Price Range:':'Intervallo di prezzo:','Amount Currency:':'Valuta importo:','Auto-conversion:':'Conversione automatica:','Enable Stop-loss/Take-profit':'Attiva Stop-loss/Take-profit','View Trade Records':'Visualizza operazioni','Cryptocurrency Holdings':'Disponibilità criptovalute','Featured Pools':'Pool in evidenza','Get Up to $25 Welcome Bonus!':'Ricevi fino a 25 $ di bonus di benvenuto!','Claim Now':'Richiedi ora','No results':'Nessun risultato','Search':'Cerca','Connect your wallet':'Collega il portafoglio','Help & Support':'Assistenza'}
+    };
+    // Shared terms used by Deposit, Withdraw, Trade, Plan, Swap, Loan, Market and FAQ pages.
+    Object.assign(PAGE_TEXT_I18N.fr,{'Amount':'Montant','Balance':'Solde','Available Balance':'Solde disponible','Network':'Réseau','Select Network':'Sélectionner un réseau','Deposit Amount':'Montant du dépôt','Withdraw Amount':'Montant du retrait','Deposit Address':'Adresse de dépôt','Payment Method':'Mode de paiement','Transaction Fee':'Frais de transaction','Total':'Total','Submit':'Soumettre','Confirm':'Confirmer','Cancel':'Annuler','Back':'Retour','Continue':'Continuer','History':'Historique','Records':'Enregistrements','Status':'Statut','Pending':'En attente','Completed':'Terminé','Failed':'Échoué','Minimum':'Minimum','Maximum':'Maximum','Duration':'Durée','Daily Profit':'Profit quotidien','Buy Now':'Acheter maintenant','Subscribe':'S’abonner','Swap From':'Échanger depuis','Swap To':'Échanger vers','Exchange Rate':'Taux de change','Loan Amount':'Montant du prêt','Collateral':'Garantie','Repay':'Rembourser','Frequently Asked Questions':'Questions fréquentes','Support':'Assistance','Copy':'Copier','Upload':'Téléverser','Choose File':'Choisir un fichier','No records found':'Aucun enregistrement trouvé','Please try again later':'Veuillez réessayer plus tard'});
+    Object.assign(PAGE_TEXT_I18N.ko,{'Amount':'금액','Balance':'잔액','Available Balance':'사용 가능 잔액','Network':'네트워크','Select Network':'네트워크 선택','Deposit Amount':'입금 금액','Withdraw Amount':'출금 금액','Deposit Address':'입금 주소','Payment Method':'결제 방법','Transaction Fee':'거래 수수료','Total':'합계','Submit':'제출','Confirm':'확인','Cancel':'취소','Back':'뒤로','Continue':'계속','History':'내역','Records':'기록','Status':'상태','Pending':'대기 중','Completed':'완료','Failed':'실패','Minimum':'최소','Maximum':'최대','Duration':'기간','Daily Profit':'일일 수익','Buy Now':'지금 구매','Subscribe':'구독','Swap From':'교환 출발','Swap To':'교환 도착','Exchange Rate':'환율','Loan Amount':'대출 금액','Collateral':'담보','Repay':'상환','Frequently Asked Questions':'자주 묻는 질문','Support':'지원','Copy':'복사','Upload':'업로드','Choose File':'파일 선택','No records found':'기록이 없습니다','Please try again later':'나중에 다시 시도해 주세요'});
+    Object.assign(PAGE_TEXT_I18N.it,{'Amount':'Importo','Balance':'Saldo','Available Balance':'Saldo disponibile','Network':'Rete','Select Network':'Seleziona rete','Deposit Amount':'Importo deposito','Withdraw Amount':'Importo prelievo','Deposit Address':'Indirizzo deposito','Payment Method':'Metodo di pagamento','Transaction Fee':'Commissione','Total':'Totale','Submit':'Invia','Confirm':'Conferma','Cancel':'Annulla','Back':'Indietro','Continue':'Continua','History':'Cronologia','Records':'Registrazioni','Status':'Stato','Pending':'In sospeso','Completed':'Completato','Failed':'Non riuscito','Minimum':'Minimo','Maximum':'Massimo','Duration':'Durata','Daily Profit':'Profitto giornaliero','Buy Now':'Acquista ora','Subscribe':'Abbonati','Swap From':'Scambia da','Swap To':'Scambia in','Exchange Rate':'Tasso di cambio','Loan Amount':'Importo prestito','Collateral':'Garanzia','Repay':'Rimborsa','Frequently Asked Questions':'Domande frequenti','Support':'Supporto','Copy':'Copia','Upload':'Carica','Choose File':'Scegli file','No records found':'Nessun record trovato','Please try again later':'Riprova più tardi'});
+
+    function translateFrameDocument(doc,lang){
+      if(!doc||!PAGE_TEXT_I18N[lang])return;
+      var dict=PAGE_TEXT_I18N[lang];
+      var walker=doc.createTreeWalker(doc.body||doc,NodeFilter.SHOW_TEXT,null);var nodes=[],n;
+      while((n=walker.nextNode()))nodes.push(n);
+      nodes.forEach(function(node){
+        if(typeof node.__xwOriginalText==='undefined')node.__xwOriginalText=node.nodeValue;
+        var raw=node.__xwOriginalText,trim=raw.trim();node.nodeValue=dict[trim]?raw.replace(trim,dict[trim]):raw;
+      });
+      ['placeholder','title','aria-label'].forEach(function(attr){doc.querySelectorAll('['+attr+']').forEach(function(el){var key='__xwOriginal_'+attr;if(typeof el[key]==='undefined')el[key]=el.getAttribute(attr);var v=el[key];el.setAttribute(attr,dict[v]||v);});});
+      doc.documentElement.lang=lang;
+      if(!doc.__xwLangObserver && doc.body && typeof MutationObserver!=='undefined'){
+        doc.__xwLangObserver=new MutationObserver(function(){
+          var active=localStorage.getItem('nexbit_language')||'en';
+          if(active!=='en')translateFrameDocument(doc,active);
+        });
+        doc.__xwLangObserver.observe(doc.body,{childList:true,subtree:true,characterData:true});
+      }
+    }
+    function translateParentDocument(lang){
+      var doc=document;if(!doc||!PAGE_TEXT_I18N[lang])return;
+      var dict=PAGE_TEXT_I18N[lang];var walker=doc.createTreeWalker(doc.body||doc,NodeFilter.SHOW_TEXT,null);var nodes=[],n;
+      while((n=walker.nextNode()))nodes.push(n);
+      nodes.forEach(function(node){
+        if(node.parentElement&&node.parentElement.closest('[data-i18n]'))return;
+        if(typeof node.__xwOriginalText==='undefined')node.__xwOriginalText=node.nodeValue;
+        var raw=node.__xwOriginalText,trim=raw.trim();node.nodeValue=dict[trim]?raw.replace(trim,dict[trim]):raw;
+      });
+    }
+    function translateActiveFrame(lang){
+      var f=document.getElementById('xw-app-frame');if(!f)return;
+      try{translateFrameDocument(f.contentDocument,lang);}catch(e){}
+    }
+    window.xwTranslateFrame=translateActiveFrame;
+    var languageFrame=document.getElementById('xw-app-frame');
+    if(languageFrame)languageFrame.addEventListener('load',function(){var l=localStorage.getItem('nexbit_language')||'en';setTimeout(function(){translateActiveFrame(l);},60);});
 
     window.applyLanguage = applyLanguage;
 
@@ -8407,3 +8475,49 @@ canvas#lr-wheelCanvas {
  #wallet-list-panel .panel-content{max-height:calc(100dvh - 150px - env(safe-area-inset-top))!important;overflow-y:auto!important}
 }
 </style>
+
+
+<style id="xw-v8-final-theme-and-overlay-fixes">
+:root{--xw-bg:#080f20;--xw-panel:#101d34;--xw-panel-2:#122541;--xw-line:#29466e;--xw-blue:#168cff;--xw-cyan:#42c8ff}
+#price-alert-panel{background:rgba(3,9,23,.88)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+#price-alert-panel .pa-content{background:linear-gradient(145deg,#122541 0%,#0b1730 100%)!important;border:1px solid #315987!important;color:#edf5ff!important;box-shadow:0 18px 52px rgba(0,0,0,.5)!important}
+#price-alert-panel .pa-subtitle,#price-alert-panel .pa-alert-item .pa-threshold-label,#price-alert-panel .pa-alert-item .pa-current-price{color:#a9c4e8!important}
+#price-alert-panel .pa-row select,#price-alert-panel .pa-row input{background:#0b1830!important;border:1px solid #315987!important;color:#edf5ff!important}
+#price-alert-panel .pa-alert-item{background:#142a47!important;border:1px solid rgba(72,142,218,.25)!important}
+#price-alert-panel .pa-back-btn{background:#102541!important;border:1px solid #315987!important;color:#dcecff!important}
+#price-alert-panel .pa-add-btn{background:linear-gradient(110deg,#1677ef,#10b8df)!important;color:#fff!important}
+#referral-rewards-panel .panel-content,#referral-rewards-panel .referral-main-box,#referral-rewards-panel .referral-box,
+#referral-rewards-panel>div:not(.modal-backdrop),#invite-friends-panel .panel-content,#invite-friends-panel .invite-main-box,
+#commission-wallet-panel .panel-content{background:linear-gradient(145deg,#122541 0%,#0b1730 100%)!important;border:1px solid #315987!important;color:#edf5ff!important}
+#referral-rewards-panel .referral-stat-card,#referral-rewards-panel .referral-empty-state,#invite-friends-panel .invite-info-card,
+#invite-friends-panel .referral-code-box,#invite-friends-panel .invitation-link-box{background:#142a47!important;border-color:#315987!important;color:#edf5ff!important}
+#referral-rewards-panel button,#invite-friends-panel button,#commission-wallet-panel button{border-color:#315987!important}
+#lr-overlay{background:rgba(3,9,23,.96)!important}
+#lr-overlay .lr-overlay-body{background:transparent!important}
+/* Shared modal shell color: never use the legacy charcoal gray on account tools. */
+#referral-rewards-panel .panel-content,#vip-upgrade-panel .vip-upgrade-main-box,#wallet-list-panel .panel-content,
+#action-menu-modal .action-card{background:linear-gradient(145deg,#122541 0%,#0b1730 100%)!important}
+</style>
+<script id="xw-v8-overlay-lifecycle">
+(function(){
+  function closeLayers(){
+    ['lr-overlay','lr-winModal','lr-recordModal','lr-checkinModal','price-alert-panel','daily-checkin-panel',
+     'referral-rewards-panel','vip-upgrade-panel','commission-wallet-panel','invite-friends-panel','wallet-list-panel',
+     'action-menu-modal','notification-panel','notification-overlay','settings-panel','connect-wallet-panel',
+     'language-panel','autolock-panel','edit-name-panel','forget-pass-view'].forEach(function(id){
+       var e=document.getElementById(id);if(e){e.style.display='none';e.classList.remove('show','open','active');}
+     });
+  }
+  document.addEventListener('click',function(e){
+    var target=e.target.closest('#xw-app-topbar [data-page],#xw-app-bottom [data-page],#xw-more-menu [data-page]');
+    if(target)closeLayers();
+  },true);
+  window.addEventListener('message',function(e){
+    if(!e.data||e.data.type!=='xw-navigate-market')return;
+    var frame=document.getElementById('xw-app-frame');if(!frame)return;
+    closeLayers();var mm=document.getElementById('main-menu-panel');if(mm)mm.style.display='none';var hh=document.getElementById('custom-header-user');if(hh)hh.classList.remove('menu-open');frame.src='/pages/market.html'+(e.data.symbol?'?symbol='+encodeURIComponent(e.data.symbol):'');
+    history.pushState({view:'market'},'','/wallet.html?view=market');
+    document.querySelectorAll('#xw-app-shell [data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page==='market');});
+  });
+})();
+</script>

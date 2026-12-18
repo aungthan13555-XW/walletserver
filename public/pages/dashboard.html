@@ -3149,7 +3149,7 @@ window.addEventListener('load', () => {
   // 所有卡片点击跳转
   G.addEventListener('click',function(e){
     var card=e.target.closest('.pool-card');
-    if(card)window.open('/wallet.html?view=deposit','_blank');
+    if(card){var sym=(card.getAttribute('data-symbol')||card.querySelector('[data-symbol]')?.getAttribute('data-symbol')||'').toUpperCase();try{window.top.postMessage({type:'xw-navigate-market',symbol:sym},location.origin);}catch(e){window.location.href='/wallet.html?view=market';}}
   });
 
   S.prices['USDT']=1;S.chg['USDT']=0;U('USDT',1,4,0);
@@ -3163,4 +3163,8 @@ window.addEventListener('load', () => {
  .welcome-bonus-banner{width:100%!important;max-width:1600px!important;box-sizing:border-box!important;}
  .xw-page-title{max-width:1600px!important;width:100%!important;box-sizing:border-box!important;}
 }
+</style>
+
+<style id="xw-v8-dashboard-banner-alignment">
+@media(min-width:769px){.welcome-bonus-banner{width:min(calc(100% - 32px),1050px)!important;max-width:1050px!important;margin:12px auto 16px!important;padding:10px 16px!important;min-height:48px!important;box-sizing:border-box!important;box-shadow:0 0 10px rgba(36,161,255,.12)!important}.welcome-bonus-banner:hover{box-shadow:0 0 14px rgba(36,161,255,.2)!important}.bonus-text{font-size:11px!important}.bonus-text .btn-hint{font-size:9px!important}}
 </style>
