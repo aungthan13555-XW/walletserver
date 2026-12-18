@@ -2321,25 +2321,26 @@ function copyIndividualAddress(element) {
 
 // 列表加载
 async function loadCoins() {
-    // Paint the last known snapshot immediately; do not leave the table blank while APIs load.
-    const cache = localStorage.getItem('nexbit_coins_cache');
-    if (cache) {
-        try { const cached = JSON.parse(cache); if (Array.isArray(cached) && cached.length) { allCoins = cached; renderFilteredCoins(); } } catch (e) {}
-    }
-    // Prefer the exchange ticker for first live prices; CoinGecko is retained for metadata/fallback.
-    const binanceSuccess = await fetchFromBinanceUS();
-    if (binanceSuccess) return;
+    // Primary source: CoinGecko.
     const cgSuccess = await fetchFromCoinGecko();
     if (cgSuccess) return;
-    if (!allCoins.length) { allCoins = []; renderFilteredCoins(); }
+
+    // Secondary source: Binance.US public 24h ticker (live prices, no invented values).
+    const binanceSuccess = await fetchFromBinanceUS();
+    if (binanceSuccess) return;
+
+    // Last resort: previously cached market data.
+    const cache = localStorage.getItem('nexbit_coins_cache');
+    if (cache) {
+        try { const cached = JSON.parse(cache); if (Array.isArray(cached) && cached.length) { allCoins = cached; renderFilteredCoins(); return; } } catch (e) {}
+    }
+    allCoins = [];
+    renderFilteredCoins();
 }
 
 async function fetchFromBinanceUS() {
     try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 3500);
-        const res = await fetch('https://api.binance.us/api/v3/ticker/24hr', {cache:'no-store',signal:controller.signal});
-        clearTimeout(timeout);
+        const res = await fetch('https://api.binance.us/api/v3/ticker/24hr', {cache:'no-store'});
         if (!res.ok) throw new Error('Binance.US HTTP ' + res.status);
         const rows = await res.json();
         const preferred = ['BTC','ETH','BNB','XRP','SOL','ADA','DOGE','TRX','LINK','AVAX','DOT','LTC','BCH','NEAR'];
@@ -3133,6 +3134,9 @@ window.addEventListener('load', () => {
 
   // ═══ INIT ═══
   build();
+  // Prime the market cards from REST immediately while the WebSocket connects.
+  // This avoids waiting through multiple WebSocket retries before the first prices appear.
+  fetchRest();
   connect();
   pollGold();
   loadAllSparks();

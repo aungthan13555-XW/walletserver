@@ -2138,47 +2138,55 @@ app.post('/api/telegram/recharge', upload.single('photo'), async (req, res) => {
 /* ---------------------------------------------------------
    Withdraw endpoint (deduct immediately)
 --------------------------------------------------------- */
-async function getPlanAWithdrawalGate(userId) {
-  const [withdrawOrdersSnap, planOrdersSnap] = await Promise.all([
-    db.ref('orders/withdraw').once('value'),
-    db.ref('orders/plan').once('value')
-  ]);
-  const allWithdrawOrders = withdrawOrdersSnap.exists() ? withdrawOrdersSnap.val() : {};
-  const approvedWithdrawals = Object.values(allWithdrawOrders || {}).filter(order => {
-    if (String(order.userId || order.user || '') !== String(userId)) return false;
-    const status = String(order.status || '').toLowerCase();
-    return ['success','approved','pass','通过'].includes(status);
-  });
-  if (!approvedWithdrawals.length) return { eligible: true, lastApprovedWithdrawalAt: 0 };
 
-  const lastApprovedWithdrawalAt = approvedWithdrawals.reduce((latest, order) => {
-    const stamp = Number(order.updated || order.timestamp || order.createdAt || 0);
-    return Math.max(latest, Number.isFinite(stamp) ? stamp : 0);
-  }, 0);
-  const allPlanOrders = planOrdersSnap.exists() ? planOrdersSnap.val() : {};
-  const completedPlanA = Object.values(allPlanOrders || {}).some(order => {
-    if (String(order.userId || order.user || '') !== String(userId)) return false;
-    const planName = String(order.plan || order.planName || '').toUpperCase();
-    const isPlanA = /(^|\b)A\s*PLAN\b/.test(planName) || planName.includes('PLAN A');
-    if (!isPlanA || Number(order.amount || 0) < 500) return false;
-    const startedAt = Number(order.timestamp || order.startTime || 0);
-    const durationDays = Math.max(1, Number(order.days || 1));
-    const completedAt = startedAt + durationDays * 24 * 60 * 60 * 1000;
-    return startedAt >= lastApprovedWithdrawalAt && startedAt > 0 && Date.now() >= completedAt;
+// Plan A withdrawal gate: after the first successfully approved withdrawal,
+// a later withdrawal is allowed only after a Plan A order has been completed.
+async function getPlanAWithdrawalEligibility(userId) {
+  const [withdrawSnap, planSnap, settledSnap] = await Promise.all([
+    db.ref('orders/withdraw').once('value'),
+    db.ref('orders/plan').once('value'),
+    db.ref('settled_plans').once('value')
+  ]);
+  const allWithdrawals = withdrawSnap.exists() ? withdrawSnap.val() : {};
+  const successful = Object.entries(allWithdrawals).map(([id, order]) => ({ id, ...(order || {}) }))
+    .filter(o => String(o.userId || o.user || '') === String(userId) &&
+      ['approved','success','completed'].includes(String(o.status || '').toLowerCase()))
+    .sort((a,b) => Number(a.approvedAt || a.processedAt || a.timestamp || 0) - Number(b.approvedAt || b.processedAt || b.timestamp || 0));
+  if (!successful.length) return { allowed:true, requiresPlanA:false, successfulWithdrawals:0 };
+
+  const firstSuccessAt = Number(successful[0].approvedAt || successful[0].processedAt || successful[0].timestamp || 0);
+  const plans = planSnap.exists() ? planSnap.val() : {};
+  const settled = settledSnap.exists() ? settledSnap.val() : {};
+  const completedPlanA = Object.entries(plans).some(([id, order]) => {
+    if (!order || String(order.userId || order.user || '') !== String(userId)) return false;
+    const planLabel = String(order.plan || '').trim().toUpperCase();
+    const isPlanA = /^A(?:\s|[-_]|$)/.test(planLabel) || /^1(?:\s|[-_]|$)/.test(planLabel) || planLabel === 'A PLAN — 1 DAY' || planLabel === 'A PLAN - 1 DAY';
+    if (!isPlanA) return false;
+    const settlement = settled[id] || Object.values(settled).find(x => x && String(x.refOrderId || '') === String(id));
+    if (!settlement || String(settlement.status || '').toLowerCase() !== 'completed') return false;
+    const settledAt = Number(settlement.settleTime || settlement.timestamp || order.completedAt || 0);
+    const planCreatedAt = Number(order.timestamp || order.createdAt || 0);
+    return settledAt > 0 && settledAt > firstSuccessAt && planCreatedAt >= firstSuccessAt;
   });
-  return { eligible: completedPlanA, lastApprovedWithdrawalAt };
+  return {
+    allowed:completedPlanA,
+    requiresPlanA:true,
+    successfulWithdrawals:successful.length,
+    firstSuccessfulWithdrawalAt:firstSuccessAt,
+    message:completedPlanA ? '' : 'A completed Plan A is required before you can make another withdrawal.'
+  };
 }
 
-app.get('/api/withdraw/eligibility', async (req, res) => {
+app.get('/api/withdrawal/eligibility/:uid', async (req, res) => {
   try {
-    if (!db) return res.status(503).json({ ok: false, error: 'no-db' });
-    const userId = String(req.query.userId || req.headers['x-user-id'] || '');
-    if (!userId || !isSafeUid(userId)) return res.status(400).json({ ok: false, error: 'invalid uid' });
-    const gate = await getPlanAWithdrawalGate(userId);
-    return res.json({ ok: true, eligible: gate.eligible, code: gate.eligible ? null : 'PLAN_A_REQUIRED', requiredPlan: gate.eligible ? null : 'A PLAN — 1 DAY', minimumAmount: gate.eligible ? null : 500, lastApprovedWithdrawalAt: gate.lastApprovedWithdrawalAt });
-  } catch (error) {
-    console.error('[withdraw eligibility]', error.message);
-    return res.status(500).json({ ok: false, error: 'eligibility-check-failed' });
+    if (!db) return res.status(503).json({ ok:false, error:'service-unavailable' });
+    const uid = req.params.uid;
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    const eligibility = await getPlanAWithdrawalEligibility(uid);
+    return res.json({ ok:true, ...eligibility });
+  } catch (e) {
+    console.error('[withdrawal eligibility]', e);
+    return res.status(500).json({ ok:false, error:'eligibility-check-failed' });
   }
 });
 
@@ -2210,15 +2218,13 @@ app.post('/api/order/withdraw', async (req, res) => {
       return res.status(403).json({ ok:false, error:'Account abnormal, withdrawal prohibited' });
     }
 
-    const planAGate = await getPlanAWithdrawalGate(userId);
-    if (!planAGate.eligible) {
+    const planAGate = await getPlanAWithdrawalEligibility(userId);
+    if (!planAGate.allowed) {
       return res.status(403).json({
-        ok: false,
-        code: 'PLAN_A_REQUIRED',
-        error: 'A completed A PLAN order is required before another withdrawal.',
-        requiredPlan: 'A PLAN — 1 DAY',
-        minimumAmount: 500,
-        lastApprovedWithdrawalAt: planAGate.lastApprovedWithdrawalAt
+        ok:false,
+        code:'PLAN_A_REQUIRED',
+        error:'A completed Plan A is required before you can make another withdrawal.',
+        requiresPlanA:true
       });
     }
 
@@ -3531,6 +3537,7 @@ const firstUpdateData = {
   updated: now(),
   operatorNickname
 };
+if (type === 'withdraw' && isApproved) firstUpdateData.approvedAt = now();
 if (isLockAction) firstUpdateData.lockedBy = operatorNickname;
 
 // 2️⃣ 统一计算状态

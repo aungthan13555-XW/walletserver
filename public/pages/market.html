@@ -653,7 +653,6 @@ let currentTab = 'cryptos';
 let searchQuery = '';
 let showAll = false;
 let dataReady = false;
-let binanceRestReady = false;
 
 // ==================== DOM ====================
 const tableBody = document.getElementById('tableBody');
@@ -960,47 +959,6 @@ async function fetchCoinGecko() {
   }
 }
 
-async function fetchBinanceSnapshot() {
-  const endpoints = [
-    'https://api.binance.us/api/v3/ticker/24hr',
-    'https://api.binance.com/api/v3/ticker/24hr'
-  ];
-  for (const url of endpoints) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    try {
-      const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const rows = await response.json();
-      const bySymbol = new Map(rows.map(row => [row.symbol, row]));
-      let updated = 0;
-      COINS.forEach(coin => {
-        const row = bySymbol.get(coin.bs);
-        if (!row) return;
-        const price = Number(row.lastPrice);
-        if (!(price > 0)) return;
-        priceData[coin.bs] = {
-          price,
-          change: Number(row.priceChangePercent) || 0,
-          volume: Number(row.quoteVolume) || 0
-        };
-        updated++;
-      });
-      if (!updated) throw new Error('No matching market pairs');
-      binanceRestReady = true;
-      dataReady = true;
-      render();
-      updateStatus();
-      return true;
-    } catch (error) {
-      console.warn('[market] Fast Binance snapshot failed:', error.message);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  return false;
-}
-
 function startCoinGeckoPolling() {
   cgFallbackActive = true;
   fetchCoinGecko();
@@ -1118,7 +1076,7 @@ function updateStatus() {
     statusText.textContent = 'Live · WebSocket';
   } else if (dataReady) {
     statusDot.className = 'status-dot fallback';
-    statusText.textContent = binanceRestReady ? 'Live · Binance REST' : 'Live · CoinGecko API';
+    statusText.textContent = 'Live · CoinGecko API';
   } else {
     statusDot.className = 'status-dot disconnected';
     statusText.textContent = 'Loading data...';
@@ -1332,9 +1290,7 @@ document.addEventListener('click', (e) => {
 
 // ==================== INIT ====================
 function init() {
-  // Paint live prices from a fast exchange REST snapshot while WebSocket connects.
-  fetchBinanceSnapshot();
-  // Keep CoinGecko for market-cap metadata and fallback values.
+  // Start CoinGecko immediately for instant data
   startCoinGeckoPolling();
 
   // Also try Binance WebSocket for better real-time data
@@ -1615,6 +1571,48 @@ init();
   window.addEventListener('storage',function(e){if(e.key==='nexbit_language')setTimeout(apply,120);});
   window.addEventListener('pageshow',function(){setTimeout(apply,300);});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
+})();
+</script>
+
+
+<script id="xw-v10-market-fast-price-prime">
+(function(){
+  'use strict';
+  var endpoints=['https://api.binance.us/api/v3/ticker/24hr','https://api.binance.com/api/v3/ticker/24hr'];
+  var busy=false;
+  async function primePrices(){
+    if(busy)return;busy=true;
+    try{
+      var symbols=(typeof COINS!=='undefined'?COINS:[]).map(function(c){return c.bs;}).filter(Boolean);
+      if(!symbols.length)return;
+      var encoded=encodeURIComponent(JSON.stringify(symbols));
+      var data=null;
+      for(var i=0;i<endpoints.length;i++){
+        try{
+          var res=await fetch(endpoints[i]+'?symbols='+encoded,{cache:'no-store',signal:AbortSignal.timeout(4500)});
+          if(!res.ok)continue;
+          var json=await res.json();
+          if(Array.isArray(json)&&json.length){data=json;break;}
+        }catch(e){}
+      }
+      if(!data)return;
+      data.forEach(function(t){
+        var symbol=String(t.symbol||'');
+        var coin=COINS.find(function(c){return c.bs===symbol;});
+        if(!coin)return;
+        var price=Number(t.lastPrice),change=Number(t.priceChangePercent),volume=Number(t.quoteVolume);
+        if(!Number.isFinite(price)||price<=0)return;
+        priceData[symbol]={price:price,change:Number.isFinite(change)?change:0,volume:Number.isFinite(volume)?volume:0};
+      });
+      if(typeof dataReady!=='undefined')dataReady=true;
+      if(typeof render==='function')render();
+      if(typeof updateStatus==='function')updateStatus();
+    }catch(e){console.warn('[XW market prime]',e);}
+    finally{busy=false;}
+  }
+  // First quote request runs immediately, independently of CoinGecko and WS retries.
+  primePrices();
+  setInterval(primePrices,10000);
 })();
 </script>
 

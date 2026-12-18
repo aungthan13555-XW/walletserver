@@ -158,15 +158,6 @@ function toggleMainMenu() {
         setTimeout(() => document.addEventListener('click', closeMainMenuOnOutside), 0);
     }
 }
-document.addEventListener('DOMContentLoaded',function(){
-    const panel=document.getElementById('main-menu-panel');
-    if(panel&&!panel.__xwAlwaysClose){
-      panel.__xwAlwaysClose=true;
-      panel.addEventListener('click',function(e){
-        if(e.target.closest('.action-item-btn')) setTimeout(closeMainMenuOnOutside,0);
-      });
-    }
-});
 function closeMainMenuOnOutside() {
     const panel = document.getElementById('main-menu-panel');
     const header = document.getElementById('custom-header-user');
@@ -208,8 +199,6 @@ function closeMainMenuOnOutside() {
       if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
     }catch(e){}
   }
-  frame.style.backgroundColor='#080f20';
-  frame.setAttribute('allowtransparency','false');
   frame.addEventListener('load',prepareFrame);
   function go(p,writeHistory=true){
     if(p==='dashboard')p='wallet';if(!routes[p])p='wallet';
@@ -2363,54 +2352,29 @@ function processPasscode() {
 ========================================================= */
 
 function initAppSecurity(){
-
     refreshAllAvatar();
-
     const splash = document.getElementById('splash-screen');
-    let started = false;
+    if (!splash || !isHomePage()) return;
 
-    const startLock = ()=>{
-        let pass = localStorage.getItem(KEY_PASS);
-        const hasInit = localStorage.getItem(KEY_HAS_INIT);
-        // The previous build silently seeded 123456 for first-time visitors.
-        // Treat that legacy placeholder as unconfigured so the user creates a real passcode.
-        if(pass === '123456'){
-            localStorage.removeItem(KEY_PASS);
-            localStorage.removeItem(KEY_HAS_INIT);
-            pass = null;
-        }
-        if(pass && !hasInit){
-            localStorage.setItem(KEY_HAS_INIT, 'yes');
-        }
-        if(!pass){
-            openLockUI('create');
-        } else {
-            openLockUI('unlock');
-        }
-    };
-
-    const safeStart = ()=>{
-        if(started) return;
-        started = true;
-        if(splash){
-            splash.style.opacity = '0';
-            setTimeout(()=>{
-                splash.style.display = 'none';
-                startLock();
-            }, 520);
-        } else {
-            startLock();
-        }
-    };
-
-    if(splash){
-        splash.style.display = 'flex';
-        splash.style.opacity = '1';
-        // Brief branded startup screen, then require create/unlock passcode.
-        setTimeout(safeStart, 1100);
-    } else {
-        startLock();
+    // Never open the passcode screen automatically on page load.
+    // The user must explicitly choose Create New Wallet or Login Wallet.
+    const pass = localStorage.getItem(KEY_PASS);
+    const hasPasscode = !!(pass && pass.length >= 6 && pass !== '123456');
+    if (pass === '123456') {
+        localStorage.removeItem(KEY_PASS);
+        localStorage.removeItem(KEY_HAS_INIT);
     }
+    const createBtn = document.getElementById('btn-create-wallet');
+    const loginBtn = document.getElementById('btn-login-wallet');
+    if (createBtn) createBtn.style.display = hasPasscode ? 'none' : 'inline-flex';
+    if (loginBtn) loginBtn.style.display = 'inline-flex';
+
+    // Keep the startup screen and its buttons visible until a deliberate choice.
+    splash.style.display = 'flex';
+    splash.style.opacity = '1';
+    splash.style.visibility = 'visible';
+    splash.style.pointerEvents = 'auto';
+    setTopHeaderVisible(false);
 }
 
 /* =========================================================
@@ -5988,7 +5952,7 @@ html,body{margin:0!important;min-height:100%!important;background:var(--xw-bg)!i
 .xw-desktop-links::-webkit-scrollbar{display:none}
 .xw-desktop-links button{flex:0 0 auto;background:transparent!important;border:0!important;box-shadow:none!important;color:#c9d7eb!important;padding:9px 8px!important;border-radius:8px!important;font-size:12px!important;font-weight:600;cursor:pointer;white-space:nowrap}
 .xw-desktop-links button:hover,.xw-desktop-links button.active{background:#142642!important;color:#fff!important}
-#xw-app-frame{display:block;width:100%;height:calc(100vh - 64px);min-height:760px;border:0!important;background:#080f20!important;color-scheme:dark;overflow:auto}
+#xw-app-frame{display:block;width:100%;height:calc(100vh - 64px);min-height:760px;border:0!important;background:var(--xw-bg)!important;overflow:auto}
 #custom-header-user{position:fixed!important;top:8px!important;right:16px!important;z-index:999999!important;max-width:220px!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;background:transparent!important}
 #custom-header-user .header-trigger{display:flex!important;align-items:center!important;gap:7px!important;min-height:42px!important;white-space:nowrap!important}
 #custom-header-user .header-avatar-circle{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important}
@@ -6149,14 +6113,75 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
 })();
 </script>
 
-<style id="xw-v92-checkin-header-clearance">
-#daily-checkin-panel{padding-top:24px!important}
-#daily-checkin-panel .checkin-nav{min-height:58px!important;padding:12px 20px 22px!important;align-items:center!important;position:relative!important;z-index:2!important}
-#daily-checkin-panel .checkin-nav .nav-icon{display:flex!important;align-items:center!important;justify-content:flex-start!important;min-width:42px!important;min-height:42px!important;padding:6px!important;line-height:1!important;flex:0 0 42px!important}
-@media(max-width:900px){#daily-checkin-panel{padding-top:calc(150px + env(safe-area-inset-top))!important}#daily-checkin-panel .checkin-nav{padding-top:10px!important;padding-bottom:22px!important}}
-@media(min-width:901px){#daily-checkin-panel{padding-top:24px!important}}
-@media(min-width:769px){#splash-screen>div:first-child>img{transform:translateY(-18px)!important}}
+
+<style id="xw-v10-requested-repair">
+/* Desktop startup: shift the wallet artwork slightly up/left while keeping the buttons centered beneath it. */
+@media (min-width:769px){
+  #splash-screen>div:first-child{transform:translate(-24px,-22px)!important}
+  #splash-buttons{flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:14px!important;margin-top:16px!important;transform:translateX(-24px)!important}
+  #splash-buttons button{width:190px!important;min-height:44px!important}
+}
+/* Prevent a white iframe flash while app routes are loading. */
+#xw-app-frame{background:#080f20!important;color-scheme:dark!important}
+/* Daily Check-in: restore visible spacing below the fixed app header and safe area. */
+#daily-checkin-panel{padding-top:max(78px,calc(env(safe-area-inset-top) + 72px))!important;background:#080f20!important}
+#daily-checkin-panel .checkin-nav{padding-top:12px!important;padding-bottom:24px!important;min-height:62px!important;flex-shrink:0!important}
+#daily-checkin-panel .checkin-nav .nav-icon{display:flex!important;align-items:center!important;justify-content:center!important;min-width:34px!important;min-height:34px!important;line-height:1!important;flex-shrink:0!important}
+#daily-checkin-panel .checkin-nav .nav-title{display:block!important;line-height:1.35!important}
+#daily-checkin-panel .checkin-day-box,#daily-checkin-panel .checkin-total-row,#daily-checkin-panel .checkin-history-table{background:#10213b!important;border-color:#29466e!important}
+#daily-checkin-panel .checkin-day-box.checked{background:#123b3a!important}
+/* Remove the heavy blue focus frame around the account trigger; keep the menu panel navy. */
+#custom-header-user.menu-open .header-trigger{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+#custom-header-user.menu-open .vip-badge{border-color:transparent!important;color:#dcecff!important}
+#custom-header-user.menu-open .vip-badge #vip-badge-text{color:#dcecff!important}
+#main-menu-panel .action-item-btn,#main-menu-panel .action-card{background:linear-gradient(145deg,#10213b,#0b1730)!important;color:#edf5ff!important;border-color:#29466e!important}
+
+/* All account-menu destinations and their opened dialogs keep the same X-Wallet navy palette. */
+#referral-rewards-panel .referral-main-box,
+#vip-upgrade-panel .vip-upgrade-main-box,
+#action-menu-modal .action-card,
+#price-alert-panel .pa-content,
+#notification-panel{
+  background:linear-gradient(145deg,#122744 0%,#0d1b32 58%,#080f20 100%)!important;
+  color:#edf5ff!important;border:1px solid #29466e!important;
+  box-shadow:0 20px 60px rgba(0,0,0,.48)!important;
+}
+#referral-rewards-panel .referral-main-box,
+#vip-upgrade-panel .vip-upgrade-main-box{border-radius:22px!important}
+#referral-rewards-panel .referral-reward-card,
+#referral-rewards-panel .referral-commission-box,
+#price-alert-panel .pa-row select,
+#price-alert-panel .pa-row input,
+#price-alert-panel .pa-alert-item{background:#10213b!important;border-color:#29466e!important;color:#edf5ff!important}
+#price-alert-panel .pa-add-btn{background:linear-gradient(100deg,#0879e8,#08b6d7)!important}
+#notification-panel .notif-header{background:#10213b!important;border-bottom-color:#29466e!important}
 </style>
+<script id="xw-v10-menu-auto-close">
+(function(){
+  function bindMenu(){
+    var panel=document.getElementById('main-menu-panel');
+    if(!panel||panel.__xwV10Bound)return;
+    panel.__xwV10Bound=true;
+    panel.addEventListener('click',function(ev){
+      var item=ev.target&&ev.target.closest('button,a,[role="menuitem"],.menu-item,.action-item-btn');
+      if(!item)return;
+      // Let the item's existing action run first, then collapse the account menu.
+      setTimeout(function(){
+        if(typeof window.closeMainMenuOnOutside==='function')window.closeMainMenuOnOutside();
+        else{
+          panel.style.display='none';
+          var header=document.getElementById('custom-header-user');
+          if(header)header.classList.remove('menu-open');
+        }
+      },0);
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindMenu,{once:true});
+  else bindMenu();
+  new MutationObserver(bindMenu).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+
 </body>
 </html>
 
@@ -6590,7 +6615,7 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
             '#daily-checkin-panel .checkin-day-box.checked{background:linear-gradient(145deg,#123b70,#142d50)!important;border-color:#258cff!important}',
             '#daily-checkin-panel .checkin-day-box.checked .check-mark-icon{background:#168cff!important;color:#fff!important}',
             '#daily-checkin-panel .checkin-total-val{color:#38bdf8!important}',
-            '@media(max-width:768px){#settings-panel .edit-content-container{padding-top:calc(118px + env(safe-area-inset-top))!important}#settings-panel .edit-nav{padding:8px 0 28px!important;min-height:54px!important}#settings-panel .section-label{padding:18px 4px!important}#daily-checkin-panel{padding-top:calc(150px + env(safe-area-inset-top))!important;padding-bottom:calc(28px + env(safe-area-inset-bottom))!important}#daily-checkin-panel .checkin-nav{max-width:100%!important;padding:8px 20px 22px!important;gap:8px!important}#daily-checkin-panel .checkin-body{max-width:440px!important;padding:0 20px!important}#vip-upgrade-panel{align-items:flex-start!important;justify-content:flex-start!important;padding:calc(env(safe-area-inset-top) + 84px) 10px calc(env(safe-area-inset-bottom) + 16px)!important}#vip-upgrade-panel .vip-upgrade-main-box{width:min(95vw,430px)!important;max-height:calc(100dvh - 112px - env(safe-area-inset-top))!important;margin:0 auto!important;padding:18px 14px!important}#vip-upgrade-panel .vip-upgrade-list{max-height:calc(100dvh - 280px - env(safe-area-inset-top))!important;overflow-y:auto!important}#vip-upgrade-panel .vip-upgrade-title{padding-left:48px!important;padding-right:6px!important;font-size:15px!important}}'
+            '@media(max-width:768px){#settings-panel .edit-content-container{padding-top:calc(118px + env(safe-area-inset-top))!important}#settings-panel .edit-nav{padding:8px 0 28px!important;min-height:54px!important}#settings-panel .section-label{padding:18px 4px!important}#daily-checkin-panel{padding-top:calc(118px + env(safe-area-inset-top))!important;padding-bottom:calc(28px + env(safe-area-inset-bottom))!important}#daily-checkin-panel .checkin-nav{max-width:100%!important;padding:8px 20px 22px!important;gap:8px!important}#daily-checkin-panel .checkin-body{max-width:440px!important;padding:0 20px!important}#vip-upgrade-panel{align-items:flex-start!important;justify-content:flex-start!important;padding:calc(env(safe-area-inset-top) + 84px) 10px calc(env(safe-area-inset-bottom) + 16px)!important}#vip-upgrade-panel .vip-upgrade-main-box{width:min(95vw,430px)!important;max-height:calc(100dvh - 112px - env(safe-area-inset-top))!important;margin:0 auto!important;padding:18px 14px!important}#vip-upgrade-panel .vip-upgrade-list{max-height:calc(100dvh - 280px - env(safe-area-inset-top))!important;overflow-y:auto!important}#vip-upgrade-panel .vip-upgrade-title{padding-left:48px!important;padding-right:6px!important;font-size:15px!important}}'
 
         ].join('\n');
 
