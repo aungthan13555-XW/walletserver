@@ -1,5 +1,4 @@
-<!doctype html><html lang="en"><head>
-<style id="xw-v94-dark-route-canvas">:root{color-scheme:dark}html,body{background-color:#080f20!important;color:#eef5ff!important}</style><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Dashboard</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Dashboard</title><style>
 :root{color-scheme:dark}html,body{margin:0;min-height:100%;background:#080f20;color:#eef5ff;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}body{padding:14px 14px 92px;box-sizing:border-box}img{max-width:100%}button,a{touch-action:manipulation} .xw-page-title{max-width:1180px;margin:8px auto 16px;color:#dbeafe;font-weight:700;font-size:20px}
 </style><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/><style>
@@ -1303,28 +1302,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   .scroll-wrap{width:100%!important}
   .pools-scroll{display:flex!important;justify-content:center!important}
 }
-</style>
-<style id="xw-v93-no-google-translate-toolbar">
-.goog-te-banner-frame,.goog-te-banner-frame.skiptranslate,iframe.goog-te-banner-frame,
-#goog-gt-tt,.goog-tooltip,.goog-tooltip:hover,.goog-te-balloon-frame,
-.goog-te-gadget,.goog-te-spinner-pos{display:none!important;visibility:hidden!important;height:0!important;max-height:0!important}
-html,body{top:0!important;margin-top:0!important;background-color:#080f20!important;color-scheme:dark}
-body>.skiptranslate{display:none!important}
-</style>
-
-<style id="xw-v93-page-paint">html,body{background-color:#080f20!important;color-scheme:dark}body{min-height:100vh}</style>
-
-<style id="xw-v95-desktop-featured-pools-layout">
-@media(min-width:769px){
-.container{width:calc(100% - 48px)!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;overflow:visible!important}
-.container>.section-title{display:block!important;width:100%!important;min-height:18px!important;margin:0 0 8px!important;padding:0 0 0 4px!important}
-#wrap.scroll-wrap{display:block!important;position:relative!important;width:100%!important;max-width:100%!important;min-height:150px!important;height:auto!important;overflow:visible!important}
-#scr.pools-scroll{display:block!important;width:100%!important;max-width:100%!important;min-height:150px!important;height:auto!important;overflow-x:auto!important;overflow-y:hidden!important;margin:0!important;padding:0 2px 8px!important}
-#grid.pools-grid{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-template-rows:auto!important;grid-auto-rows:150px!important;gap:10px!important;width:100%!important;min-width:0!important;margin:0!important}
-#grid .pool-card{width:100%!important;min-width:0!important;height:150px!important;min-height:150px!important}
-}
-</style>
-</head><body><div id="wallet-widget">
+</style></head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
@@ -2868,7 +2846,6 @@ window.addEventListener('load', () => {
       return '<div class="pool-card" id="c-'+c.id+'" data-symbol="'+c.sym+'">'+
         '<div class="card-top">'+
           '<span class="coin-symbol">'+c.sym+'</span>'+
-          '<span class="pool-price" id="pp-'+c.id+'">—</span>'+
           '<div class="coin-icon"><img src="'+icon(c)+'" alt="'+c.sym+'"></div>'+
         '</div>'+
         '<div class="card-mid">'+
@@ -2898,8 +2875,6 @@ window.addEventListener('load', () => {
   function U(id,price,dec,chgPct){
     var ce=document.getElementById('ch-'+id);
     var cd=document.getElementById('c-'+id);
-    var pe=document.getElementById('pp-'+id);
-    if(pe && price!=null && !isNaN(price)) pe.textContent=F(price,dec==null?2:Math.min(8,Math.max(2,dec)));
     if(!ce)return;
 
     if(chgPct!=null&&!isNaN(chgPct)){
@@ -3278,18 +3253,6 @@ window.addEventListener('load', () => {
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
 })();
 </script>
-
-
-<style id="xw-v94-featured-pools-price-layout">
-/* Keep each pool card at its original fixed size; price gets its own stable second header row. */
-.pool-card{position:relative!important;cursor:pointer!important;min-width:0!important}
-.pool-card .card-top{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;align-items:center!important;column-gap:6px!important;row-gap:3px!important;min-width:0!important}
-.pool-card .card-top .coin-symbol{grid-column:1;grid-row:1;min-width:0!important}
-.pool-card .card-top .coin-icon{grid-column:2;grid-row:1;margin:0!important}
-.pool-card .card-top .pool-price{grid-column:1 / -1;grid-row:2;display:block!important;min-width:0!important;width:100%!important;color:#eaf3ff!important;font-size:12px!important;font-weight:700!important;line-height:1.2!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;margin:0!important}
-@media(max-width:500px){.pool-card .card-top .pool-price{font-size:11px!important}}
-@media(min-width:769px){.pool-card .card-top .pool-price{font-size:13px!important}}
-</style>
 
 </body></html>
 
