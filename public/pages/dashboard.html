@@ -1306,6 +1306,19 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 <style id="xw-v93-hide-google-translate-banner">
 .goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos{display:none!important;visibility:hidden!important}html body{top:0!important}
 </style>
+<style id="xw-v94-google-banner-guard">
+html,body{top:0!important;margin-top:0!important}
+.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos,iframe.goog-te-banner-frame{display:none!important;visibility:hidden!important;height:0!important;max-height:0!important;pointer-events:none!important}
+body>.skiptranslate{display:none!important;height:0!important;max-height:0!important;overflow:hidden!important}
+</style>
+<script id="xw-v94-google-banner-guard-script">(function(){function hideGoogleBanner(){try{document.querySelectorAll('.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos,iframe.goog-te-banner-frame,body>.skiptranslate').forEach(function(el){el.style.setProperty('display','none','important');el.style.setProperty('visibility','hidden','important');el.style.setProperty('height','0','important');el.style.setProperty('max-height','0','important');el.style.setProperty('pointer-events','none','important');});document.documentElement.style.setProperty('top','0','important');document.body.style.setProperty('top','0','important');}catch(e){}}hideGoogleBanner();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hideGoogleBanner,{once:true});new MutationObserver(hideGoogleBanner).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});window.addEventListener('load',hideGoogleBanner);window.addEventListener('pageshow',hideGoogleBanner);})();</script>
+
+<style id="xw-v94-featured-pools-first-paint">
+.pool-live-price{display:block;min-height:14px;margin-top:-2px;color:#eaf4ff;font-size:11px;font-weight:700;line-height:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pool-live-price:not(.is-live){color:#8ba2c2;font-weight:500;font-size:10px}
+.pool-spark-placeholder{display:block;width:100%;height:100%;min-height:24px;background:linear-gradient(90deg,rgba(30,200,160,.05),rgba(30,200,160,.12),rgba(30,200,160,.05));border-radius:4px}
+#scr{min-height:var(--card-h);contain:layout paint}
+</style>
 </head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
@@ -2856,7 +2869,8 @@ window.addEventListener('load', () => {
           '<span class="coin-change-badge hide" id="ch-'+c.id+'">—</span>'+
           '<span class="leverage-tag">'+c.lev+'</span>'+
         '</div>'+
-        '<div class="sparkline" id="sp-'+c.id+'"></div>'+
+        '<div class="pool-live-price" id="pr-'+c.id+'" aria-live="polite">Loading live price…</div>'+
+        '<div class="sparkline" id="sp-'+c.id+'"><span class="pool-spark-placeholder" aria-hidden="true"></span></div>'+
       '</div>';
     }).join('');
   }
@@ -2880,6 +2894,8 @@ window.addEventListener('load', () => {
     var ce=document.getElementById('ch-'+id);
     var cd=document.getElementById('c-'+id);
     if(!ce)return;
+    var priceEl=document.getElementById('pr-'+id);
+    if(priceEl&&price!=null&&!isNaN(price)){priceEl.textContent=F(price,dec);priceEl.classList.add('is-live');}
 
     if(chgPct!=null&&!isNaN(chgPct)){
       ce.textContent=fmtPct(chgPct);
@@ -3116,7 +3132,11 @@ window.addEventListener('load', () => {
   }
 
   function loadAllSparks(){
-    COINS.forEach(function(c){loadSpark(c);});
+    COINS.forEach(function(c){
+      var el=document.getElementById('sp-'+c.id);
+      if(el&&!el.querySelector('svg'))el.innerHTML=sparkSVG(mockPrices(S.prices[c.id]||1,18),(S.chg[c.id]||0)>=0);
+      loadSpark(c);
+    });
   }
 
   // ═══ iframe 高度上报 ═══
@@ -3136,8 +3156,24 @@ window.addEventListener('load', () => {
     setTimeout(sendHeight,1500);
   }
 
+  // Prime from the last successfully fetched market cache before making network calls.
+  // Cached values are only a first paint; live REST/WebSocket data replaces them.
+  function primePoolPricesFromCache(){
+    try{
+      var cached=JSON.parse(localStorage.getItem('nexbit_coins_cache')||'[]');
+      if(!Array.isArray(cached))return;
+      cached.forEach(function(row){
+        var sym=String(row.symbol||'').toUpperCase();
+        var coin=COINS.find(function(c){return c.id===sym;});
+        var p=Number(row.current_price);
+        if(coin&&p>0){S.prices[coin.id]=p;S.chg[coin.id]=Number(row.price_change_percentage_24h)||0;U(coin.id,p,coin.dec,S.chg[coin.id]);}
+      });
+    }catch(e){}
+  }
+
   // ═══ INIT ═══
   build();
+  primePoolPricesFromCache();
   // Prime the market cards from REST immediately while the WebSocket connects.
   // This avoids waiting through multiple WebSocket retries before the first prices appear.
   fetchRest();

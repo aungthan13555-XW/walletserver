@@ -24,6 +24,12 @@
 })();
 </script>
 
+<style id="xw-v94-google-banner-guard">
+html,body{top:0!important;margin-top:0!important}
+.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos,iframe.goog-te-banner-frame{display:none!important;visibility:hidden!important;height:0!important;max-height:0!important;pointer-events:none!important}
+body>.skiptranslate{display:none!important;height:0!important;max-height:0!important;overflow:hidden!important}
+</style>
+<script id="xw-v94-google-banner-guard-script">(function(){function hideGoogleBanner(){try{document.querySelectorAll('.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos,iframe.goog-te-banner-frame,body>.skiptranslate').forEach(function(el){el.style.setProperty('display','none','important');el.style.setProperty('visibility','hidden','important');el.style.setProperty('height','0','important');el.style.setProperty('max-height','0','important');el.style.setProperty('pointer-events','none','important');});document.documentElement.style.setProperty('top','0','important');document.body.style.setProperty('top','0','important');}catch(e){}}hideGoogleBanner();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hideGoogleBanner,{once:true});new MutationObserver(hideGoogleBanner).observe(document.documentElement,{childList:true,subtree:true});window.addEventListener('load',hideGoogleBanner);window.addEventListener('pageshow',hideGoogleBanner);})();</script>
 </head>
 <body class="xw-app-body">
 
@@ -6219,6 +6225,22 @@ html body{top:0!important}
 #main-menu-panel .action-item-btn:hover,#action-menu-modal .action-item-btn:hover{background:#1b3a60!important}
 .modal-overlay .panel-content,.modal-overlay .panel-box,.modal-overlay .modal-content,
 .modal-overlay .action-card{color:#eef6ff}
+</style>
+
+<style id="xw-v94-referral-dialog-theme">
+#referral-rewards-panel,#invite-friends-panel,#commission-wallet-panel{background:rgba(2,8,20,.92)!important;backdrop-filter:blur(9px)!important;-webkit-backdrop-filter:blur(9px)!important}
+#referral-rewards-panel>.referral-main-box,#invite-friends-panel>.referral-main-box,#commission-wallet-panel>.referral-main-box{background:linear-gradient(155deg,#142944 0%,#0b192e 58%,#081326 100%)!important;border:1px solid rgba(59,150,255,.52)!important;box-shadow:0 18px 55px rgba(0,0,0,.55),0 0 25px rgba(22,128,230,.14)!important;color:#edf6ff!important}
+#referral-rewards-panel .unclaimed-card,#invite-friends-panel .copy-field-wrapper,#commission-wallet-panel .claimable-core-area,#commission-wallet-panel .rule-card-box{background:linear-gradient(145deg,#172e4c,#10213a)!important;border:1px solid rgba(59,130,246,.32)!important;color:#edf6ff!important}
+#invite-friends-panel .field-lbl-sm,#invite-friends-panel .field-data-bold,#invite-friends-panel .field-data-link,#invite-friends-panel .referral-title{color:#eaf4ff!important}
+#invite-friends-panel .qr-canvas-border{background:#fff!important;border:5px solid #fff!important}
+#referral-rewards-panel .referral-close-icon,#invite-friends-panel .referral-close-icon,#commission-wallet-panel .referral-close-icon{color:#7dd3fc!important}
+</style>
+
+<style id="xw-v94-roulette-close-fix">
+#lr-overlay{isolation:isolate}
+#lr-overlay .lr-overlay-close{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;right:max(12px,env(safe-area-inset-right))!important;left:auto!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;min-width:46px!important;min-height:44px!important;padding:8px 14px!important;border-radius:12px!important;background:linear-gradient(145deg,#17395e,#0d2039)!important;border:1px solid #39bfff!important;color:#fff!important;font-size:15px!important;font-weight:700!important;box-shadow:0 4px 18px #0009!important;cursor:pointer!important}
+#lr-overlay .lr-overlay-close:focus-visible{outline:2px solid #7dd3fc!important;outline-offset:3px!important}
+@media(max-width:768px){#lr-overlay .lr-overlay-close{top:max(10px,env(safe-area-inset-top))!important;right:max(10px,env(safe-area-inset-right))!important;min-width:44px!important;min-height:44px!important}}
 </style>
 </body>
 </html>
