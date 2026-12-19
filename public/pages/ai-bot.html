@@ -350,25 +350,9 @@
 }
 </style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="ai-bot";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=ai-bot');}})();</script>
-<style id="xw-v97-ai-fullpage-chat">
-html,body{height:100%!important;min-height:100%!important;overflow:hidden!important;background:#080f20!important}body{padding:0!important;margin:0!important}
-#ai-bot-trigger{display:none!important}
-#ai-bot-chat{position:fixed!important;inset:0!important;right:0!important;bottom:0!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;border:0!important;border-radius:0!important;background:#080f20!important;box-shadow:none!important;display:flex!important;overflow:hidden!important;z-index:10!important}
-#ai-bot-chat:not(.open){display:flex!important}
-#ai-bot-chat .chat-header{position:relative!important;top:0!important;flex:0 0 76px!important;min-height:76px!important;padding:12px 18px!important;background:linear-gradient(110deg,#142944,#0b1a30)!important;border-bottom:1px solid #29466e!important;z-index:5!important}
-#ai-bot-chat .chat-close-btn{position:relative!important;top:auto!important;right:auto!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important;background:#203957!important;border:1px solid #41658e!important;font-size:24px!important;z-index:6!important}
-#ai-bot-chat .chat-body{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;background:#080f20!important;padding:12px 0 16px!important}
-#ai-bot-chat .chat-question-list{padding:0 14px 10px!important}
-#ai-bot-chat .chat-question-btn{color:#e5efff!important;border-radius:10px!important;padding:10px 12px!important}
-#ai-bot-chat .chat-question-btn:hover{background:#142944!important}
-#ai-bot-chat .chat-msg{background:#172d49!important;border:1px solid #29466e!important;color:#eaf4ff!important;border-radius:12px 12px 12px 3px!important}
-#ai-bot-chat .chat-msg-user{background:linear-gradient(135deg,#1677ef,#0ca8d5)!important;color:#fff!important}
-#ai-bot-chat .chat-typing{background:#172d49!important;color:#d9eaff!important}
-#ai-bot-chat .chat-footer{position:relative!important;bottom:0!important;flex:0 0 auto!important;padding:12px 14px calc(12px + env(safe-area-inset-bottom))!important;background:#0c192d!important;border-top:1px solid #29466e!important;z-index:4!important}
-#ai-bot-chat .chat-input-row{align-items:center!important;gap:9px!important}
-#ai-bot-chat .chat-input-row input{min-width:0!important;height:52px!important;background:#13243b!important;border:1px solid #41658e!important;color:#f3f8ff!important;font-size:16px!important}
-#ai-bot-chat .chat-input-row input::placeholder{color:#a9bdd8!important}
-#ai-bot-chat .chat-send-btn{width:54px!important;height:52px!important;min-width:54px!important;background:linear-gradient(135deg,#168cff,#08a9d6)!important}
+
+<style id="xw-v97-ai-composer-repair">
+html,body{height:100%;min-height:100%;overflow:hidden!important}#chat-container,.chat-container,.ai-chat-container{height:100dvh!important;min-height:0!important;display:flex!important;flex-direction:column!important;box-sizing:border-box!important;padding-bottom:0!important}#chat-messages,.chat-messages,.chat-content{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding-bottom:18px!important}#chat-input-area,.chat-input-area,.chat-input-container,.chat-composer{position:sticky!important;bottom:0!important;z-index:20!important;flex:0 0 auto!important;background:#0a1428!important;padding:10px 12px calc(12px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important}#chat-input-area input,#chat-input-area textarea,.chat-input-area input,.chat-input-area textarea,.chat-composer input,.chat-composer textarea{min-width:0!important;max-width:100%!important;box-sizing:border-box!important} @media(max-width:700px){#chat-input-area,.chat-input-area,.chat-input-container,.chat-composer{margin-bottom:0!important}}
 </style>
 </head><body><button aria-label="Open AI Chat" class="idle" id="ai-bot-trigger" title="AI Assistant">
 <svg viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
@@ -495,7 +479,6 @@ html,body{height:100%!important;min-height:100%!important;overflow:hidden!import
   }
 
   function closeChat() {
-    try { if (window.parent && window.parent !== window && typeof window.parent.__xwNavigate === 'function') { window.parent.__xwNavigate('wallet'); return; } } catch(e) {}
     chat.classList.remove('open');
     trigger.classList.add('idle');
   }
@@ -550,30 +533,106 @@ html,body{height:100%!important;min-height:100%!important;overflow:hidden!import
   }
 
   function getBotResponse(userMsg) {
-    const raw = String(userMsg || '').trim();
-    const msg = raw.toLowerCase();
-    const zh = /[\u3400-\u9fff]/.test(raw);
-    const answer = (en, cn) => zh ? cn : en;
-    if (/\b(balance|my funds|assets|余额|资金|资产)\b/.test(msg) || /余额|资金|资产/.test(raw)) return answer("Your current balance is shown in Total Balance on the Wallet home page. For an accurate live amount, refresh your Wallet page. I cannot change or estimate your balance.", "请在 Wallet 首页的 Total Balance 查看当前余额。实时金额请以刷新后的钱包页面为准；AI 不会估算或修改你的余额。");
-    if (/deposit|充值|入金/.test(msg)) return answer("To deposit: open Deposit, select the asset and network, generate the platform deposit address, then send funds on the same network. Submit the transaction hash if the page requests it. A deposit is not complete until it is confirmed and credited in your account.", "充值步骤：打开 Deposit，选择币种和网络，生成平台充值地址，再通过相同网络转账。如页面要求，请提交交易哈希。只有链上确认并由平台入账后，充值才算完成。");
-    if (/withdraw|withdrawal|提款|提现/.test(msg)) return answer("To withdraw: open Withdraw, select the asset and network, enter the amount and destination address, complete the required security verification, and review the fee before submitting. Check Withdrawal Records for the actual order status. Never share your password or verification code.", "提款步骤：打开 Withdraw，选择币种和网络，填写金额及收款地址，完成安全验证，并在提交前核对手续费。实际进度请查看 Withdrawal Records。不要向任何人透露密码或验证码。");
-    if (/deposit status|充值状态|充值到账|未到账/.test(msg)) return answer("I cannot see or confirm a live deposit from this local FAQ. Open Deposit Records and check the transaction hash and status. If the transfer is confirmed on-chain but not credited, contact Live Support with the order ID and transaction hash.", "本地知识库无法读取或确认实时充值状态。请打开 Deposit Records 查看交易哈希和状态。如果链上已确认但账户未入账，请向在线客服提供订单号和交易哈希。");
-    if (/withdraw status|提款状态|提现状态|提款进度/.test(msg)) return answer("Open Withdrawal Records to view the latest recorded status. This local assistant cannot approve, cancel, or accelerate a withdrawal. Contact Live Support with your order ID if the status needs review.", "请打开 Withdrawal Records 查看最新记录。本地 AI 无法批准、取消或加速提款。如需核查，请向在线客服提供订单号。");
-    if (/trade|trading|交易|买入|卖出/.test(msg)) return answer("Open Trade, choose a trading pair and order type, enter the amount, review all displayed terms and fees, then confirm. Completed and pending orders can be checked in Trade Records. Market prices and execution status must be verified on the live page.", "打开 Trade，选择交易对和订单类型，输入金额，核对页面显示的规则及费用后再确认。已完成和待处理订单可在 Trade Records 查看。行情价格和成交状态请以实时页面为准。");
-    if (/plan|invest|investment|投资|理财/.test(msg)) return answer("Open Plan, select a plan term, review its minimum amount, rate, duration and settlement rules, enter the amount, then submit. Your order and settlement details are available in Plan Order Records. Do not rely on estimated returns as guaranteed profit.", "打开 Plan，选择期限，仔细查看最低金额、利率、期限和结算规则，输入金额后提交。订单及结算详情可在 Plan Order Records 查看。预计收益不代表保证利润。");
-    if (/order history|records|record|订单记录|交易记录|历史记录/.test(msg)) return answer("Use the relevant Records page: Deposit Records, Withdrawal Records, Trade Records or Plan Order Records. Check the order ID, amount, timestamp and status. If anything looks incorrect, contact Live Support.", "请进入对应记录页面：Deposit Records、Withdrawal Records、Trade Records 或 Plan Order Records。核对订单号、金额、时间和状态。如有异常，请联系在线客服。");
-    if (/referral|invite|commission|佣金|邀请|下级/.test(msg)) return answer("Open Invite to view your invitation link and referral information. Commission eligibility and settlement depend on the published campaign rules and confirmed qualifying activity. Check the referral/commission records for actual credited amounts.", "打开 Invite 查看邀请链接及邀请信息。佣金资格和结算取决于活动规则及已确认的有效行为。实际到账金额请以邀请/佣金记录为准。");
-    if (/swap|exchange|兑换|换币/.test(msg)) return answer("Open Swap, choose the assets you hold and the asset you want to receive, review the quoted rate and fees, then confirm. Only submit after checking the final amount.", "打开 Swap，选择持有的币种和希望兑换的币种，核对报价和手续费后确认。请先检查最终到账金额再提交。");
-    if (/loan|borrow|借款|贷款/.test(msg)) return answer("Open Loan to review the available terms, eligibility requirements, collateral or verification requirements, rates and repayment conditions. Submit an application only after reviewing the complete terms.", "打开 Loan 查看可用期限、申请条件、抵押或验证要求、利率及还款条件。请完整阅读条款后再申请。");
-    if (/check.?in|签到|连续签到/.test(msg)) return answer("Open the Daily Check-in activity from Promotions or your profile. The page shows your current check-in status and eligible rewards. Roulette eligibility may require seven consecutive successful check-ins.", "请从 Promotions 或个人资料进入 Daily Check-in。页面会显示当前签到状态和符合条件的奖励。幸运转盘资格可能需要连续成功签到七天。");
-    if (/roulette|lucky wheel|转盘|幸运轮盘/.test(msg)) return answer("Open Promotions → Lucky Roulette to review the rules and eligibility. If the activity is locked, complete the required consecutive check-ins first. Rewards and records are subject to the activity rules.", "打开 Promotions → Lucky Roulette 查看规则和资格。如果活动显示锁定，请先完成要求的连续签到。奖励和记录以活动规则为准。");
-    if (/bonus|welcome|奖励|新人优惠|欢迎金/.test(msg)) return answer("Welcome bonuses and other rewards are shown in Promotions. Each campaign may have minimum deposit, first-deposit, identity or time-limit requirements. Review the activity details before participating.", "欢迎奖励及其他活动请在 Promotions 查看。不同活动可能有最低充值、首次充值、身份或时间限制要求。参加前请阅读活动详情。");
-    if (/fee|charge|手续费|费用|gas/.test(msg)) return answer("Fees vary by asset, network and transaction type. The applicable fee should be displayed before you confirm. Always verify the network and final amount before submitting.", "手续费会因币种、网络和交易类型而不同。确认前页面应显示适用费用。提交前请核对网络和最终金额。");
-    if (/password|2fa|security|密码|安全|验证码/.test(msg)) return answer("Keep your login and withdrawal passwords private, use a unique strong password, and never share one-time codes or private keys. Use the Security settings for available verification options. Support will never need your password.", "请妥善保管登录密码和提款密码，使用独立强密码，绝不向他人提供一次性验证码或私钥。可在 Security 设置中查看可用验证方式。客服不需要你的密码。");
-    if (/support|help|客服|帮助|人工/.test(msg)) return answer("For account-specific help, contact Live Support: https://t.me/xwallettonlineservice. Include the order ID and a short description, but never send passwords, private keys or verification codes.", "如需账户相关协助，请联系在线客服：https://t.me/xwallettonlineservice。请提供订单号和问题简述，但不要发送密码、私钥或验证码。");
-    if (/hello|hi|hey|你好|您好|在吗/.test(msg)) return answer("Hello! I'm the X-Wallet local assistant. You can ask about deposits, withdrawals, trading, plans, swaps, loans, referrals, rewards and records. I can explain procedures, but I cannot confirm live account transactions.", "你好！我是 X-Wallet 本地 AI 助手。你可以询问充值、提款、交易、Plan、兑换、贷款、邀请佣金、活动奖励和订单记录。我可以说明操作流程，但不能代替后台确认实时账户交易。");
-    if (/thank|thanks|谢谢|感谢/.test(msg)) return answer("You're welcome. I'm here if you need help with another X-Wallet feature.", "不客气！如果还需要了解 X-Wallet 的其他功能，可以继续问我。");
-    return answer("I can help explain X-Wallet features and procedures. Try asking about deposits, withdrawals, trade, PLAN, swaps, loans, referral commissions, check-in rewards or order records. For live balances and transaction status, check your account records or contact Live Support.", "我可以解释 X-Wallet 的功能和操作流程。你可以询问充值、提款、交易、Plan、兑换、贷款、邀请佣金、签到奖励或订单记录。实时余额和交易状态请查看账户记录，或联系在线客服。");
+    const msg = userMsg.toLowerCase();
+    // Link requests — must be checked first so "充值链接" doesn't get caught by Deposit handler
+    if (msg.includes('link') || msg.includes('链接') || msg.includes('url') || msg.includes('网址') || (msg.includes('地址') && msg.includes('链接'))) {
+      if (msg.includes('bot') || msg.includes('ai bot') || msg.includes('机器人')) {
+        return "AI BOT: https://t.me/nexbitsafebot";
+      }
+      if (msg.includes('support') || msg.includes('客服') || msg.includes('contact') || msg.includes('live')) {
+        return "Contact Live Support: https://t.me/xwallettonlineservice";
+      }
+      if (msg.includes('deposit') || msg.includes('充值') || msg.includes('入金')) {
+        return "Deposit tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('withdraw') || msg.includes('提现') || msg.includes('出金') || msg.includes('提款')) {
+        return "Withdraw tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('trade') || msg.includes('交易')) {
+        return "Trade tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('swap') || msg.includes('兑换')) {
+        return "Swap tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('plan') || msg.includes('投资')) {
+        return "PLAN tutorial: /wallet.htmltutorial";
+      }
+      if (msg.includes('loan') || msg.includes('借') || msg.includes('贷')) {
+        return "Loan tutorial: /wallet.htmltutorial";
+      }
+      return "All links:\nTutorial: /wallet.htmltutorial\nAI BOT: https://t.me/nexbitsafebot\nSupport: https://t.me/xwallettonlineservice";
+    }
+    // Deposit / Withdraw
+    if (msg.includes('deposit') || msg.includes('充值') || msg.includes('入金')) {
+      return "To deposit funds, please visit the tutorial page: /wallet.htmltutorial";
+    }
+    if (msg.includes('withdraw') || msg.includes('提现') || msg.includes('出金') || msg.includes('提款')) {
+      return "To withdraw funds, navigate to the Withdraw section: /wallet.htmltutorial";
+    }
+    // Trade / Swap
+    if (msg.includes('trade') || msg.includes('交易')) {
+      return "Trading tutorial: /wallet.htmltutorial";
+    }
+    if (msg.includes('swap') || msg.includes('兑换') || msg.includes('交换')) {
+      return "Swap tutorial: /wallet.htmltutorial";
+    }
+    // PLAN
+    if (msg.includes('plan') || msg.includes('投资') || msg.includes('invest')) {
+      return "PLAN investment guide: /wallet.htmltutorial";
+    }
+    // Loan
+    if (msg.includes('loan') || msg.includes('借') || msg.includes('贷')) {
+      return "Loan guide: /wallet.htmltutorial";
+    }
+    // Address
+    if (msg.includes('address') || msg.includes('地址') || msg.includes('钱包')) {
+      return "Deposit address guide: /wallet.htmltutorial";
+    }
+    // Newcomer bonus
+    if (msg.includes('newcomer') || msg.includes('bonus') || msg.includes('新人') || msg.includes('奖励')) {
+      return "Yes, there is a newcomer bonus🎁. The bonus amount is random, and you can get up to $25 USD.🎉";
+    }
+    // Daily check-in
+    if (msg.includes('check-in') || msg.includes('checkin') || msg.includes('签到') || msg.includes('daily')) {
+      return "Yes, there is a daily check-in bonus🎁. You can view the specific details by clicking on the top right corner of your 👤profile avatar to check the daily check-in bonus.";
+    }
+    // 7 consecutive days
+    if (msg.includes('consecutive') || msg.includes('7 days') || msg.includes('连续') || msg.includes('lucky spin')) {
+      return "As long as you check in for 7 consecutive days, you can get a free lucky spin game, and the winning amount will be automatically added to your account.";
+    }
+    // Support / Help
+    if (msg.includes('support') || msg.includes('help') || msg.includes('客服') || msg.includes('帮助') || msg.includes('contact')) {
+      return "Contact Live Support: https://t.me/xwallettonlineservice";
+    }
+    // Greeting
+    if (msg.includes('hello') || msg.includes('hi') || msg.includes('hey') || msg.includes('你好') || msg.includes('您好')) {
+      return "Hello! I'm the X-Wallet AI assistant. How can I help you today? You can ask me about deposits, withdrawals, trading, PLAN investments, loans, or anything else.";
+    }
+    // Thanks
+    if (msg.includes('thank') || msg.includes('thanks') || msg.includes('谢谢') || msg.includes('感谢')) {
+      return "You're welcome! Is there anything else I can help you with?";
+    }
+    // Price / Market
+    if (msg.includes('price') || msg.includes('价格') || msg.includes('market') || msg.includes('行情')) {
+      return "For real-time prices and market data, please check the Trading section on our platform. Market conditions change rapidly, so always verify before making decisions.";
+    }
+    // Security
+    if (msg.includes('security') || msg.includes('安全') || msg.includes('2fa') || msg.includes('verify')) {
+      return "Security is our top priority. We recommend enabling 2FA, using strong passwords, and never sharing your private keys. For account security tips, check our platform guides.";
+    }
+    // Fee
+    if (msg.includes('fee') || msg.includes('手续费') || msg.includes('费用') || msg.includes('gas')) {
+      return "Fees vary by transaction type. Deposit fees, withdrawal fees, trading fees, and network gas fees are all transparently displayed before you confirm any transaction.";
+    }
+    // Default
+    const defaults = [
+      "I'm here to help with X-Wallet related questions. You can ask about deposits, withdrawals, trading, PLAN investments, loans, or click one of the options above.",
+      "That's a good question. For the most accurate information, you can check our tutorial pages or contact live support for personalized assistance.",
+      "I'd recommend checking the tutorial links above for detailed guides on that topic. If you need further help, our support team is available via Telegram.",
+      "Let me help you with that. Could you provide more details about what you're looking for? In the meantime, feel free to browse the quick-access options above.",
+      "I understand your question. While I can provide general guidance, for specific account-related inquiries, please use 'Contact Live Support' for direct assistance."
+    ];
+    return defaults[Math.floor(Math.random() * defaults.length)];
   }
 
   function handleQuestion(btn) {
@@ -603,7 +662,6 @@ html,body{height:100%!important;min-height:100%!important;overflow:hidden!import
     }, 800 + Math.random() * 1200);
   }
 
-  chat.classList.add('open');
   trigger.addEventListener('click', toggleChat);
   closeBtn.addEventListener('click', closeChat);
 
@@ -625,7 +683,14 @@ html,body{height:100%!important;min-height:100%!important;overflow:hidden!import
     }
   });
 
-  // Full-page assistant: do not close when users tap the message area.
+  // Close when clicking outside
+  document.addEventListener('click', function(e) {
+    if (chat.classList.contains('open') &&
+        !chat.contains(e.target) &&
+        !trigger.contains(e.target)) {
+      closeChat();
+    }
+  });
 })();
 
 /* =========================================================
@@ -694,5 +759,4 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
-</script>
 </body></html>
