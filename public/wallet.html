@@ -193,7 +193,7 @@ function closeMainMenuOnOutside() {
 (function(){
   const frame=document.getElementById('xw-app-frame');
   const menu=document.getElementById('xw-more-menu');
-  const routes={wallet:'/pages/dashboard.html',dashboard:'/pages/dashboard.html',ai:'/pages/ai-bot.html',market:'/pages/market.html',deposit:'/pages/deposit.html',trade:'/pages/trade.html',plan:'/pages/plan.html',swap:'/pages/swap.html',loan:'/pages/loan.html',withdraw:'/pages/withdraw.html',faq:'/pages/faq.html'};
+  const routes={wallet:'/pages/dashboard.html',dashboard:'/pages/dashboard.html',market:'/pages/market.html',deposit:'/pages/deposit.html',trade:'/pages/trade.html',plan:'/pages/plan.html',swap:'/pages/swap.html',loan:'/pages/loan.html',withdraw:'/pages/withdraw.html',faq:'/pages/faq.html', 'ai-bot':'/pages/ai-bot.html'};
   function prepareFrame(){
     try{
       const d=frame.contentDocument;if(!d||!d.head)return;
@@ -202,7 +202,7 @@ function closeMainMenuOnOutside() {
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
-  function hasPasscode(){var a=localStorage.getItem('KEY_PASS')||'',b=localStorage.getItem('wallet_pass_val')||'';return (a.length>=6&&a!=='123456')||(b.length>=6&&b!=='123456')||localStorage.getItem('wallet_has_initialized')==='1';}
+  function hasPasscode(){var a=localStorage.getItem('KEY_PASS')||'',b=localStorage.getItem('wallet_pass_val')||'';return a.length>=6||b.length>=6;}
   function isVerified(){return sessionStorage.getItem('xw_passcode_verified')==='1';}
   function showPasscodeGate(p){
     window.__xwPendingRoute=p||'wallet';
@@ -843,6 +843,56 @@ async function loadRealCommissionData(){
 }
 
 // =========================================================
+// 🌟 自动佣金：下级主金额 ≥ 1000 USD 时，上级 Claimable 自动 +50 美金/人
+// =========================================================
+async function fetchSubMainBalance(subUid) {
+    if (!subUid) return null;
+    try {
+        const res = await fetch(CHECKIN_BACKEND + '/wallet/' + encodeURIComponent(subUid) + '/credit', { method: 'GET' });
+        const data = await res.json();
+        if (!data || typeof data !== 'object') return null;
+        const keys = ['balance', 'mainBalance', 'totalBalance', 'availableBalance', 'amount', 'walletBalance', 'creditBalance', 'frozenBalance'];
+        for (const k of keys) {
+            const v = Number(data[k]);
+            if (!isNaN(v) && v >= 0) return v;
+        }
+        const nested = data.data || data.user || data.wallet || data.result;
+        if (nested && typeof nested === 'object') {
+            for (const k of keys) {
+                const v = Number(nested[k]);
+                if (!isNaN(v) && v >= 0) return v;
+            }
+        }
+    } catch(e) {
+        console.log('查询下级余额失败', subUid, e);
+    }
+    return null;
+}
+
+async function computeAutoCommission() {
+    try {
+        const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('userid') || localStorage.getItem('nexbit_uid');
+        if (!uid) return 0;
+        const res = await fetch(`/api/referrals/${uid}`);
+        if (!res.ok) return 0;
+        const data = await res.json();
+        const list = (data && data.list) || [];
+        if (list.length === 0) return 0;
+        let qualified = 0;
+        for (const item of list) {
+            const subUid = item.uid || item.userId || item.id;
+            if (!subUid) continue;
+            const bal = await fetchSubMainBalance(subUid);
+            if (bal !== null && bal >= 1000) qualified++;
+        }
+        return qualified * 50;
+    } catch(e) {
+        console.log('自动佣金计算失败', e);
+        return 0;
+    }
+}
+
+// =========================================================
 // 🌟 居中英文提示弹窗（替代浏览器原生 alert/confirm）
 // =========================================================
 window.showCenterToast = function(message, duration){
@@ -934,9 +984,11 @@ window.saveImageMockAction = () => {
     };
 
     window.handleClaimCommissionsAction = () => {
-        // Always claim through the authenticated backend transaction; never credit locally.
-        if (typeof window.claimCommissions === 'function') return window.claimCommissions();
-        showCenterToast('Commission service is unavailable. Please try again later.');
+        if (backendCommissionsState.unclaimed <= 0) { showCenterToast("No claimable commissions available at this time."); return; }
+        backendCommissionsState.claimed += backendCommissionsState.unclaimed;
+        backendCommissionsState.unclaimed = 0;
+        refreshCommissionDataUI();
+        showCenterToast("Claim successful! Transferred to your main balance.");
     };
 
     window.copyTextTrigger = (elementId) => {
@@ -2445,15 +2497,8 @@ async function syncPasscodeFromServer() {
   try {
     const res = await fetch(CHECKIN_BACKEND + '/api/user/login-password?uid=' + encodeURIComponent(uid));
     const data = await res.json();
-    if (data.ok && (data.password || data.hasPassword === true || data.exists === true || data.hasLoginPassword === true)) {
+    if (data.ok && data.password) {
       const localPass = localStorage.getItem(KEY_PASS);
-      if (data.hasPassword === true || data.exists === true || data.hasLoginPassword === true) localStorage.setItem('wallet_has_initialized','1');
-      // Server may confirm an existing password without returning its secret. In that case
-      // preserve the secret locally and only switch the splash to Login Wallet.
-      if (!data.password && (data.hasPassword === true || data.exists === true || data.hasLoginPassword === true)) {
-        var sc0=document.getElementById('splash-screen'), cb0=document.getElementById('btn-create-wallet'), lb0=document.getElementById('btn-login-wallet');
-        if(cb0)cb0.style.display='none'; if(lb0)lb0.style.display='inline-flex'; if(sc0)sc0.classList.add('xw-has-existing-wallet');
-      } else {
       // 仅当本地未设置密码或为默认密码时才从服务器同步，防止覆盖用户最近修改的密码
       if (!localPass || localPass === '123456') {
         if (localPass !== data.password) {
@@ -2473,10 +2518,8 @@ async function syncPasscodeFromServer() {
           syncPasscodeToServer();
         }
       }
-      }
     }
   } catch(e) { console.error('syncPasscodeFromServer failed:', e); }
-  try { var c=document.getElementById('btn-create-wallet'), l=document.getElementById('btn-login-wallet'), b=document.getElementById('splash-buttons'); if(c&&l){var exists=hasPasscode();c.style.display=exists?'none':'inline-flex';l.style.display='inline-flex';if(b)b.style.display='flex';} } catch(e) {}
 }
 
 // 将本地 passcode 同步到服务器
@@ -5670,7 +5713,7 @@ function closeReferralRewards(){
   <button type="button" onclick="window.location.href='/'"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.8 12 3l9 7.8M5.5 9.2V21h13V9.2M9.5 21v-7h5v7"/></svg></span>Home</button>
   <button type="button" aria-label="Open Wallet dashboard" onclick="(function(){var f=document.getElementById('xw-app-frame');if(f){f.src='/pages/dashboard.html';history.replaceState({view:'wallet'},'','/wallet.html?view=wallet');document.querySelectorAll('#xw-app-shell [data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page==='wallet')});}else{window.location.href='/wallet.html?view=wallet';}})()"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2.5"/><path d="M3 9h18M16 15h2M6 6V4.5A1.5 1.5 0 0 1 7.5 3H19"/></svg></span>Wallet</button>
   <button type="button" onclick="if(typeof openReferralRewards==='function'){openReferralRewards()}else if(typeof toggleMainMenu==='function'){toggleMainMenu()}"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17.5" cy="9" r="2.5"/><path d="M2.8 20c.5-3.4 2.6-5.2 6.2-5.2s5.7 1.8 6.2 5.2M15 15.2c3.5-.4 5.5 1.2 6.2 4.8"/></svg></span>Invite</button>
-  <button type="button" aria-label="Open X-WALLET AI" onclick="(function(){var f=document.getElementById('xw-app-frame');if(f){f.src='/pages/ai-bot.html?embedded=1';history.replaceState({view:'ai'},'','/wallet.html?view=ai');document.querySelectorAll('#xw-app-shell [data-page]').forEach(function(b){b.classList.remove('active')});}else{window.location.href='/wallet.html?view=ai';}})()"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10h.01M16 10h.01M8 15c2.2 2 5.8 2 8 0"/><path d="M12 1.8v2.1"/></svg></span>AI</button>
+  <button type="button" data-page="ai-bot" aria-label="Open X-Wallet AI" onclick="if(window.__xwNavigate)window.__xwNavigate('ai-bot')"><span class="xw-nav-icon xw-ai-nav-avatar"><img src="/assets/ai-nav-avatar.png" alt="AI"/></span>AI</button>
   <button type="button" onclick="window.open('https://t.me/xwallettonlineservice','_blank','noopener')"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13H3v4h4v-5H4ZM20 13h1v4h-4v-5h3ZM17 20c-.8 1-2.1 1.5-4 1.5h-1"/></svg></span>Support</button>
 </nav>
 
@@ -5982,7 +6025,6 @@ html body{top:0!important}
 .xw-subordinate-id{font-size:14px;font-weight:800;color:#fff;overflow-wrap:anywhere}.xw-subordinate-meta{font-size:12px;color:#b8cbe2;margin-top:6px;overflow-wrap:anywhere}.xw-subordinate-meta b{color:#f5c518}.commission-subordinate-list{width:100%;margin:8px 0 14px}.commission-subordinate-list .no-activity-zone{background:linear-gradient(145deg,#172e4c,#10213a)!important;border:1px solid rgba(59,130,246,.32)!important;border-radius:14px;padding:18px}
 </style>
 
-<style id="xw-v98-ai-nav-final">@media(max-width:768px){#xw-mobile-bottom-nav button:last-child{flex:1}}</style>
 </body>
 </html>
 
@@ -8280,11 +8322,12 @@ canvas#lr-wheelCanvas {
   function fitWheel() {
     const container = document.getElementById('lr-wheelContainer');
     if (!container) return;
-    if (window.innerWidth < 800) {
-      container.style.zoom = ((window.innerWidth / 800) * 0.82);
-    } else {
-      container.style.zoom = '';
-    }
+    const scale = window.innerWidth < 800 ? 0.50 : 0.60;
+    container.style.zoom = String(scale);
+    // The wheel center is at canvas y=340; align that point with viewport center.
+    container.style.marginTop = Math.max(58, (window.innerHeight / 2) - (340 * scale)) + 'px';
+    container.style.marginLeft = 'auto';
+    container.style.marginRight = 'auto';
   }
   window.addEventListener('resize', fitWheel);
   fitWheel();
@@ -8471,3 +8514,15 @@ canvas#lr-wheelCanvas {
 </script>
 
 
+
+<style id="xw-v97-ai-nav-avatar">
+@media(max-width:768px){#xw-mobile-bottom-nav .xw-ai-nav-avatar{width:34px!important;height:34px!important;border-radius:50%!important;overflow:hidden!important;box-shadow:0 0 12px rgba(25,145,255,.45)!important}#xw-mobile-bottom-nav .xw-ai-nav-avatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}#xw-mobile-bottom-nav button[data-page="ai-bot"]{color:#eaf4ff!important}}
+</style>
+
+<style id="xw-v97-roulette-centered-close-visible">
+#lr-overlay{overflow-x:hidden!important;overflow-y:auto!important;background:rgba(5,8,16,.97)!important}
+#lr-overlay .lr-overlay-close{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;right:max(12px,env(safe-area-inset-right))!important;left:auto!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;min-width:48px!important;min-height:44px!important;padding:8px 14px!important;background:#172a46!important;border:1px solid #39bfff!important;border-radius:10px!important;color:#fff!important;font-size:15px!important;font-weight:700!important;box-shadow:0 4px 18px #0009!important}
+#lr-overlay .lr-overlay-body{position:relative!important;width:100%!important;min-height:100dvh!important;padding:0 10px 30px!important;display:flex!important;align-items:flex-start!important;justify-content:center!important;box-sizing:border-box!important}
+#lr-overlay .lr-wheel-container{flex:0 0 800px!important;margin-left:auto!important;margin-right:auto!important}
+@media(max-width:799px){#lr-overlay .lr-overlay-close{top:max(10px,env(safe-area-inset-top))!important;right:10px!important;left:auto!important}#lr-overlay .lr-overlay-body{padding-left:0!important;padding-right:0!important}}
+</style>

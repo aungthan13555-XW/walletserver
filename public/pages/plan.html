@@ -254,6 +254,13 @@
   @keyframes toastFadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
 </style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="plan";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=plan');}})();</script>
+<style id="xw-v97-plan-order-modal-final">
+#order-modal{background:rgba(2,8,20,.88)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;padding:18px!important}
+#order-modal .order-box{background:linear-gradient(155deg,#142944 0%,#0b192e 58%,#081326 100%)!important;border:1px solid rgba(59,150,255,.58)!important;box-shadow:0 20px 60px rgba(0,0,0,.58),0 0 24px rgba(22,128,230,.16)!important;color:#edf6ff!important;width:min(94vw,640px)!important;max-width:640px!important;min-width:0!important;padding:34px 42px 30px!important;border-radius:20px!important;box-sizing:border-box!important}
+#order-modal .close-btn{position:absolute!important;top:12px!important;right:14px!important;z-index:2!important;width:34px!important;height:34px!important;display:grid!important;place-items:center!important;border-radius:50%!important;background:rgba(255,255,255,.10)!important;color:#fff!important;font-size:25px!important;line-height:1!important}
+#order-modal .order-id{overflow-wrap:anywhere!important}
+@media(max-width:768px){#order-modal{padding:14px!important}#order-modal .order-box{width:min(94vw,560px)!important;max-width:560px!important;padding:30px 22px 24px!important;border-radius:18px!important}}
+</style>
 </head><body><div id="loading-screen"><div class="loader"></div></div>
 <div id="order-modal">
 <div class="order-box">
@@ -782,7 +789,7 @@ const amt = Number(inputAmount.value || 0);
     return;
   }
 
-  const uid = localStorage.getItem("nexbit_uid") || localStorage.getItem("wallet_uid") || localStorage.getItem("userid");
+  const uid = localStorage.getItem("nexbit_uid");
   if (!uid) {
     showCenterNotify("Wallet not connected", 'warning');
     btn.classList.remove("loading"); // 🔴 出错记得移除转圈
@@ -994,12 +1001,5 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
-
-<style id="xw-v98-plan-order-modal-final">
-#order-modal{background:rgba(2,8,20,.88)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important}
-#order-modal .order-box{width:min(78vw,640px)!important;max-width:640px!important;min-width:0!important;background:linear-gradient(155deg,#142944 0%,#0b192e 58%,#081326 100%)!important;border:1px solid rgba(59,150,255,.58)!important;box-shadow:0 20px 60px rgba(0,0,0,.58),0 0 24px rgba(22,128,230,.16)!important;color:#edf6ff!important;border-radius:18px!important;padding:30px 38px!important}
-#order-modal .order-id{overflow-wrap:anywhere!important;word-break:break-word!important;max-width:100%!important}
-@media(max-width:768px){#order-modal{padding:14px!important}#order-modal .order-box{width:96%!important;max-width:96%!important;padding:24px 18px!important;border-radius:16px!important}}
-</style>
-
 </body></html>
+
