@@ -1299,9 +1299,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   .wrapper,.container{width:calc(100% - 48px)!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important}
   .container{padding-left:0!important;padding-right:0!important}
   .section-title{text-align:left!important}
-  .scroll-wrap{display:flex!important;width:100%!important;max-width:100%!important;overflow:visible!important;justify-content:stretch!important;}
-  .pools-scroll{display:block!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;justify-content:flex-start!important;}
-  .pools-grid{display:grid!important;grid-template-columns:repeat(8,var(--card-w))!important;grid-template-rows:var(--card-h)!important;width:max-content!important;margin:0!important;}
+  .scroll-wrap{width:100%!important}
+  .pools-scroll{display:flex!important;justify-content:center!important}
 }
 </style>
 <style id="xw-v94-featured-pools-first-paint">
@@ -1310,15 +1309,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 .pool-spark-placeholder{display:block;width:100%;height:100%;min-height:24px;background:linear-gradient(90deg,rgba(30,200,160,.05),rgba(30,200,160,.12),rgba(30,200,160,.05));border-radius:4px}
 #scr{min-height:var(--card-h);contain:layout paint}
 </style>
-
-<style id="xw-v95-featured-pools-stable-first-paint">
-#wrap{display:flex!important;align-items:center!important;width:100%!important;max-width:100%!important;min-height:var(--card-h)!important;overflow:visible!important}
-#scr{display:block!important;flex:1 1 0!important;width:100%!important;max-width:100%!important;min-width:0!important;min-height:var(--card-h)!important;overflow-x:auto!important;overflow-y:hidden!important;visibility:visible!important;opacity:1!important}
-#grid{display:grid!important;grid-template-columns:repeat(8,var(--card-w))!important;grid-template-rows:var(--card-h)!important;gap:6px!important;width:max-content!important;min-width:max-content!important;visibility:visible!important;opacity:1!important}
-#grid .pool-card{visibility:visible!important;opacity:1!important;}
-#grid .pool-live-price{min-height:14px!important;display:block!important}
-@media(min-width:769px){#scr{scrollbar-width:none!important}#scr::-webkit-scrollbar{display:none!important}}
-</style>
+<script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="dashboard";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=dashboard');}})();</script>
 </head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
@@ -2869,7 +2860,7 @@ window.addEventListener('load', () => {
           '<span class="coin-change-badge hide" id="ch-'+c.id+'">—</span>'+
           '<span class="leverage-tag">'+c.lev+'</span>'+
         '</div>'+
-        '<div class="pool-live-price" id="pr-'+c.id+'" aria-live="polite">—</div>'+
+        '<div class="pool-live-price" id="pr-'+c.id+'" aria-live="polite">Loading live price…</div>'+
         '<div class="sparkline" id="sp-'+c.id+'"><span class="pool-spark-placeholder" aria-hidden="true"></span></div>'+
       '</div>';
     }).join('');
@@ -3218,6 +3209,36 @@ window.addEventListener('load', () => {
   .scroll-arrow.right { right: 2px !important; }
 }
 </style>
+<script id="xw-v7-fit-feature-pool-cards">
+(function(){
+  function fitDesktopPoolCards(){
+    if(window.matchMedia('(max-width: 768px)').matches) return;
+    var container=document.querySelector('.container');
+    var scroller=document.getElementById('scr');
+    var grid=document.getElementById('grid');
+    var card=grid&&grid.querySelector('.pool-card');
+    if(!container||!scroller||!grid||!card) return;
+    var cardWidth=card.getBoundingClientRect().width;
+    var gridStyle=window.getComputedStyle(grid);
+    var gap=parseFloat(gridStyle.columnGap||gridStyle.gap)||6;
+    var available=Math.max(cardWidth,container.clientWidth-8);
+    var count=Math.max(1,Math.floor((available+gap)/(cardWidth+gap)));
+    var fittedWidth=Math.ceil(count*cardWidth+(count-1)*gap);
+    scroller.style.width=fittedWidth+'px';
+    scroller.style.maxWidth='100%';
+    scroller.style.marginLeft='auto';
+    scroller.style.marginRight='auto';
+  }
+  function scheduleFit(){
+    requestAnimationFrame(fitDesktopPoolCards);
+    setTimeout(fitDesktopPoolCards,250);
+    setTimeout(fitDesktopPoolCards,900);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',scheduleFit,{once:true}); else scheduleFit();
+  window.addEventListener('resize',scheduleFit);
+})();
+</script>
+
 <style id="xw-v8-dashboard-list-width-fix">
 @media(min-width:621px){
   /* Featured Pools content is capped at 1180px; align the market list and filters to it. */
@@ -3239,7 +3260,31 @@ window.addEventListener('load', () => {
 </style>
 
 
+<script id="xw-v95-native-language-bridge">
+(function(){
+var DICT={"fr": {"Home": "Accueil", "Wallet": "Portefeuille", "Market": "Marché", "Deposit": "Dépôt", "Withdraw": "Retirer", "Trade": "Échange", "Plan": "Forfait", "Swap": "Échanger", "Loan": "Prêt", "FAQ": "FAQ", "Buy Crypto": "Acheter des cryptomonnaies", "Buy Any Token on 30+ Chains": "Achetez des jetons sur plus de 30 blockchains", "Featured Pools": "Pools en vedette", "All Networks": "Tous les réseaux", "Market Cap": "Capitalisation boursière", "Total Balance": "Solde total", "Price Alerts": "Alertes de prix", "Add Alert": "Ajouter une alerte", "Back": "Retour", "Cancel": "Annuler", "Save": "Enregistrer", "Submit": "Soumettre", "Confirm": "Confirmer", "Search": "Rechercher", "Loading...": "Chargement...", "No data available": "Aucune donnée disponible", "Amount": "Montant", "Price": "Prix", "Balance": "Solde", "Available": "Disponible", "History": "Historique", "Buy": "Acheter", "Sell": "Vendre", "Order Book": "Carnet d’ordres", "Market Trades": "Transactions du marché", "24h Change": "Variation 24 h", "Volume": "Volume", "Network": "Réseau", "Select Network": "Sélectionner le réseau", "Connect Wallet": "Connecter le portefeuille", "Copy": "Copier", "Copied": "Copié", "Refresh": "Actualiser", "Trade History": "Historique des transactions", "Open Orders": "Ordres ouverts", "My Assets": "Mes actifs"}, "ko": {"Home": "홈", "Wallet": "지갑", "Market": "마켓", "Deposit": "입금", "Withdraw": "출금", "Trade": "거래", "Plan": "플랜", "Swap": "스왑", "Loan": "대출", "FAQ": "자주 묻는 질문", "Buy Crypto": "암호화폐 구매", "Buy Any Token on 30+ Chains": "30개 이상의 체인에서 토큰 구매", "Featured Pools": "추천 풀", "All Networks": "전체 네트워크", "Market Cap": "시가총액", "Total Balance": "총 잔액", "Price Alerts": "가격 알림", "Add Alert": "알림 추가", "Back": "뒤로", "Cancel": "취소", "Save": "저장", "Submit": "제출", "Confirm": "확인", "Search": "검색", "Loading...": "로딩 중...", "No data available": "데이터가 없습니다", "Amount": "금액", "Price": "가격", "Balance": "잔액", "Available": "사용 가능", "History": "기록", "Buy": "매수", "Sell": "매도", "Order Book": "호가창", "Market Trades": "시장 거래", "24h Change": "24시간 변동", "Volume": "거래량", "Network": "네트워크", "Select Network": "네트워크 선택", "Connect Wallet": "지갑 연결", "Copy": "복사", "Copied": "복사됨", "Refresh": "새로고침", "Trade History": "거래 내역", "Open Orders": "미체결 주문", "My Assets": "내 자산"}, "it": {"Home": "Home", "Wallet": "Portafoglio", "Market": "Mercato", "Deposit": "Deposito", "Withdraw": "Prelievo", "Trade": "Trading", "Plan": "Piano", "Swap": "Scambia", "Loan": "Prestito", "FAQ": "FAQ", "Buy Crypto": "Acquista criptovalute", "Buy Any Token on 30+ Chains": "Acquista token su oltre 30 blockchain", "Featured Pools": "Pool in evidenza", "All Networks": "Tutte le reti", "Market Cap": "Capitalizzazione di mercato", "Total Balance": "Saldo totale", "Price Alerts": "Avvisi di prezzo", "Add Alert": "Aggiungi avviso", "Back": "Indietro", "Cancel": "Annulla", "Save": "Salva", "Submit": "Invia", "Confirm": "Conferma", "Search": "Cerca", "Loading...": "Caricamento...", "No data available": "Nessun dato disponibile", "Amount": "Importo", "Price": "Prezzo", "Balance": "Saldo", "Available": "Disponibile", "History": "Cronologia", "Buy": "Acquista", "Sell": "Vendi", "Order Book": "Libro ordini", "Market Trades": "Scambi di mercato", "24h Change": "Variazione 24h", "Volume": "Volume", "Network": "Rete", "Select Network": "Seleziona rete", "Connect Wallet": "Collega portafoglio", "Copy": "Copia", "Copied": "Copiato", "Refresh": "Aggiorna", "Trade History": "Cronologia trading", "Open Orders": "Ordini aperti", "My Assets": "I miei asset"}};
+var current='en';var originals=new WeakMap();var attrOriginals=new WeakMap();
+function norm(s){return String(s||'').replace(/\s+/g,' ').trim()}
+function translateTextNode(n){if(!n||!n.nodeValue||!n.nodeValue.trim())return;if(!originals.has(n))originals.set(n,n.nodeValue);var raw=originals.get(n),lead=(raw.match(/^\s*/)||[''])[0],tail=(raw.match(/\s*$/)||[''])[0],key=norm(raw),out=current==='en'?raw:((DICT[current]||{})[key]||raw);n.nodeValue=out===raw?raw:lead+out+tail;}
+function translateAttr(el,attr){var map=attrOriginals.get(el)||{};if(!(attr in map)){map[attr]=el.getAttribute(attr);attrOriginals.set(el,map)}var raw=map[attr],key=norm(raw),out=current==='en'?raw:((DICT[current]||{})[key]||raw);if(raw!=null&&el.getAttribute(attr)!==out)el.setAttribute(attr,out)}
+function scan(root){var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);var n;while((n=w.nextNode()))translateTextNode(n);if(root.nodeType===1){['placeholder','aria-label','alt','title'].forEach(function(a){if(root.hasAttribute&&root.hasAttribute(a))translateAttr(root,a)});if(root.querySelectorAll)root.querySelectorAll('[placeholder],[aria-label],[alt],[title]').forEach(function(el){['placeholder','aria-label','alt','title'].forEach(function(a){if(el.hasAttribute(a))translateAttr(el,a)})})}}
+function apply(lang){current=(lang==='fr'||lang==='ko'||lang==='it')?lang:'en';document.documentElement.lang=current;scan(document.body)}
+window.addEventListener('message',function(e){if(e.origin!==location.origin||!e.data||e.data.type!=='XW_LANGUAGE_CHANGED')return;apply(e.data.lang)});
+window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply(e.newValue||'en')});window.addEventListener('pageshow',function(){apply(localStorage.getItem('nexbit_language')||'en')});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
+new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
+})();
 </body></html>
 
 
 
+
+<style id="xw-v95-featured-pools-desktop-fixed-carousel">
+@media(min-width:621px){
+ #wrap.scroll-wrap,.scroll-wrap#wrap{display:block!important;width:100%!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important;overflow:hidden!important;box-sizing:border-box!important}
+ #wrap .pools-scroll,.pools-scroll{display:flex!important;justify-content:flex-start!important;align-items:stretch!important;width:100%!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none!important;gap:10px!important;flex:1 1 auto!important;box-sizing:border-box!important}
+ #wrap .pools-scroll::-webkit-scrollbar,.pools-scroll::-webkit-scrollbar{display:none!important}
+ #wrap .pools-grid,.pools-grid{display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;align-items:stretch!important;width:max-content!important;min-width:max-content!important;max-width:none!important;gap:10px!important;margin:0!important}
+ #wrap .pool-card,.pool-card{flex:0 0 154px!important;width:154px!important;min-width:154px!important;max-width:154px!important;box-sizing:border-box!important}
+}
+</style>

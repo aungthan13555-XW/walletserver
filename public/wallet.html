@@ -24,6 +24,20 @@
 })();
 </script>
 
+<!-- Google Translate is intentionally not loaded; platform language is handled locally. -->
+
+<style id="xw-v95-header-outline-removal">
+#custom-header-user .header-trigger,#custom-header-user.menu-open .header-trigger{background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
+#custom-header-user.menu-open .vip-badge{border:0!important;background:transparent!important;box-shadow:none!important}
+#custom-header-user .vip-badge{border:0!important;background:transparent!important;box-shadow:none!important}
+#custom-header-user .header-trigger:focus,#custom-header-user .header-trigger:focus-visible{outline:0!important;box-shadow:none!important}
+</style>
+<style id="xw-v95-lucky-wheel-compact">
+#lr-overlay .lr-overlay-body{padding:54px 12px 24px!important;align-items:flex-start!important;overflow-x:hidden!important}
+#lr-overlay .lr-wheel-container{zoom:.76!important;transform-origin:top center!important;margin-left:auto!important;margin-right:auto!important}
+#lr-overlay .lr-overlay-close{position:fixed!important;top:max(10px,env(safe-area-inset-top))!important;right:max(10px,env(safe-area-inset-right))!important;left:auto!important;z-index:2147483647!important}
+@media(max-width:768px){#lr-overlay .lr-overlay-body{padding-top:58px!important}#lr-overlay .lr-wheel-container{zoom:.46!important;max-width:100vw!important}}
+</style>
 </head>
 <body class="xw-app-body">
 
@@ -43,7 +57,7 @@
     <div id="splash-xwallet-text" style="position:fixed; bottom:0; left:0; width:100%; text-align:center; color:#fff; font-size:11px; letter-spacing:2.5px; padding-bottom:24px;">X-Wallet</div>
 </div>
 <script>
-(function(){var _p=(location.pathname||'/').replace(/\/+$/,'')||'/';var _v=new URLSearchParams(location.search).get('view');var _isWalletHome=_p==='/wallet.html'&&(!_v||_v==='wallet'||_v==='dashboard');var _isHome=(_p==='/'||_p==='/index.html'||_p==='/home'||_p==='/index'||_isWalletHome)||/^https?:\/\/(www\.)?aifuturetrade\.com\/home(\/|$|\?|#)/i.test(location.href);if(!_isHome){var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='none';_sp.remove();}document.body.classList.remove('locked-state');}else{var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='flex';_sp.style.opacity='1';}}})();
+(function(){var _p=(location.pathname||'/').replace(/\/+$/,'')||'/';var _v=new URLSearchParams(location.search).get('view');var _isWalletHome=_p==='/wallet.html';var _isHome=(_p==='/'||_p==='/index.html'||_p==='/home'||_p==='/index'||_isWalletHome)||/^https?:\/\/(www\.)?aifuturetrade\.com\/home(\/|$|\?|#)/i.test(location.href);if(!_isHome){var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='none';_sp.remove();}document.body.classList.remove('locked-state');}else{var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='flex';_sp.style.opacity='1';}}})();
 </script>
 <script>
   // ================================
@@ -58,7 +72,7 @@ function isHomePage() {
     var view = new URLSearchParams(location.search).get('view');
     if (p === '/' || p === '/index.html' || p === '/home' || p === '/index') return true;
     // Open X-Wallet lands on wallet.html?view=wallet; protect this app home too.
-    if (p === '/wallet.html' && (!view || view === 'wallet' || view === 'dashboard')) return true;
+    if (p === '/wallet.html') return true;
     var full = location.href || '';
     if (/^https?:\/\/(www\.)?aifuturetrade\.com\/home(\/|$|\?|#)/i.test(full)) return true;
     return false;
@@ -175,7 +189,7 @@ function closeMainMenuOnOutside() {
     <a class="xw-home-link" href="/" aria-label="Home">Home</a><button data-page="wallet">Wallet</button><button data-page="market">Market</button><button data-page="deposit">Deposit</button><button data-page="trade">Trade</button><button data-page="plan">Plan</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="withdraw">Withdraw</button><button data-page="faq">FAQ</button>
   </nav>
 </div>
-<iframe id="xw-app-frame" title="X-Wallet application" src="/pages/dashboard.html"></iframe><div id="xw-page-transition-cover" aria-hidden="true"></div>
+<iframe id="xw-app-frame" title="X-Wallet application" src="about:blank"></iframe>
 <div id="xw-more-menu" aria-label="More wallet pages"><button data-page="plan">Plan</button><button data-page="swap">Swap</button><button data-page="loan">Loan</button><button data-page="withdraw">Withdraw</button><button data-page="faq">FAQ & Help</button></div>
 <nav id="xw-app-bottom" aria-label="Mobile wallet navigation"><a class="xw-mobile-home" href="/" aria-label="Home"><b>⌂</b><span>Home</span></a><button data-page="wallet"><b>⌂</b><span>Wallet</span></button><button data-page="market"><b>◈</b><span>Market</span></button><button data-page="deposit"><b>＋</b><span>Deposit</span></button><button data-page="trade"><b>↗</b><span>Trade</span></button><button type="button" id="xw-more-toggle"><b>•••</b><span>More</span></button></nav>
 </div><style id="xw-shell-layout-v4">
@@ -199,22 +213,38 @@ function closeMainMenuOnOutside() {
       if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
     }catch(e){}
   }
-  var transitionCover=document.getElementById('xw-page-transition-cover');
-  function hideTransitionCover(){
-    if(!transitionCover)return;
-    requestAnimationFrame(function(){requestAnimationFrame(function(){transitionCover.classList.remove('is-loading');});});
+  frame.addEventListener('load',prepareFrame);
+  function hasPasscode(){var a=localStorage.getItem('KEY_PASS')||'',b=localStorage.getItem('wallet_pass_val')||'';return a.length>=6||b.length>=6;}
+  function isVerified(){return sessionStorage.getItem('xw_passcode_verified')==='1';}
+  function showPasscodeGate(p){
+    window.__xwPendingRoute=p||'wallet';
+    var splash=document.getElementById('splash-screen');
+    if(splash){splash.style.display='flex';splash.style.opacity='1';}
+    var create=document.getElementById('btn-create-wallet'),login=document.getElementById('btn-login-wallet');
+    if(create)create.style.display=hasPasscode()?'none':'inline-flex';
+    if(login)login.style.display=hasPasscode()?'inline-flex':'none';
+    var buttons=document.getElementById('splash-buttons');if(buttons)buttons.style.display='flex';
+    document.body.classList.add('locked-state');
   }
-  frame.addEventListener('load',function(){prepareFrame();hideTransitionCover();});
+  function resumePendingRoute(){
+    var p=window.__xwPendingRoute||new URLSearchParams(location.search).get('view')||'wallet';
+    window.__xwPendingRoute=null;
+    sessionStorage.setItem('xw_passcode_verified','1');
+    var splash=document.getElementById('splash-screen');if(splash){splash.style.opacity='0';setTimeout(function(){splash.style.display='none';},180);}
+    document.body.classList.remove('locked-state');
+    go(p,false);
+  }
+  window.__xwResumePendingRoute=resumePendingRoute;
+  window.__xwNavigate=go;
   function go(p,writeHistory=true){
     if(p==='dashboard')p='wallet';if(!routes[p])p='wallet';
-    var requestedAsset=p==='market'?(new URLSearchParams(location.search).get('asset')||''):'';
-    var nextSrc=routes[p]+(requestedAsset?'?asset='+encodeURIComponent(requestedAsset):'');
-    var currentPath='';
-    try{currentPath=new URL(frame.src,location.href).pathname+new URL(frame.src,location.href).search;}catch(e){}
-    if(currentPath!==nextSrc){
-      if(transitionCover)transitionCover.classList.add('is-loading');
-      frame.src=nextSrc;
+    if(!isVerified()){
+      if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
+      showPasscodeGate(p);return;
     }
+    var requestedAsset=p==='market'?(new URLSearchParams(location.search).get('asset')||''):'';
+    var next=routes[p]+(requestedAsset?'?asset='+encodeURIComponent(requestedAsset):'');
+    if(frame.getAttribute('src')!==next)frame.src=next;
     document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
     if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
     if(menu)menu.classList.remove('open');
@@ -225,7 +255,7 @@ function closeMainMenuOnOutside() {
   if(moreToggle)moreToggle.addEventListener('click',e=>{e.stopPropagation();menu.classList.toggle('open')});
   document.addEventListener('click',e=>{if(menu&&!e.target.closest('#xw-more-menu')&&!e.target.closest('#xw-more-toggle'))menu.classList.remove('open')});
   window.addEventListener('popstate',()=>{const p=new URLSearchParams(location.search).get('view')||'wallet';go(p,false)});
-  const initial=new URLSearchParams(location.search).get('view')||'wallet';go(initial,false);
+  const initial=new URLSearchParams(location.search).get('view')||'wallet';if(isVerified())go(initial,false);else showPasscodeGate(initial);
 })();
 </script>
 <div id="custom-header-user">
@@ -2241,11 +2271,13 @@ function processPasscode() {
         localStorage.setItem(KEY_PASS, currentInput);
         localStorage.setItem(KEY_HAS_INIT, 'yes');
         syncPasscodeToServer();
+        sessionStorage.setItem('xw_passcode_verified','1');
 
         currentInput = '';
         updateDots();
         lockMode = 'unlock';
         closeLockUI();
+        if (typeof window.__xwResumePendingRoute === 'function') window.__xwResumePendingRoute();
         return;
     }
 
@@ -2327,9 +2359,11 @@ function processPasscode() {
         localStorage.setItem('pass_lock_stage_v4', '0');
         localStorage.setItem('pass_lock_until_v4', '0');
         if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+        sessionStorage.setItem('xw_passcode_verified','1');
         currentInput = '';
         updateDots();
         closeLockUI();
+        if (typeof window.__xwResumePendingRoute === 'function') window.__xwResumePendingRoute();
     } else {
         wrongCount++;
         localStorage.setItem('pass_wrong_count_v4', wrongCount.toString());
@@ -2378,7 +2412,16 @@ function initAppSecurity(){
     const createBtn = document.getElementById('btn-create-wallet');
     const loginBtn = document.getElementById('btn-login-wallet');
     if (createBtn) createBtn.style.display = hasPasscode ? 'none' : 'inline-flex';
-    if (loginBtn) loginBtn.style.display = 'inline-flex';
+    if (loginBtn) loginBtn.style.display = hasPasscode ? 'inline-flex' : 'none';
+
+    // A verified session should continue directly into the selected app route.
+    if (sessionStorage.getItem('xw_passcode_verified') === '1') {
+        splash.style.display = 'none';
+        splash.style.opacity = '0';
+        document.body.classList.remove('locked-state');
+        setTopHeaderVisible(true);
+        return;
+    }
 
     // Keep the startup screen and its buttons visible until a deliberate choice.
     splash.style.display = 'flex';
@@ -6205,6 +6248,7 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
   #splash-screen.xw-has-existing-wallet #btn-login-wallet{width:190px!important;min-width:190px!important}
 }
 /* Hide only Google's translation banner/popups; keep the translation engine active. */
+.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos{display:none!important;visibility:hidden!important}
 html body{top:0!important}
 /* Persistent X-Wallet navy palette for account dropdowns and every account modal. */
 #main-menu-panel .action-card,#action-menu-modal .action-card,
@@ -6246,25 +6290,9 @@ html body{top:0!important}
 #lr-overlay .lr-overlay-close:focus-visible{outline:2px solid #7dd3fc!important;outline-offset:3px!important}
 @media(max-width:768px){#lr-overlay .lr-overlay-close{top:max(10px,env(safe-area-inset-top))!important;right:max(10px,env(safe-area-inset-right))!important;min-width:44px!important;min-height:44px!important}}
 </style>
-
-<style id="xw-v95-header-trigger-no-blue-frame">
-#custom-header-user .header-trigger,
-#custom-header-user.menu-open .header-trigger,
-#custom-header-user .header-trigger:focus,
-#custom-header-user .header-trigger:focus-visible,
-#custom-header-user.menu-open .vip-badge{
-  background:transparent!important;border-color:transparent!important;outline:0!important;box-shadow:none!important;
-}
-#custom-header-user .header-trigger{ -webkit-tap-highlight-color:transparent!important; }
-</style>
-
-<style id="xw-v95-no-white-route-flash">
-#xw-app-frame{background:#080f20!important;color-scheme:dark!important;position:relative!important;z-index:1!important}
-#xw-page-transition-cover{display:none;position:fixed;left:0;right:0;top:64px;bottom:0;z-index:20;background:#080f20!important;pointer-events:none!important;}
-#xw-page-transition-cover.is-loading{display:block!important}
-#xw-app-topbar,#xw-app-bottom,#xw-more-menu,#custom-header-user,#main-menu-panel{z-index:999980!important}
-@media(max-width:850px){#xw-page-transition-cover{top:54px;bottom:calc(76px + env(safe-area-inset-bottom));}}
-</style>
+<script id="xw-v95-platform-language-parent">
+(function(){function sync(){var f=document.getElementById('xw-app-frame');if(!f)return;try{f.contentWindow.postMessage({type:'XW_LANGUAGE_CHANGED',lang:localStorage.getItem('nexbit_language')||'en'},location.origin)}catch(e){}}window.addEventListener('storage',function(e){if(e.key==='nexbit_language')sync()});var f=document.getElementById('xw-app-frame');if(f)f.addEventListener('load',sync);window.addEventListener('xw-language-changed',sync);})();
+</script>
 </body>
 </html>
 
@@ -8559,7 +8587,7 @@ canvas#lr-wheelCanvas {
     const container = document.getElementById('lr-wheelContainer');
     if (!container) return;
     if (window.innerWidth < 800) {
-      container.style.zoom = (window.innerWidth / 800);
+      container.style.zoom = ((window.innerWidth / 800) * 0.82);
     } else {
       container.style.zoom = '';
     }
@@ -8747,3 +8775,7 @@ canvas#lr-wheelCanvas {
   window.addEventListener('pageshow',function(){setTimeout(hideFinishedSplash,0);});
 })();
 </script>
+
+
+
+
