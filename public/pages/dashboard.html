@@ -1302,7 +1302,17 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   .scroll-wrap{width:100%!important}
   .pools-scroll{display:flex!important;justify-content:center!important}
 }
-</style></head><body><div id="wallet-widget">
+</style>
+<style id="xw-v93-no-google-translate-toolbar">
+.goog-te-banner-frame,.goog-te-banner-frame.skiptranslate,iframe.goog-te-banner-frame,
+#goog-gt-tt,.goog-tooltip,.goog-tooltip:hover,.goog-te-balloon-frame,
+.goog-te-gadget,.goog-te-spinner-pos{display:none!important;visibility:hidden!important;height:0!important;max-height:0!important}
+html,body{top:0!important;margin-top:0!important;background-color:#080f20!important;color-scheme:dark}
+body>.skiptranslate{display:none!important}
+</style>
+
+<style id="xw-v93-page-paint">html,body{background-color:#080f20!important;color-scheme:dark}body{min-height:100vh}</style>
+</head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
@@ -2846,6 +2856,7 @@ window.addEventListener('load', () => {
       return '<div class="pool-card" id="c-'+c.id+'" data-symbol="'+c.sym+'">'+
         '<div class="card-top">'+
           '<span class="coin-symbol">'+c.sym+'</span>'+
+          '<span class="pool-price" id="pp-'+c.id+'">—</span>'+
           '<div class="coin-icon"><img src="'+icon(c)+'" alt="'+c.sym+'"></div>'+
         '</div>'+
         '<div class="card-mid">'+
@@ -2875,6 +2886,8 @@ window.addEventListener('load', () => {
   function U(id,price,dec,chgPct){
     var ce=document.getElementById('ch-'+id);
     var cd=document.getElementById('c-'+id);
+    var pe=document.getElementById('pp-'+id);
+    if(pe && price!=null && !isNaN(price)) pe.textContent=F(price,dec==null?2:Math.min(8,Math.max(2,dec)));
     if(!ce)return;
 
     if(chgPct!=null&&!isNaN(chgPct)){
@@ -3253,6 +3266,14 @@ window.addEventListener('load', () => {
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
 })();
 </script>
+
+
+<style id="xw-v93-featured-pools-price-fix">
+.pool-card{position:relative!important;cursor:pointer!important}
+.pool-card .card-top{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:wrap!important}
+.pool-card .pool-price{display:block!important;flex:1 0 100%!important;min-width:0!important;color:#eaf3ff!important;font-size:13px!important;font-weight:700!important;line-height:1.25!important;text-align:left!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;margin-top:3px!important}
+@media(min-width:769px){.pool-card .pool-price{font-size:14px!important}}
+</style>
 
 </body></html>
 
