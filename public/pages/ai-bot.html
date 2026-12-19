@@ -349,7 +349,7 @@
   }
 }
 </style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
-<script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="ai-bot";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=ai-bot');}})();</script>
+<script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="ai";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=ai');}})();</script>
 </head><body><button aria-label="Open AI Chat" class="idle" id="ai-bot-trigger" title="AI Assistant">
 <svg viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -539,50 +539,50 @@
         return "Contact Live Support: https://t.me/xwallettonlineservice";
       }
       if (msg.includes('deposit') || msg.includes('充值') || msg.includes('入金')) {
-        return "Deposit tutorial: /wallet.htmltutorial";
+        return "Deposit tutorial: /wallet.html?view=faq";
       }
       if (msg.includes('withdraw') || msg.includes('提现') || msg.includes('出金') || msg.includes('提款')) {
-        return "Withdraw tutorial: /wallet.htmltutorial";
+        return "Withdraw tutorial: /wallet.html?view=faq";
       }
       if (msg.includes('trade') || msg.includes('交易')) {
-        return "Trade tutorial: /wallet.htmltutorial";
+        return "Trade tutorial: /wallet.html?view=faq";
       }
       if (msg.includes('swap') || msg.includes('兑换')) {
-        return "Swap tutorial: /wallet.htmltutorial";
+        return "Swap tutorial: /wallet.html?view=faq";
       }
       if (msg.includes('plan') || msg.includes('投资')) {
-        return "PLAN tutorial: /wallet.htmltutorial";
+        return "PLAN tutorial: /wallet.html?view=faq";
       }
       if (msg.includes('loan') || msg.includes('借') || msg.includes('贷')) {
-        return "Loan tutorial: /wallet.htmltutorial";
+        return "Loan tutorial: /wallet.html?view=faq";
       }
-      return "All links:\nTutorial: /wallet.htmltutorial\nAI BOT: https://t.me/nexbitsafebot\nSupport: https://t.me/xwallettonlineservice";
+      return "All links:\nTutorial: /wallet.html?view=faq\nAI BOT: https://t.me/nexbitsafebot\nSupport: https://t.me/xwallettonlineservice";
     }
     // Deposit / Withdraw
     if (msg.includes('deposit') || msg.includes('充值') || msg.includes('入金')) {
-      return "To deposit funds, please visit the tutorial page: /wallet.htmltutorial";
+      return "To deposit funds, please visit the tutorial page: /wallet.html?view=faq";
     }
     if (msg.includes('withdraw') || msg.includes('提现') || msg.includes('出金') || msg.includes('提款')) {
-      return "To withdraw funds, navigate to the Withdraw section: /wallet.htmltutorial";
+      return "To withdraw funds, navigate to the Withdraw section: /wallet.html?view=faq";
     }
     // Trade / Swap
     if (msg.includes('trade') || msg.includes('交易')) {
-      return "Trading tutorial: /wallet.htmltutorial";
+      return "Trading tutorial: /wallet.html?view=faq";
     }
     if (msg.includes('swap') || msg.includes('兑换') || msg.includes('交换')) {
-      return "Swap tutorial: /wallet.htmltutorial";
+      return "Swap tutorial: /wallet.html?view=faq";
     }
     // PLAN
     if (msg.includes('plan') || msg.includes('投资') || msg.includes('invest')) {
-      return "PLAN investment guide: /wallet.htmltutorial";
+      return "PLAN investment guide: /wallet.html?view=faq";
     }
     // Loan
     if (msg.includes('loan') || msg.includes('借') || msg.includes('贷')) {
-      return "Loan guide: /wallet.htmltutorial";
+      return "Loan guide: /wallet.html?view=faq";
     }
     // Address
     if (msg.includes('address') || msg.includes('地址') || msg.includes('钱包')) {
-      return "Deposit address guide: /wallet.htmltutorial";
+      return "Deposit address guide: /wallet.html?view=faq";
     }
     // Newcomer bonus
     if (msg.includes('newcomer') || msg.includes('bonus') || msg.includes('新人') || msg.includes('奖励')) {
@@ -755,4 +755,28 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
+</script>
+<style id="xw-v98-mobile-ai-fullscreen">
+@media(max-width:768px){
+ html,body{height:100%!important;min-height:100%!important;overflow:hidden!important;background:#080f20!important}
+ body{padding:0!important;margin:0!important}
+ #ai-bot-trigger{display:none!important}
+ #ai-bot-chat{display:flex!important;position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;border:0!important;border-radius:0!important;box-shadow:none!important;z-index:2147483000!important;background:linear-gradient(155deg,#142944 0%,#0b192e 58%,#081326 100%)!important}
+ #ai-bot-chat:not(.open){display:flex!important}
+ #ai-bot-chat .chat-header{background:linear-gradient(110deg,#12345a,#0c1c33)!important;border-bottom:1px solid rgba(59,150,255,.35)!important;padding:14px 16px!important}
+ #ai-bot-chat .chat-body{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;background:#080f20!important;padding:12px 0!important}
+ #ai-bot-chat .chat-greeting{color:#c9d9ee!important}
+ #ai-bot-chat .chat-msg{background:#142944!important;color:#edf6ff!important;border:1px solid rgba(59,130,246,.25)!important}
+ #ai-bot-chat .chat-msg-user{background:linear-gradient(110deg,#1677ef,#0ca8d5)!important;color:#fff!important}
+ #ai-bot-chat .chat-footer{flex:0 0 auto!important;position:sticky!important;bottom:0!important;padding:10px 12px calc(10px + env(safe-area-inset-bottom))!important;background:#0b192e!important;border-top:1px solid rgba(59,150,255,.35)!important}
+ #ai-bot-chat .chat-input-row{align-items:center!important}
+ #ai-bot-chat .chat-input-row input{min-height:44px!important;background:#111f35!important;color:#edf6ff!important;border:1px solid #315a83!important;font-size:15px!important}
+ #ai-bot-chat .chat-input-row input::placeholder{color:#9fb4cf!important}
+ #ai-bot-chat .chat-send-btn{width:46px!important;height:44px!important;background:linear-gradient(110deg,#168cff,#12b9e8)!important}
+ #ai-bot-chat .chat-question-btn{color:#eaf4ff!important}
+ #ai-bot-chat .chat-question-btn:hover{background:#142944!important}
+}
+</style>
+<script id="xw-v98-mobile-ai-autostart">(function(){function start(){var t=document.getElementById('ai-bot-trigger'),c=document.getElementById('ai-bot-chat');if(window.matchMedia&&window.matchMedia('(max-width:768px)').matches){if(t)t.style.display='none';if(c)c.classList.add('open');var i=document.getElementById('chat-input');if(i)setTimeout(function(){i.focus({preventScroll:true});},250);}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();})();</script>
+
 </body></html>

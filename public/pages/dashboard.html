@@ -3349,7 +3349,27 @@ function xwBackToPromotions(){document.getElementById('xw-promo-index').style.di
 function xwOpenPromoDetail(key){document.getElementById('xw-promo-index').style.display='none';document.querySelectorAll('.xw-promo-detail').forEach(function(e){e.classList.remove('active')});var p=document.getElementById('xw-promo-'+key);if(p)p.classList.add('active');var titles={vip:'VIP Levels & Rewards',referral:'Invite Friends',checkin:'Daily Check-in Rewards',roulette:'Lucky Roulette',events:'Special Events'};document.getElementById('xw-promo-title').textContent=titles[key]||'Promotion Details';if(key==='vip'){try{var badge=window.parent.document.getElementById('vip-badge-text');var level=badge?badge.textContent.trim():'VIP status unavailable';var el=document.getElementById('xw-vip-current-level');if(el)el.innerHTML='<b>Current VIP Level:</b> '+level;}catch(e){}}}
 function xwRunParentAction(action){try{var w=window.parent;if(action==='vip'&&typeof w.openVIPUpgrade==='function'){w.openVIPUpgrade();return;}if(action==='checkin'&&typeof w.openDailyCheckin==='function'){w.openDailyCheckin();return;}if(action==='referral'&&typeof w.openReferralRewards==='function'){w.openReferralRewards();return;}if(action==='invite'){if(typeof w.openReferralRewards==='function')w.openReferralRewards();if(typeof w.navigateToInviteFriends==='function')w.navigateToInviteFriends();else{var p=w.document.getElementById('invite-friends-panel');if(p)p.style.display='flex';}return;}if(action==='roulette'){var b=w.document.getElementById('lrEntryBtn');if(b)b.click();else{var o=w.document.getElementById('lr-overlay');if(o)o.classList.add('show');}return;}}catch(e){console.error('X-WALLET promotion action failed',e);}}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromotions()});
-</script></body></html>
+</script>
+<style id="xw-v98-desktop-promotion-layout-final">
+@media (min-width: 769px){
+  .xw-promo-row{width:calc(100% - 48px)!important;max-width:1180px!important;display:flex!important;align-items:stretch!important;gap:10px!important;margin:12px auto 18px!important}
+  .xw-promo-row>#welcomeBonusBanner,.xw-promo-row>.xw-promotion-trigger{flex:1 1 0!important;flex-basis:calc(50% - 5px)!important;width:calc(50% - 5px)!important;max-width:calc(50% - 5px)!important;min-width:0!important;height:44px!important;min-height:44px!important;max-height:44px!important;margin:0!important;padding:6px 12px!important;box-sizing:border-box!important;border-radius:10px!important}
+  .xw-promo-row>#welcomeBonusBanner{display:flex!important;align-items:center!important;justify-content:flex-start!important}
+  .xw-promo-row>#welcomeBonusBanner .bonus-text{font-size:12px!important;line-height:1.15!important}
+  .xw-promo-row>#welcomeBonusBanner .btn-hint{font-size:9px!important;line-height:1.1!important}
+  .xw-promo-row>.xw-promotion-trigger{flex-direction:row!important;gap:7px!important;font-size:12px!important;white-space:nowrap!important}
+  .xw-promo-row>.xw-promotion-trigger span{font-size:9px!important}
+  #xw-promotion-overlay .xw-promo-window{width:96vw!important;max-width:1600px!important}
+  #xw-promotion-overlay #xw-promo-index.xw-promo-grid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px!important}
+  #xw-promotion-overlay .xw-promo-card{min-width:0!important}
+  #xw-promotion-overlay .xw-promo-card img{width:100%!important;aspect-ratio:3/2!important;object-fit:cover!important}
+}
+</style>
+<script id="xw-v98-remove-special-events-footer">
+(function(){function clean(){var root=document.getElementById('xw-promo-events');if(!root)return;Array.from(root.querySelectorAll('p,button,a')).forEach(function(el){var t=(el.textContent||'').replace(/\s+/g,' ').trim();if(t==='All promotions are subject to individual campaign terms, eligibility requirements and availability.'||t==='View VIP Exclusive Events')el.remove();});}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',clean);else clean();})();
+</script>
+
+</body></html>
 
 
 

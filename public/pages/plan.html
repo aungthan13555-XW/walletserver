@@ -782,7 +782,7 @@ const amt = Number(inputAmount.value || 0);
     return;
   }
 
-  const uid = localStorage.getItem("nexbit_uid");
+  const uid = localStorage.getItem("nexbit_uid") || localStorage.getItem("wallet_uid") || localStorage.getItem("userid");
   if (!uid) {
     showCenterNotify("Wallet not connected", 'warning');
     btn.classList.remove("loading"); // 🔴 出错记得移除转圈
@@ -994,4 +994,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
+
+<style id="xw-v98-plan-order-modal-final">
+#order-modal{background:rgba(2,8,20,.88)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important}
+#order-modal .order-box{width:min(78vw,640px)!important;max-width:640px!important;min-width:0!important;background:linear-gradient(155deg,#142944 0%,#0b192e 58%,#081326 100%)!important;border:1px solid rgba(59,150,255,.58)!important;box-shadow:0 20px 60px rgba(0,0,0,.58),0 0 24px rgba(22,128,230,.16)!important;color:#edf6ff!important;border-radius:18px!important;padding:30px 38px!important}
+#order-modal .order-id{overflow-wrap:anywhere!important;word-break:break-word!important;max-width:100%!important}
+@media(max-width:768px){#order-modal{padding:14px!important}#order-modal .order-box{width:96%!important;max-width:96%!important;padding:24px 18px!important;border-radius:16px!important}}
+</style>
+
 </body></html>
