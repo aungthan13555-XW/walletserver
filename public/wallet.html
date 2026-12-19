@@ -196,7 +196,7 @@ function closeMainMenuOnOutside() {
     try{
       const d=frame.contentDocument;if(!d||!d.head)return;
       let st=d.getElementById('xw-frame-host-fix');
-      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent=':root{color-scheme:dark!important}html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important;color-scheme:dark!important}body{max-width:100%!important;min-height:100vh!important}img,video,canvas,svg{max-width:100%}select,select:focus,option,optgroup{color:#edf5ff!important;background-color:#10213b!important}select{border-color:#29466e!important}option:checked,option:hover{background:#1b3555!important;color:#fff!important}';d.head.appendChild(st);}
+      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
@@ -6079,8 +6079,10 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
     var buttons=splash.querySelector('#splash-buttons');
     var create=splash.querySelector('#btn-create-wallet');
     var login=splash.querySelector('#btn-login-wallet');
+    var existing=hasExistingWallet();
+    splash.classList.toggle('xw-has-existing-wallet',existing);
     if(buttons)buttons.style.setProperty('display','flex','important');
-    if(create)create.style.setProperty('display',hasExistingWallet()?'none':'block','important');
+    if(create)create.style.setProperty('display',existing?'none':'block','important');
     if(login)login.style.setProperty('display','block','important');
   }
   function syncAccountHeader(){
@@ -6183,24 +6185,40 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
 </script>
 
 
-
-
-
-<style id="xw-v94-desktop-login-button-only">
-@media (min-width:769px){
-  #splash-buttons{position:absolute!important;left:50%!important;top:80%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:10px!important;width:auto!important;margin:0!important;z-index:10000002!important}
-  #splash-buttons button{width:212px!important;min-width:212px!important;max-width:212px!important;height:48px!important;min-height:48px!important;margin:0!important;font-size:15px!important}
+<style id="xw-v93-only-requested-fixes">
+/* Desktop startup actions sit directly below the wallet artwork and stay centered. */
+@media(min-width:769px){
+  #splash-buttons{left:50%!important;right:auto!important;top:auto!important;bottom:13.5%!important;transform:translateX(-50%)!important;width:auto!important;max-width:92vw!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:14px!important;margin:0!important}
+  #splash-buttons button{width:190px!important;min-width:190px!important;height:46px!important}
+  #splash-screen.xw-has-existing-wallet #splash-buttons{width:190px!important;justify-content:center!important}
+  #splash-screen.xw-has-existing-wallet #btn-login-wallet{width:190px!important;min-width:190px!important}
 }
-/* Keep the wallet app's initial and in-frame navigation canvas navy, including while a page is loading. */
-#xw-app-frame{background-color:#080f20!important;color-scheme:dark!important}
-</style>
-
-<style id="xw-v95-dropdown-and-frame-paint">
-:root{color-scheme:dark!important}
-select,select:focus,option,optgroup{color:#edf5ff!important;background-color:#10213b!important}
-select{border-color:#29466e!important}
-option:checked,option:hover{background:#1b3555!important;color:#fff!important}
-#xw-app-frame{background-color:#080f20!important;color-scheme:dark!important}
+/* Hide only Google's translation banner/popups; keep the translation engine active. */
+.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos{display:none!important;visibility:hidden!important}
+html body{top:0!important}
+/* Persistent X-Wallet navy palette for account dropdowns and every account modal. */
+#main-menu-panel .action-card,#action-menu-modal .action-card,
+#wallet-list-panel .panel-content,#settings-panel .edit-content-container,
+#connect-wallet-panel .edit-content-container,#language-panel .edit-content-container,
+#autolock-panel .edit-content-container,#edit-name-panel .edit-content-container,
+#referral-rewards-panel .referral-main-box,#vip-upgrade-panel .vip-upgrade-main-box,
+#commission-wallet-panel .commission-main-box,#invite-friends-panel .invite-main-box,
+#price-alert-panel .pa-content,#notification-panel,#notification-panel .notification-card{
+  background:linear-gradient(155deg,#142b49 0%,#0d1d33 100%)!important;
+  border-color:rgba(76,150,225,.38)!important;color:#eef6ff!important;
+}
+#main-menu-panel .action-item-btn,#action-menu-modal .action-item-btn,
+#main-menu-panel .menu-item,#action-menu-modal .menu-item,
+#wallet-list-panel .wallet-item-box,#wallet-list-panel .avatar-grid,
+#referral-rewards-panel .unclaimed-card,#referral-rewards-panel .activity-icon-container,
+#referral-rewards-panel .copy-field-wrapper,#referral-rewards-panel .rule-card-box,
+#price-alert-panel .pa-row select,#price-alert-panel .pa-row input{
+  background:rgba(20,43,73,.96)!important;color:#eef6ff!important;
+  border-color:rgba(100,160,220,.2)!important;
+}
+#main-menu-panel .action-item-btn:hover,#action-menu-modal .action-item-btn:hover{background:#1b3a60!important}
+.modal-overlay .panel-content,.modal-overlay .panel-box,.modal-overlay .modal-content,
+.modal-overlay .action-card{color:#eef6ff}
 </style>
 </body>
 </html>

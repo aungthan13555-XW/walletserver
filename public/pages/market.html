@@ -1,5 +1,4 @@
-<!doctype html><html lang="en"><head>
-<style id="xw-v94-dark-route-canvas">:root{color-scheme:dark}html,body{background-color:#080f20!important;color:#eef5ff!important}</style><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Market</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Market</title><style>
 :root{color-scheme:dark}html,body{margin:0;min-height:100%;background:#080f20;color:#eef5ff;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}body{padding:14px 14px 92px;box-sizing:border-box}img{max-width:100%}button,a{touch-action:manipulation} .xw-page-title{max-width:1180px;margin:8px auto 16px;color:#dbeafe;font-weight:700;font-size:20px}
 </style><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -422,15 +421,9 @@ table{width:100%!important;min-width:850px!important}
 @media(max-width:700px){.container{padding:12px 10px 90px!important}.nav-tabs{gap:14px!important;overflow-x:auto!important;flex-wrap:nowrap!important}.filter-bar{overflow-x:auto!important;flex-wrap:nowrap!important;white-space:nowrap!important}.subtitle{max-width:100%!important;white-space:normal!important}}
 </style>
 
-<style id="xw-v93-no-google-translate-toolbar">
-.goog-te-banner-frame,.goog-te-banner-frame.skiptranslate,iframe.goog-te-banner-frame,
-#goog-gt-tt,.goog-tooltip,.goog-tooltip:hover,.goog-te-balloon-frame,
-.goog-te-gadget,.goog-te-spinner-pos{display:none!important;visibility:hidden!important;height:0!important;max-height:0!important}
-html,body{top:0!important;margin-top:0!important;background-color:#080f20!important;color-scheme:dark}
-body>.skiptranslate{display:none!important}
+<style id="xw-v93-hide-google-translate-banner">
+.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos{display:none!important;visibility:hidden!important}html body{top:0!important}
 </style>
-
-<style id="xw-v93-page-paint">html,body{background-color:#080f20!important;color-scheme:dark}body{min-height:100vh}</style>
 </head><body><div class="container">
 <!-- Header -->
 <div class="header">
@@ -1586,44 +1579,47 @@ init();
 </script>
 
 
-<script id="xw-v10-market-fast-price-prime">
+<script id="xw-v93-market-fast-us-prices">
 (function(){
   'use strict';
-  var endpoints=['https://api.binance.us/api/v3/ticker/24hr','https://api.binance.com/api/v3/ticker/24hr'];
   var busy=false;
+  var endpoints=[
+    'https://api.binance.us/api/v3/ticker/24hr',
+    'https://api.binance.com/api/v3/ticker/24hr'
+  ];
   async function primePrices(){
     if(busy)return;busy=true;
     try{
-      var symbols=(typeof COINS!=='undefined'?COINS:[]).map(function(c){return c.bs;}).filter(Boolean);
-      if(!symbols.length)return;
-      var encoded=encodeURIComponent(JSON.stringify(symbols));
-      var data=null;
+      var snapshot=null;
       for(var i=0;i<endpoints.length;i++){
         try{
-          var res=await fetch(endpoints[i]+'?symbols='+encoded,{cache:'no-store',signal:AbortSignal.timeout(4500)});
-          if(!res.ok)continue;
-          var json=await res.json();
-          if(Array.isArray(json)&&json.length){data=json;break;}
-        }catch(e){}
+          var controller=new AbortController();
+          var timer=setTimeout(function(){controller.abort();},4200);
+          var response=await fetch(endpoints[i],{cache:'no-store',headers:{'Accept':'application/json'},signal:controller.signal});
+          clearTimeout(timer);
+          if(!response.ok)continue;
+          var payload=await response.json();
+          if(Array.isArray(payload)&&payload.length){snapshot=payload;break;}
+        }catch(err){}
       }
-      if(!data)return;
-      data.forEach(function(t){
-        var symbol=String(t.symbol||'');
-        var coin=COINS.find(function(c){return c.bs===symbol;});
-        if(!coin)return;
+      if(!snapshot)return;
+      var bySymbol=Object.create(null);
+      snapshot.forEach(function(t){bySymbol[t.symbol]=t;});
+      var updated=0;
+      COINS.forEach(function(coin){
+        var t=bySymbol[coin.bs];if(!t)return;
         var price=Number(t.lastPrice),change=Number(t.priceChangePercent),volume=Number(t.quoteVolume);
         if(!Number.isFinite(price)||price<=0)return;
-        priceData[symbol]={price:price,change:Number.isFinite(change)?change:0,volume:Number.isFinite(volume)?volume:0};
+        priceData[coin.bs]={price:price,change:Number.isFinite(change)?change:0,volume:Number.isFinite(volume)?volume:0};
+        updated++;
       });
-      if(typeof dataReady!=='undefined')dataReady=true;
-      if(typeof render==='function')render();
-      if(typeof updateStatus==='function')updateStatus();
-    }catch(e){console.warn('[XW market prime]',e);}
+      if(updated){dataReady=true;cgFallbackActive=false;render();updateStatus();}
+    }catch(err){console.warn('[XW market fast price]',err);}
     finally{busy=false;}
   }
-  // First quote request runs immediately, independently of CoinGecko and WS retries.
-  primePrices();
-  setInterval(primePrices,10000);
+  // Run immediately so supported USDT pairs are painted without waiting for the socket.
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',primePrices,{once:true});else primePrices();
+  setInterval(primePrices,15000);
 })();
 </script>
 
