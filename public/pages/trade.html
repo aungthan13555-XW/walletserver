@@ -1331,7 +1331,18 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 }
 </style>
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="trade";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=trade');}})();</script>
-</head><body><div class="frozen-modal-overlay" id="frozenModalOverlay">
+<style id="xw-trade-orderbook-alignment-v1">
+.orderbook-container .col-headers{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:0!important}
+.orderbook-container .col-headers span:nth-child(1){text-align:left!important;padding:0 6px!important}
+.orderbook-container .col-headers span:nth-child(2){text-align:center!important;padding:0 4px!important}
+.orderbook-container .col-headers span:nth-child(3){text-align:right!important;padding:0 6px!important}
+.orderbook-container .row{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:center!important;gap:0!important;padding:4px 8px!important;min-width:0!important}
+.orderbook-container .row .price{text-align:left!important;min-width:0!important}
+.orderbook-container .row .qty{text-align:center!important;min-width:0!important}
+.orderbook-container .row .vol{text-align:right!important;min-width:0!important}
+@media(min-width:901px){.orderbook-container{width:min(100%,1600px)!important;max-width:1600px!important;margin-left:auto!important;margin-right:auto!important}.orderbook-container>.panels>.panel{min-width:0!important}}
+@media(max-width:900px){body{padding-left:8px!important;padding-right:8px!important}.orderbook-container{width:100%!important;max-width:100%!important;margin:0 auto 12px!important;padding:8px!important;box-sizing:border-box!important}.main-wrapper{width:100%!important;max-width:100%!important;margin-left:auto!important;margin-right:auto!important}.orderbook-container .row{font-size:10px!important;padding:4px 5px!important}.orderbook-container .col-headers{font-size:9px!important;padding:5px 5px!important}}
+</style></head><body><div class="frozen-modal-overlay" id="frozenModalOverlay">
 <div class="frozen-modal-box">
 <h3>Account Frozen</h3>
 <div class="frozen-modal-body">Your account balance has been frozen. Please contact online customer service.</div>
@@ -5123,6 +5134,7 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
+</script>
 </body></html>
 <style id="xw-v7-orderbook-responsive-alignment">
 html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}

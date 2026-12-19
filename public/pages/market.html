@@ -422,7 +422,42 @@ table{width:100%!important;min-width:850px!important}
 </style>
 
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="market";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=market');}})();</script>
-</head><body><div class="container">
+<style id="xw-market-mobile-compact-v1">
+@media(max-width:600px){
+ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
+ body{padding-left:0!important;padding-right:0!important}
+ .container{width:100%!important;max-width:100%!important;padding:10px 10px!important;box-sizing:border-box!important}
+ .table-wrap{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
+ table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important}
+ thead th,tbody td{padding:6px 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;box-sizing:border-box!important}
+ thead th{font-size:9px!important;line-height:1.15!important;text-align:center!important}
+ tbody td{font-size:9px!important;line-height:1.2!important}
+ thead th:nth-child(1){width:23%!important;text-align:left!important}
+ thead th:nth-child(2){width:15%!important}
+ thead th:nth-child(3){width:8%!important}
+ thead th:nth-child(4){width:13%!important}
+ thead th:nth-child(5){width:15%!important}
+ thead th:nth-child(6){width:16%!important}
+ thead th:nth-child(7){width:10%!important}
+ tbody td:nth-child(1){width:23%!important}
+ tbody td:nth-child(2){width:15%!important}
+ tbody td:nth-child(3){width:8%!important}
+ tbody td:nth-child(4){width:13%!important}
+ tbody td:nth-child(5){width:15%!important}
+ tbody td:nth-child(6){width:16%!important}
+ tbody td:nth-child(7){width:10%!important}
+ .name-cell{gap:4px!important;align-items:center!important}
+ .coin-icon{width:19px!important;height:19px!important;min-width:19px!important}
+ .name-text .coin-name{font-size:9px!important;line-height:1.15!important;overflow-wrap:anywhere!important}
+ .name-text .coin-symbol{font-size:8px!important;line-height:1.1!important}
+ .price-main,.change-val{font-size:9px!important;line-height:1.15!important}
+ .price-sub,.vol-cell,.mcap-cell{font-size:8px!important;line-height:1.15!important}
+ .tf-btn{font-size:8px!important;padding:3px 2px!important;gap:0!important}
+ .actions-cell .icon-btn{padding:1px!important;margin:0!important}
+ .actions-cell svg{width:13px!important;height:13px!important}
+ tbody tr{height:48px!important}
+}
+</style></head><body><div class="container">
 <!-- Header -->
 <div class="header">
 <div class="nav-tabs">
@@ -1609,4 +1644,5 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
+</script>
 </body></html>

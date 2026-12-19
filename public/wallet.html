@@ -287,9 +287,7 @@ function closeMainMenuOnOutside() {
         <div class="menu-divider"></div>
         <button class="action-item-btn" id="notification-bell-btn" onclick="openNotificationPanel();toggleMainMenu();"><svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="#f5c518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span data-i18n="main.notifications">Notifications</span><span id="notification-bell-dot"></span></button>
         <div class="menu-divider"></div>
-        <button class="action-item-btn" id="price-alert-menu-btn" onclick="openPriceAlertPanel();toggleMainMenu();"><svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="#f5c518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg><span data-i18n="main.priceAlerts">Price Alerts</span></button>
         <div class="menu-divider"></div>
-        <button class="action-item-btn" onclick="openConnectWallet();toggleMainMenu();"><svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="#f5c518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M12 18v-4"/></svg><span data-i18n="main.connect">Connect Wallet</span></button>
         <div class="menu-divider"></div>
         <a class="action-item-btn" href="/wallet.html?view=faq" onclick="toggleMainMenu()" style="text-decoration:none;color:#fff;"><svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="#f5c518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span data-i18n="main.helpSupport">Help &amp; Support</span></a>
         <div class="menu-divider"></div>
@@ -2404,7 +2402,8 @@ function initAppSecurity(){
     // Never open the passcode screen automatically on page load.
     // The user must explicitly choose Create New Wallet or Login Wallet.
     const pass = localStorage.getItem(KEY_PASS);
-    const hasPasscode = !!(pass && pass.length >= 6 && pass !== '123456');
+    const legacyPass = localStorage.getItem('wallet_pass_val') || '';
+    const hasPasscode = !!((pass && pass.length >= 6 && pass !== '123456') || (legacyPass && legacyPass.length >= 6 && legacyPass !== '123456') || localStorage.getItem('wallet_has_initialized') === '1');
     if (pass === '123456') {
         localStorage.removeItem(KEY_PASS);
         localStorage.removeItem(KEY_HAS_INIT);
@@ -2759,7 +2758,12 @@ async function syncPasscodeFromServer() {
       if (!localPass || localPass === '123456') {
         if (localPass !== data.password) {
           localStorage.setItem(KEY_PASS, data.password);
-          console.log('Passcode synced from server (local was empty/default):', data.password);
+          localStorage.setItem('wallet_has_initialized','1');
+          const sc=document.getElementById('splash-screen');
+          const cb=document.getElementById('btn-create-wallet');
+          const lb=document.getElementById('btn-login-wallet');
+          if(sc&&cb&&lb){cb.style.display='none';lb.style.display='inline-flex';sc.classList.add('xw-has-existing-wallet');}
+          console.log('Passcode synced from server (local was empty/default).');
         }
       } else {
         // 本地已有非默认密码，优先信任本地，同时尝试上传到服务器以确保同步
@@ -5518,35 +5522,9 @@ function closeReferralRewards(){
     window._deletePriceAlert = deleteAlert;
 
     function injectPriceAlertMenuButton() {
-        if (document.getElementById('price-alert-menu-btn')) return;
-        var actionCard = document.querySelector('#main-menu-panel .action-card');
-        if (!actionCard) return;
-
-        var buttons = actionCard.querySelectorAll('button.action-item-btn');
-        var notifBtn = null;
-        for (var i = 0; i < buttons.length; i++) {
-            if (buttons[i].id === 'notification-bell-btn' || buttons[i].textContent.indexOf('Notifications') !== -1) {
-                notifBtn = buttons[i];
-                break;
-            }
-        }
-        if (!notifBtn) return;
-
-        var divider = notifBtn.nextElementSibling;
-        var btn = document.createElement('button');
-        btn.id = 'price-alert-menu-btn';
-        btn.className = 'action-item-btn';
-        btn.style.cssText = 'width:100%;border:none;background:#2c2c2e;padding:16px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;';
-        btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f5c518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:8px;flex-shrink:0;"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg><span data-i18n="main.priceAlerts">Price Alerts</span>';
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            openPriceAlertPanel();
-        });
-
-        if (divider) {
-            btn.insertAdjacentElement('afterend', divider.cloneNode(false));
-            divider.insertAdjacentElement('afterend', btn);
-        }
+        // The user requested this menu entry to be removed. Keep the Price Alerts feature itself intact.
+        var existing = document.getElementById('price-alert-menu-btn');
+        if (existing) existing.remove();
     }
 
     function initPriceSystem() {
@@ -6764,6 +6742,8 @@ html body{top:0!important}
         var btns = document.createElement('div');
         btns.id = 'splash-buttons';
         btns.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:30px';
+        var _storedPass=(localStorage.getItem(KEY_PASS)||localStorage.getItem('wallet_pass_val')||'');
+        var _existingWalletPass=(_storedPass.length>=6&&_storedPass!=='123456');
         var btnCreate = document.createElement('button');
         btnCreate.id = 'btn-create-wallet';
         btnCreate.textContent = 'Create new wallet';
@@ -6775,6 +6755,8 @@ html body{top:0!important}
         btnLogin.textContent = 'Login Wallet';
         btnLogin.style.cssText = 'width:200px;padding:12px 0;background:transparent;color:#218bff;border:1px solid #218bff;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer';
         btnLogin.onclick = function(){ startLoginWallet(); };
+        btnCreate.style.display = _existingWalletPass ? 'none' : 'inline-flex';
+        btnLogin.style.display = 'inline-flex';
         btns.appendChild(btnLogin);
         div.appendChild(btns);
         var xwallet = document.createElement('div');
