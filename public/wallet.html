@@ -196,7 +196,7 @@ function closeMainMenuOnOutside() {
     try{
       const d=frame.contentDocument;if(!d||!d.head)return;
       let st=d.getElementById('xw-frame-host-fix');
-      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
+      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important;color-scheme:dark!important}body{max-width:100%!important;min-height:100vh!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
@@ -6183,24 +6183,17 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
 </script>
 
 
-<style id="xw-v93-requested-ui-stabilization">
-/* Startup: artwork and Login/Create controls share one centered vertical axis. */
-#splash-screen{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:18px!important;overflow:hidden!important}
-#splash-screen>div:first-child{position:relative!important;left:auto!important;top:auto!important;transform:none!important;width:min(92vw,760px)!important;display:flex!important;align-items:center!important;justify-content:center!important;margin:0 auto!important}
-#splash-screen>div:first-child>img{display:block!important;width:min(82vw,720px)!important;max-width:100%!important;height:auto!important;max-height:62vh!important;object-fit:contain!important;object-position:center!important;margin:0 auto!important}
-#splash-buttons{position:relative!important;left:auto!important;top:auto!important;transform:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:10px!important;width:auto!important;max-width:92vw!important;margin:0 auto!important;z-index:10000002!important}
-#splash-buttons button{width:200px!important;max-width:90vw!important;min-width:0!important;height:46px!important;min-height:46px!important;box-sizing:border-box!important}
-#splash-xwallet-text{z-index:10000001!important}
-@media(max-width:768px){
- #splash-screen>div:first-child>img{max-height:58vh!important;width:min(90vw,520px)!important}
- #splash-buttons{width:auto!important;gap:9px!important}
- #splash-buttons button{width:200px!important;height:46px!important}
-}
-/* Avoid white flashes behind the app iframe during route/page initialization. */
-html,body,.xw-app-body{background-color:#080f20!important;color-scheme:dark}
-#xw-app-frame{background:#080f20!important;color-scheme:dark!important;display:block!important}
-</style>
 
+
+
+<style id="xw-v94-desktop-login-button-only">
+@media (min-width:769px){
+  #splash-buttons{position:absolute!important;left:50%!important;top:73%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:10px!important;width:auto!important;margin:0!important;z-index:10000002!important}
+  #splash-buttons button{width:190px!important;min-width:190px!important;max-width:190px!important;height:44px!important;min-height:44px!important;margin:0!important}
+}
+/* Keep the wallet app's initial and in-frame navigation canvas navy, including while a page is loading. */
+#xw-app-frame{background-color:#080f20!important;color-scheme:dark!important}
+</style>
 </body>
 </html>
 
