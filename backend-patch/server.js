@@ -1527,9 +1527,13 @@ app.post('/wallet/:uid/deduct', async (req, res) => {
       });
     } catch(e){}
     // ✅ 保存 PLAN 订单
+const requestedOrderId = String(req.body.orderId || '').trim();
+if (requestedOrderId && (requestedOrderId.length > 160 || /[.#$\[\]\/]/.test(requestedOrderId))) {
+  return res.status(400).json({ ok:false, error:'invalid orderId' });
+}
 const planOrder = {
   userId: uid,
-  orderId: genOrderId('PLAN'),
+  orderId: requestedOrderId || genOrderId('PLAN'),
   amount: Number(amount),
   currency: req.body.currency || 'USDT',
 
@@ -4271,302 +4275,95 @@ app.post('/api/commission/info', async (req,res)=>{
    领取佣金
 ========================================================= */
 app.post('/api/commission/claim', async (req,res)=>{
-
-    try{
-
-        const { uid } = req.body;
-
-        if(!uid){
-
-            return res.json({
-                ok:false,
-                message:'missing uid'
-            });
-
-        }
-
-        const userRef =
-            db.ref(`users/${uid}`);
-
-        const snap =
-            await userRef.once('value');
-
-        if(!snap.exists()){
-
-            return res.json({
-                ok:false,
-                message:'user not found'
-            });
-
-        }
-
-        const userData =
-            snap.val() || {};
-
-        // 当前可领取佣金
-        const claimable =
-            Number(userData.claimableCommission || 0);
-
-        if(claimable < 50){
-
-            return res.json({
-                ok:false,
-                message:'Minimum claimable amount is $50 USD'
-            });
-
-        }
-
-        // 当前余额
-        const oldBalance =
-            Number(userData.balance || 0);
-
-        // 已领取佣金
-        const oldClaimed =
-            Number(userData.claimedCommission || 0);
-
-        // 更新数据
-       await userRef.update({
-
-    balance:
-        oldBalance + claimable,
-
-    claimedCommission:
-        oldClaimed + claimable,
-
-    claimableCommission: 0
-
-});
-
-// 实时刷新余额
-broadcastSSE({
-
-    type:'balance',
-
-    userId: uid,
-
-    balance:
-        oldBalance + claimable
-
-});
-
-// 实时刷新佣金
-broadcastSSE({
-
-    type:'commission',
-
-    userId: uid,
-
-    claimableCommission: 0,
-
-    claimedCommission:
-        oldClaimed + claimable
-
-});
-
-res.json({
-
-    ok:true,
-
-    amount: claimable,
-
-    balance:
-        oldBalance + claimable
-
-});
-
-    }catch(e){
-
-        console.log(e);
-
-        res.json({
-            ok:false,
-            message:e.message
-        });
-
+  try{
+    const uid=String(req.body.uid||'').trim();
+    if(!isSafeUid(uid))return res.status(400).json({ok:false,message:'invalid uid'});
+    const userRef=db.ref(`users/${uid}`);
+    let claimedAmount=0;
+    const tx=await userRef.transaction(current=>{
+      if(!current)return;
+      const available=Number(current.claimableCommission||0);
+      if(!Number.isFinite(available)||available<50)return;
+      claimedAmount=available;
+      current.balance=Number(current.balance||0)+available;
+      current.claimedCommission=Number(current.claimedCommission||0)+available;
+      current.claimableCommission=0;
+      return current;
+    });
+    if(!tx.committed){
+      const current=tx.snapshot.val()||{};
+      if(!tx.snapshot.exists())return res.status(404).json({ok:false,message:'user not found'});
+      return res.json({ok:false,message:'Minimum claimable amount is $50 USD',claimableCommission:Number(current.claimableCommission||0)});
     }
-
+    const updated=tx.snapshot.val()||{};
+    broadcastSSE({type:'balance',userId:uid,balance:Number(updated.balance||0),source:'commission_claim'});
+    broadcastSSE({type:'commission',userId:uid,claimableCommission:0,claimedCommission:Number(updated.claimedCommission||0)});
+    return res.json({ok:true,amount:claimedAmount,balance:Number(updated.balance||0),claimableCommission:0,claimedCommission:Number(updated.claimedCommission||0)});
+  }catch(e){
+    console.error('/api/commission/claim error',e);
+    return res.status(500).json({ok:false,message:'commission claim failed'});
+  }
 });
 
 /* =========================================================
    PLAN 投资返佣
 ========================================================= */
 app.post('/api/plan/commission', async (req,res)=>{
-
-    try{
-
-        const {
-            uid,
-            userid,
-            userId,
-            amount
-        } = req.body;
-
-        // ======================================
-        // ✅ 自动兼容 uid / userid / userId
-        // ======================================
-        const realUid =
-            uid || userid || userId;
-
-        if(!realUid || !amount){
-
-            return res.json({
-                ok:false,
-                message:'missing params'
-            });
-
-        }
-
-        // ======================================
-        // 当前用户
-        // ======================================
-        const userRef =
-            db.ref(`users/${realUid}`);
-
-        const snap =
-            await userRef.once('value');
-
-        if(!snap.exists()){
-
-            return res.json({
-                ok:false,
-                message:'user not found'
-            });
-
-        }
-
-        const userData = snap.val() || {};
-
-        // ======================================
-        // 没有上级
-        // ======================================
-        if(!userData.invitedBy){
-
-            return res.json({
-                ok:true,
-                message:'no inviter'
-            });
-
-        }
-
-        const inviterUid =
-            userData.invitedBy;
-
-        // ======================================
-        // 🌟 返佣规则
-        // 投资 >=1000 USDT
-        // 上级获得 50 USDT
-        // ======================================
-        let commission = 0;
-
-        if(Number(amount) >= 1000){
-
-            commission = 50;
-
-        }
-
-        if(commission <= 0){
-
-            return res.json({
-                ok:true,
-                message:'no commission'
-            });
-
-        }
-
-        // ======================================
-        // 上级数据
-        // ======================================
-        const inviterRef =
-            db.ref(`users/${inviterUid}`);
-
-        const inviterSnap =
-            await inviterRef.once('value');
-
-        const inviterData =
-            inviterSnap.val() || {};
-
-        // 当前待领取佣金
-        const oldCommission =
-            Number(
-                inviterData.claimableCommission || 0
-            );
-
-        // ======================================
-        // ✅ 更新佣金
-        // ======================================
-        await inviterRef.update({
-
-            claimableCommission:
-                oldCommission + commission
-
-        });
-
-        // ======================================
-        // ✅ SSE 实时刷新
-        // ======================================
-        broadcastSSE({
-
-            type:'commission',
-
-            userId: inviterUid,
-
-            claimableCommission:
-                oldCommission + commission,
-
-            claimedCommission:
-                Number(
-                    inviterData.claimedCommission || 0
-                )
-
-        });
-
-        // ======================================
-        // ✅ 保存返佣记录
-        // ======================================
-        const logId =
-            Date.now().toString();
-
-        await db.ref(
-            `commissionLogs/${logId}`
-        ).set({
-
-            fromUid: realUid,
-
-            inviterUid,
-
-            amount: Number(amount),
-
-            commission,
-
-            createdAt: Date.now()
-
-        });
-
-        console.log(
-
-            `返佣成功 ${realUid} -> ${inviterUid} +${commission}`
-
-        );
-
-        res.json({
-            ok:true
-        });
-
-    }catch(e){
-
-        console.log(e);
-
-        res.json({
-
-            ok:false,
-
-            message:e.message
-
-        });
-
+  try {
+    const realUid=String(req.body.uid||req.body.userid||req.body.userId||'').trim();
+    const orderId=String(req.body.orderId||'').trim();
+    const amount=Number(req.body.amount||0);
+    if(!isSafeUid(realUid)||!orderId||orderId.length>160||/[.#$\[\]\/]/.test(orderId)||!Number.isFinite(amount)||amount<=0){
+      return res.status(400).json({ok:false,message:'invalid uid, orderId or amount'});
     }
-
+    const planOrderSnap=await db.ref(`orders/plan/${orderId}`).once('value');
+    if(!planOrderSnap.exists())return res.status(404).json({ok:false,message:'plan order not found; commission not issued'});
+    const planOrder=planOrderSnap.val()||{};
+    if(String(planOrder.userId||planOrder.uid||'')!==realUid || Math.abs(Number(planOrder.amount||0)-amount)>0.000001){
+      return res.status(403).json({ok:false,message:'plan order ownership or amount mismatch'});
+    }
+    const userSnap=await db.ref(`users/${realUid}`).once('value');
+    if(!userSnap.exists())return res.status(404).json({ok:false,message:'user not found'});
+    const userData=userSnap.val()||{};
+    const inviterUid=String(userData.invitedBy||'').trim();
+    if(!inviterUid)return res.json({ok:true,commission:0,message:'no inviter'});
+    if(amount<1000)return res.json({ok:true,commission:0,message:'investment below commission threshold'});
+    const commission=50;
+    const inviterRef=db.ref(`users/${inviterUid}`);
+    let alreadyProcessed=false;
+    const tx=await inviterRef.transaction(current=>{
+      if(!current)return;
+      const processed=current.planCommissionOrders&&typeof current.planCommissionOrders==='object'?current.planCommissionOrders:{};
+      if(processed[orderId]){alreadyProcessed=true;return;}
+      current.planCommissionOrders=processed;
+      current.planCommissionOrders[orderId]=true;
+      current.claimableCommission=Number(current.claimableCommission||0)+commission;
+      return current;
+    });
+    if(!tx.committed){
+      const latest=tx.snapshot.val()||{};
+      if(alreadyProcessed||latest.planCommissionOrders&&latest.planCommissionOrders[orderId]){
+        return res.json({ok:true,alreadyProcessed:true,commission:0,message:'commission already settled'});
+      }
+      return res.status(404).json({ok:false,message:'inviter account not found'});
+    }
+    const inviterData=tx.snapshot.val()||{};
+    const logId='plan_'+orderId;
+    await db.ref(`commissionLogs/${logId}`).update({
+      id:logId,source:'plan_investment',orderId,fromUid:realUid,inviterUid,
+      amount,commission,createdAt:Date.now()
+    });
+    broadcastSSE({type:'commission',userId:inviterUid,
+      claimableCommission:Number(inviterData.claimableCommission||0),
+      claimedCommission:Number(inviterData.claimedCommission||0)});
+    console.log(`[PLAN COMMISSION] ${realUid} -> ${inviterUid} +${commission}; order=${orderId}`);
+    return res.json({ok:true,commission,claimableCommission:Number(inviterData.claimableCommission||0),inviterUid});
+  }catch(e){
+    console.error('/api/plan/commission error',e);
+    return res.status(500).json({ok:false,message:'commission settlement failed'});
+  }
 });
+
     /* =========================================================
    绑定邀请人
 ========================================================= */
@@ -4669,11 +4466,33 @@ app.get('/api/referrals/:uid', async (req, res) => {
 
     const snap = await db.ref(`referrals/${uid}`).once('value');
     const raw = snap.val() || {};
-    const list = Object.values(raw)
+    const childIds = Object.values(raw)
       .filter(item => item && item.uid && isSafeUid(String(item.uid)))
-      .map(item => ({ uid: String(item.uid), createdAt: Number(item.createdAt || 0) }))
-      .sort((a, b) => a.createdAt - b.createdAt);
-
+      .map(item => ({ uid: String(item.uid), createdAt: Number(item.createdAt || 0) }));
+    const rechargeSnap = await db.ref('orders/recharge').once('value');
+    const rechargeRaw = rechargeSnap.val() || {};
+    const rechargeOrders = Array.isArray(rechargeRaw) ? rechargeRaw : Object.values(rechargeRaw);
+    const list = await Promise.all(childIds.map(async child => {
+      const childSnap = await db.ref(`users/${child.uid}`).once('value');
+      const childData = childSnap.val() || {};
+      const successfulDeposits = rechargeOrders.filter(order => order &&
+        String(order.userId || order.user || '') === child.uid &&
+        ['approved','success'].includes(String(order.status || '').toLowerCase()))
+        .map(order => ({
+          amount: Number(order.estimate ?? order.amount ?? order.receivedAmount ?? order.actualAmount ?? 0),
+          time: Number(order.approvedAt || order.processedAt || order.timestamp || 0)
+        }))
+        .filter(order => Number.isFinite(order.amount) && order.amount > 0)
+        .sort((a,b) => a.time - b.time);
+      return {
+        uid: child.uid,
+        createdAt: child.createdAt || Number(childData.createdAt || childData.registeredAt || 0),
+        firstDepositAmount: successfulDeposits.length ? successfulDeposits[0].amount : 0,
+        firstDepositAt: successfulDeposits.length ? successfulDeposits[0].time : 0,
+        inviterUid: String(childData.invitedBy || uid)
+      };
+    }));
+    list.sort((a,b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
     return res.json({ ok: true, list, count: list.length });
   } catch (e) {
     console.error('/api/referrals error', e);

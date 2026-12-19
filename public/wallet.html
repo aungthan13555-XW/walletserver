@@ -124,19 +124,7 @@ if(ref){
         // A. 强制执行文本替换
         forceReplace();
 
-        // B. 智能分流：检测是否已有 passcode
-        const hasPasscode = localStorage.getItem('wallet_pass_val') && localStorage.getItem('wallet_pass_val').length >= 6;
-        const btnCreate = document.getElementById('btn-create-wallet');
-        const btnLogin = document.getElementById('btn-login-wallet');
-        
-        if (hasPasscode) {
-            if (btnCreate) btnCreate.style.display = 'none';
-            if (btnLogin) btnLogin.style.display = 'block';
-        } else {
-            if (btnCreate) btnCreate.style.display = 'block';
-            if (btnLogin) btnLogin.style.display = 'block';
-        }
-
+        // Passcode button visibility is controlled by the unified gate below.
         // C. 锁屏时间恢复逻辑
         const savedLockDuration = localStorage.getItem('KEY_LOCK_DUR');
         if (savedLockDuration) {
@@ -222,7 +210,7 @@ function closeMainMenuOnOutside() {
     if(splash){splash.style.display='flex';splash.style.opacity='1';}
     var create=document.getElementById('btn-create-wallet'),login=document.getElementById('btn-login-wallet');
     if(create)create.style.display=hasPasscode()?'none':'inline-flex';
-    if(login)login.style.display=hasPasscode()?'inline-flex':'none';
+    if(login)login.style.display='inline-flex';
     var buttons=document.getElementById('splash-buttons');if(buttons)buttons.style.display='flex';
     document.body.classList.add('locked-state');
   }
@@ -618,11 +606,7 @@ function closeMainMenuOnOutside() {
 </div>
 
 <div class="sub-network-lbl" id="sub-network-count-2">Subordinate Network (0)</div>
-<div class="empty-network-area">
-    <svg class="folder-icon-svg" viewBox="0 0 24 24">
-        <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
-    </svg>
-</div>
+<div id="commission-subordinate-list" class="commission-subordinate-list"><div class="empty-network-area"><svg class="folder-icon-svg" viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></div></div>
 <button class="app-back-unified-btn" onclick="goBackFromSubNetwork()">Back</button>
         </div>
     </div>
@@ -845,130 +829,17 @@ let backendCommissionsState = {
 // 🌟 从后端读取真实佣金
 // ======================================
 async function loadRealCommissionData(){
-
     try{
-
-        const uid =
-            localStorage.getItem("wallet_uid");
-
+        const uid=localStorage.getItem('wallet_uid')||localStorage.getItem('userid')||localStorage.getItem('nexbit_uid');
         if(!uid) return;
-
-        let claimable = 0;
-        let claimed = 0;
-        let added = 0;
-        let settleOk = false;
-
-        // 1. 读取后端持久化佣金（含历史已结算与已领取金额）
-        try{
-
-            const res =
-                await fetch("/api/commission/info", {
-
-                    method:"POST",
-
-                    headers:{
-                        "Content-Type":"application/json"
-                    },
-
-                    body: JSON.stringify({
-                        uid
-                    })
-
-                });
-
-            const data =
-                await res.json();
-
-            if(data.ok){
-
-                claimable =
-                    Number(data.claimableCommission || 0);
-
-                claimed =
-                    Number(data.claimedCommission || 0);
-
-            } else {
-
-                console.log("佣金读取失败");
-
-            }
-
-        }catch(e){
-
-            console.log("佣金读取失败", e);
-
-        }
-
-        // 2. 自动佣金持久化结算：每个合格下级（主余额 ≥ 1000 USD）每人 +50，
-        //    直接写入后端 users/{uid}.claimableCommission，刷新页面不归零
-        try{
-
-            const sres =
-                await fetch("/api/commission/settle-auto", {
-
-                    method:"POST",
-
-                    headers:{
-                        "Content-Type":"application/json"
-                    },
-
-                    body: JSON.stringify({
-                        uid
-                    })
-
-                });
-
-            const sdata =
-                await sres.json();
-
-            if(sdata.ok){
-
-                settleOk = true;
-
-                added = Number(sdata.added || 0);
-
-                claimable =
-                    Number(sdata.claimableCommission || claimable);
-
-                claimed =
-                    Number(sdata.claimedCommission || claimed);
-
-            }
-
-        }catch(e){
-
-            console.log("自动佣金结算失败，走本地兜底", e);
-
-        }
-
-        // 3. 后端结算接口不可用时，前端本地兜底计算（仅展示，不持久化）
-        if(!settleOk){
-
-            const fallback = await computeAutoCommission();
-
-            if (fallback > 0) {
-                claimable += fallback;
-            }
-
-            added = fallback;
-
-        }
-
-        window.__lastAutoCommission = added;
-
-        backendCommissionsState.unclaimed = claimable;
-        backendCommissionsState.claimed = claimed;
-        backendCommissionsState.totalEarned =
-            claimable + claimed;
-
+        const res=await fetch('/api/commission/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid})});
+        const data=await res.json();
+        if(!res.ok||!data.ok) throw new Error(data.message||'Commission data unavailable');
+        backendCommissionsState.unclaimed=Number(data.claimableCommission||0);
+        backendCommissionsState.claimed=Number(data.claimedCommission||0);
+        backendCommissionsState.totalEarned=backendCommissionsState.unclaimed+backendCommissionsState.claimed;
         refreshCommissionDataUI();
-
-    }catch(e){
-
-        console.log("读取佣金失败", e);
-
-    }
-
+    }catch(e){console.error('读取佣金失败',e);}
 }
 
 // =========================================================
@@ -1049,50 +920,27 @@ window.showCenterToast = function(message, duration){
 // 🌟 点击 Claim Commissions：将未领取佣金转入主余额并清零
 // =========================================================
 window.claimCommissions = async function claimCommissions() {
-    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('userid') || localStorage.getItem('nexbit_uid');
-    if (!uid) { showCenterToast('Wallet not initialized. Please try again.'); return; }
-    const amount = Number(backendCommissionsState.unclaimed) || 0;
-    if (amount <= 0) { showCenterToast('No commission available to claim'); return; }
-
-    // 后端 claim 接口（尽力而为，失败不阻断）
-    try {
-        await fetch('/api/commission/claim', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ uid: uid })
-        });
-    } catch(e) { console.log('后端 claim 失败，走本地转入', e); }
-
-    // 本地转入主余额（保证前端主余额增加 + Claimable 清零）
-    let credited = false;
-    try {
-        const res = await fetch(CHECKIN_BACKEND + '/wallet/' + uid + '/credit', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ amount: amount, reason: 'commission_claim' })
-        });
-        const data = await res.json();
-        credited = !!data.ok;
-    } catch(e) { console.error('佣金转入主余额失败:', e); }
-
-    if (!credited) { showCenterToast('Claim failed, please try again later.'); return; }
-
-    backendCommissionsState.claimed += amount;
-    backendCommissionsState.unclaimed = 0;
-    backendCommissionsState.totalEarned = backendCommissionsState.claimed + backendCommissionsState.unclaimed;
-    refreshCommissionDataUI();
-
-    // 触发主余额刷新（与 VIP/签到逻辑一致）
-    if (typeof window.pullBalance === 'function') {
-        setTimeout(function() { window.pullBalance(); }, 500);
-    }
-    window.dispatchEvent(new CustomEvent('nexbit-balance-change', { detail: { amount: amount } }));
-    showCenterToast('Claim successful! Transferred to your main balance.');
+    const uid=localStorage.getItem('wallet_uid')||localStorage.getItem('userid')||localStorage.getItem('nexbit_uid');
+    if(!uid){showCenterToast('Wallet not initialized. Please try again.');return;}
+    const amount=Number(backendCommissionsState.unclaimed)||0;
+    if(amount<50){showCenterToast('Minimum claimable amount is $50 USD');return;}
+    try{
+        const res=await fetch('/api/commission/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid})});
+        const data=await res.json();
+        if(!res.ok||!data.ok) throw new Error(data.message||'Claim failed');
+        backendCommissionsState.claimed=Number(data.claimedCommission||backendCommissionsState.claimed+Number(data.amount||amount));
+        backendCommissionsState.unclaimed=Number(data.claimableCommission||0);
+        backendCommissionsState.totalEarned=backendCommissionsState.claimed+backendCommissionsState.unclaimed;
+        refreshCommissionDataUI();
+        if(typeof window.pullBalance==='function')setTimeout(()=>window.pullBalance(),500);
+        window.dispatchEvent(new CustomEvent('nexbit-balance-change',{detail:{amount:Number(data.amount||amount)}}));
+        showCenterToast('Claim successful! Transferred to your main balance.');
+    }catch(e){console.error('佣金领取失败',e);showCenterToast(e.message||'Claim failed, please try again later.');}
 };
 
  
     // 弹窗控制逻辑桩
-    window.openReferralRewards = () => { document.getElementById('referral-rewards-panel').style.display = 'flex'; };
+    window.openReferralRewards = () => { document.getElementById('referral-rewards-panel').style.display = 'flex'; loadReferralNetwork(); loadRealCommissionData(); };
     window.closeReferralRewards = () => { document.getElementById('referral-rewards-panel').style.display = 'none'; };
     window.navigateToCommissionWallet = () => { document.getElementById('referral-rewards-panel').style.display = 'none'; document.getElementById('commission-wallet-panel').style.display = 'flex'; loadReferralNetwork(); loadRealCommissionData(); };
     window.closeCommissionWallet = () => { document.getElementById('commission-wallet-panel').style.display = 'none'; };
@@ -2592,152 +2440,49 @@ document.addEventListener("DOMContentLoaded", () => {
 // ================================
 
 async function loadReferralNetwork(){
-
     try{
-
-        const uid =
-            localStorage.getItem("wallet_uid") ||
-            localStorage.getItem("userid");
-
+        const uid = localStorage.getItem("wallet_uid") || localStorage.getItem("userid") || localStorage.getItem("nexbit_uid");
         if(!uid) return;
-
-        const res = await fetch(
-
-            `/api/referrals/${uid}`
-
-        );
-
+        const res = await fetch(`/api/referrals/${encodeURIComponent(uid)}`);
+        if(!res.ok) throw new Error('Referral list request failed');
         const data = await res.json();
-
-        const list = data.list || [];
-
-        // 更新人数（推荐奖励页 + 佣金钱包页同步）
-        const countEl =
-            document.getElementById(
-                "sub-network-count"
-            );
-
-        if(countEl){
-
-            countEl.innerText =
-                `Subordinate Network (${list.length})`;
-
-        }
-
-        const countEl2 =
-            document.getElementById(
-                "sub-network-count-2"
-            );
-
-        if(countEl2){
-
-            countEl2.innerText =
-                `Subordinate Network (${list.length})`;
-
-        }
-
-        // 获取列表区域
-        const listEl =
-            document.getElementById(
-                "subordinate-list"
-            );
-
-        if(!listEl) return;
-
-        // 无下级
-        if(list.length <= 0){
-
-            return;
-
-        }
-
-        // 有下级
-        listEl.innerHTML = "";
-
-        list.forEach(item=>{
-
-            const subUid = item.uid || item.userId || item.id || '';
-
-            const subCard = document.createElement('div');
-
-            subCard.style.cssText =
-                'background:#1c1f26;padding:14px;border-radius:14px;margin-bottom:10px;';
-
-            subCard.innerHTML = `
-
-                <div style="
-                    font-size:14px;
-                    font-weight:bold;
-                    color:white;
-                ">
-                    ${subUid}
-                </div>
-
-                <div style="
-                    font-size:12px;
-                    color:#8b949e;
-                    margin-top:6px;
-                ">
-                    Joined:
-                    ${new Date(item.createdAt).toLocaleString()}
-                </div>
-
-                <div style="
-                    font-size:12px;
-                    color:#8b949e;
-                    margin-top:4px;
-                ">
-                    Subordinates:
-                    <span style="color:#f5c518;font-weight:bold;" class="sub-count-num">0</span>
-                </div>
-
-            `;
-
-            listEl.appendChild(subCard);
-
-            // 异步刷新该下级自身的下级数量（括号数字随实际数量更新）
-            (async function(cardEl, sUid){
-
-                if(!sUid) return;
-
-                try{
-
-                    const r = await fetch(
-                        '/api/referrals/' + encodeURIComponent(sUid)
-                    );
-
-                    const d = await r.json();
-
-                    const n =
-                        (d && d.list && d.list.length) || 0;
-
-                    const numEl =
-                        cardEl.querySelector('.sub-count-num');
-
-                    if(numEl){
-                        numEl.innerText = n;
-                    }
-
-                }catch(e){
-
-                    console.log('读取下级数量失败', sUid, e);
-
-                }
-
-            })(subCard, subUid);
-
+        const list = Array.isArray(data.list) ? data.list : [];
+        ['sub-network-count','sub-network-count-2'].forEach(id=>{
+            const el=document.getElementById(id);
+            if(el) el.textContent=`Subordinate Network (${list.length})`;
         });
-
-    }catch(err){
-
-        console.log(
-            "Failed to load referral network:",
-            err
-        );
-
-    }
-
+        const containers = [document.getElementById('subordinate-list'), document.getElementById('commission-subordinate-list')].filter(Boolean);
+        containers.forEach(container=>{
+            container.innerHTML='';
+            if(!list.length){
+                const empty=document.createElement('div');
+                empty.className='no-activity-zone';
+                empty.innerHTML='<div class="activity-icon-container"><svg class="activity-svg-shape" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></div><div class="no-activity-title">No Referral Activity Yet</div><div class="no-activity-desc">Your invited friends list will appear here</div>';
+                container.appendChild(empty);
+                return;
+            }
+            list.forEach(item=>{
+                const subUid=String(item.uid||item.userId||item.id||'');
+                const card=document.createElement('div');
+                card.className='xw-subordinate-card';
+                const title=document.createElement('div'); title.className='xw-subordinate-id'; title.textContent=subUid;
+                const joined=document.createElement('div'); joined.className='xw-subordinate-meta'; joined.textContent='Joined: '+(item.createdAt?new Date(Number(item.createdAt)).toLocaleString():'—');
+                const deposit=document.createElement('div'); deposit.className='xw-subordinate-meta'; deposit.textContent='First Deposit: $'+Number(item.firstDepositAmount||0).toFixed(2);
+                const parent=document.createElement('div'); parent.className='xw-subordinate-meta'; parent.textContent='Parent Account: '+String(item.inviterUid||uid);
+                const subcount=document.createElement('div'); subcount.className='xw-subordinate-meta'; subcount.innerHTML='Subordinates: <b class="sub-count-num">0</b>';
+                card.append(title,joined,deposit,parent,subcount);
+                container.appendChild(card);
+                if(subUid){
+                    fetch('/api/referrals/'+encodeURIComponent(subUid)).then(r=>r.ok?r.json():null).then(d=>{
+                        const n=(d&&Array.isArray(d.list))?d.list.length:0;
+                        const num=card.querySelector('.sub-count-num'); if(num)num.textContent=String(n);
+                    }).catch(()=>{});
+                }
+            });
+        });
+    }catch(err){console.log('Failed to load referral network:',err);}
 }
+
   // ================================
 // Daily Check-in System (NY time, 24h cooldown, auto-add to balance)
 // ================================
@@ -2763,6 +2508,7 @@ async function syncPasscodeFromServer() {
           const cb=document.getElementById('btn-create-wallet');
           const lb=document.getElementById('btn-login-wallet');
           if(sc&&cb&&lb){cb.style.display='none';lb.style.display='inline-flex';sc.classList.add('xw-has-existing-wallet');}
+          var entryButtons=document.getElementById('splash-buttons');if(entryButtons)entryButtons.style.display='flex';
           console.log('Passcode synced from server (local was empty/default).');
         }
       } else {
@@ -6271,6 +6017,14 @@ html body{top:0!important}
 <script id="xw-v95-platform-language-parent">
 (function(){function sync(){var f=document.getElementById('xw-app-frame');if(!f)return;try{f.contentWindow.postMessage({type:'XW_LANGUAGE_CHANGED',lang:localStorage.getItem('nexbit_language')||'en'},location.origin)}catch(e){}}window.addEventListener('storage',function(e){if(e.key==='nexbit_language')sync()});var f=document.getElementById('xw-app-frame');if(f)f.addEventListener('load',sync);window.addEventListener('xw-language-changed',sync);})();
 </script>
+
+
+
+<style id="xw-v96-referral-network-theme">
+#referral-rewards-panel .xw-subordinate-card,#commission-wallet-panel .xw-subordinate-card{background:linear-gradient(145deg,#172e4c,#10213a)!important;border:1px solid rgba(59,130,246,.32)!important;border-radius:14px!important;padding:14px!important;margin:0 0 10px!important;color:#edf6ff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.025)}
+.xw-subordinate-id{font-size:14px;font-weight:800;color:#fff;overflow-wrap:anywhere}.xw-subordinate-meta{font-size:12px;color:#b8cbe2;margin-top:6px;overflow-wrap:anywhere}.xw-subordinate-meta b{color:#f5c518}.commission-subordinate-list{width:100%;margin:8px 0 14px}.commission-subordinate-list .no-activity-zone{background:linear-gradient(145deg,#172e4c,#10213a)!important;border:1px solid rgba(59,130,246,.32)!important;border-radius:14px;padding:18px}
+</style>
+
 </body>
 </html>
 
@@ -8757,7 +8511,5 @@ canvas#lr-wheelCanvas {
   window.addEventListener('pageshow',function(){setTimeout(hideFinishedSplash,0);});
 })();
 </script>
-
-
 
 
