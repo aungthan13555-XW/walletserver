@@ -244,15 +244,6 @@ input:focus {
 .center-toast-box .toast-btn:hover { background: rgba(0,210,255,0.2); }
 @keyframes toastFadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
 </style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
-<style id="xw-v93-hide-google-translate-banner">
-.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos{display:none!important;visibility:hidden!important}html body{top:0!important}
-</style>
-<style id="xw-v94-google-banner-guard">
-html,body{top:0!important;margin-top:0!important}
-.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos,iframe.goog-te-banner-frame{display:none!important;visibility:hidden!important;height:0!important;max-height:0!important;pointer-events:none!important}
-body>.skiptranslate{display:none!important;height:0!important;max-height:0!important;overflow:hidden!important}
-</style>
-<script id="xw-v94-google-banner-guard-script">(function(){function hideGoogleBanner(){try{document.querySelectorAll('.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos,iframe.goog-te-banner-frame,body>.skiptranslate').forEach(function(el){el.style.setProperty('display','none','important');el.style.setProperty('visibility','hidden','important');el.style.setProperty('height','0','important');el.style.setProperty('max-height','0','important');el.style.setProperty('pointer-events','none','important');});document.documentElement.style.setProperty('top','0','important');document.body.style.setProperty('top','0','important');}catch(e){}}hideGoogleBanner();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hideGoogleBanner,{once:true});new MutationObserver(hideGoogleBanner).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});window.addEventListener('load',hideGoogleBanner);window.addEventListener('pageshow',hideGoogleBanner);})();</script>
 </head><body><div class="wrap">
 <div class="label">Coin</div>
 <select id="coinSelect"></select>
@@ -639,29 +630,4 @@ initCoins();
 refresh();
 renderHistory();
 </script>
-<script id="xw-v92-shared-language-bridge">
-(function(){
-  'use strict';
-  var supported={en:1,fr:1,ko:1,it:1};
-  var started=false;
-  function apply(){
-    var lang=localStorage.getItem('nexbit_language')||'en';
-    if(!supported[lang]||lang==='en')return;
-    var combo=document.querySelector('.goog-te-combo');
-    if(combo){if(combo.value!==lang){combo.value=lang;combo.dispatchEvent(new Event('change'));}return;}
-    if(started)return;started=true;
-    if(!document.getElementById('google_translate_element')){var host=document.createElement('div');host.id='google_translate_element';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';document.body.appendChild(host);}
-    window.googleTranslateElementInit=function(){
-      try{new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,fr,ko,it',autoDisplay:false},'google_translate_element');}
-      catch(e){}
-      setTimeout(apply,700);setTimeout(apply,1600);
-    };
-    var script=document.createElement('script');script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';script.async=true;document.head.appendChild(script);
-  }
-  window.addEventListener('storage',function(e){if(e.key==='nexbit_language')setTimeout(apply,120);});
-  window.addEventListener('pageshow',function(){setTimeout(apply,300);});
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
-})();
-</script>
-
 </body></html>

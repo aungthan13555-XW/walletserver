@@ -1299,25 +1299,25 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   .wrapper,.container{width:calc(100% - 48px)!important;max-width:1180px!important;margin-left:auto!important;margin-right:auto!important}
   .container{padding-left:0!important;padding-right:0!important}
   .section-title{text-align:left!important}
-  .scroll-wrap{width:100%!important}
-  .pools-scroll{display:flex!important;justify-content:center!important}
+  .scroll-wrap{display:flex!important;width:100%!important;max-width:100%!important;overflow:visible!important;justify-content:stretch!important;}
+  .pools-scroll{display:block!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;justify-content:flex-start!important;}
+  .pools-grid{display:grid!important;grid-template-columns:repeat(8,var(--card-w))!important;grid-template-rows:var(--card-h)!important;width:max-content!important;margin:0!important;}
 }
 </style>
-<style id="xw-v93-hide-google-translate-banner">
-.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos{display:none!important;visibility:hidden!important}html body{top:0!important}
-</style>
-<style id="xw-v94-google-banner-guard">
-html,body{top:0!important;margin-top:0!important}
-.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos,iframe.goog-te-banner-frame{display:none!important;visibility:hidden!important;height:0!important;max-height:0!important;pointer-events:none!important}
-body>.skiptranslate{display:none!important;height:0!important;max-height:0!important;overflow:hidden!important}
-</style>
-<script id="xw-v94-google-banner-guard-script">(function(){function hideGoogleBanner(){try{document.querySelectorAll('.goog-te-banner-frame,.goog-te-balloon-frame,.goog-te-menu-frame,#goog-gt-tt,.goog-te-spinner-pos,iframe.goog-te-banner-frame,body>.skiptranslate').forEach(function(el){el.style.setProperty('display','none','important');el.style.setProperty('visibility','hidden','important');el.style.setProperty('height','0','important');el.style.setProperty('max-height','0','important');el.style.setProperty('pointer-events','none','important');});document.documentElement.style.setProperty('top','0','important');document.body.style.setProperty('top','0','important');}catch(e){}}hideGoogleBanner();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hideGoogleBanner,{once:true});new MutationObserver(hideGoogleBanner).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});window.addEventListener('load',hideGoogleBanner);window.addEventListener('pageshow',hideGoogleBanner);})();</script>
-
 <style id="xw-v94-featured-pools-first-paint">
 .pool-live-price{display:block;min-height:14px;margin-top:-2px;color:#eaf4ff;font-size:11px;font-weight:700;line-height:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pool-live-price:not(.is-live){color:#8ba2c2;font-weight:500;font-size:10px}
 .pool-spark-placeholder{display:block;width:100%;height:100%;min-height:24px;background:linear-gradient(90deg,rgba(30,200,160,.05),rgba(30,200,160,.12),rgba(30,200,160,.05));border-radius:4px}
 #scr{min-height:var(--card-h);contain:layout paint}
+</style>
+
+<style id="xw-v95-featured-pools-stable-first-paint">
+#wrap{display:flex!important;align-items:center!important;width:100%!important;max-width:100%!important;min-height:var(--card-h)!important;overflow:visible!important}
+#scr{display:block!important;flex:1 1 0!important;width:100%!important;max-width:100%!important;min-width:0!important;min-height:var(--card-h)!important;overflow-x:auto!important;overflow-y:hidden!important;visibility:visible!important;opacity:1!important}
+#grid{display:grid!important;grid-template-columns:repeat(8,var(--card-w))!important;grid-template-rows:var(--card-h)!important;gap:6px!important;width:max-content!important;min-width:max-content!important;visibility:visible!important;opacity:1!important}
+#grid .pool-card{visibility:visible!important;opacity:1!important;}
+#grid .pool-live-price{min-height:14px!important;display:block!important}
+@media(min-width:769px){#scr{scrollbar-width:none!important}#scr::-webkit-scrollbar{display:none!important}}
 </style>
 </head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
@@ -2869,7 +2869,7 @@ window.addEventListener('load', () => {
           '<span class="coin-change-badge hide" id="ch-'+c.id+'">—</span>'+
           '<span class="leverage-tag">'+c.lev+'</span>'+
         '</div>'+
-        '<div class="pool-live-price" id="pr-'+c.id+'" aria-live="polite">Loading live price…</div>'+
+        '<div class="pool-live-price" id="pr-'+c.id+'" aria-live="polite">—</div>'+
         '<div class="sparkline" id="sp-'+c.id+'"><span class="pool-spark-placeholder" aria-hidden="true"></span></div>'+
       '</div>';
     }).join('');
@@ -3218,36 +3218,6 @@ window.addEventListener('load', () => {
   .scroll-arrow.right { right: 2px !important; }
 }
 </style>
-<script id="xw-v7-fit-feature-pool-cards">
-(function(){
-  function fitDesktopPoolCards(){
-    if(window.matchMedia('(max-width: 768px)').matches) return;
-    var container=document.querySelector('.container');
-    var scroller=document.getElementById('scr');
-    var grid=document.getElementById('grid');
-    var card=grid&&grid.querySelector('.pool-card');
-    if(!container||!scroller||!grid||!card) return;
-    var cardWidth=card.getBoundingClientRect().width;
-    var gridStyle=window.getComputedStyle(grid);
-    var gap=parseFloat(gridStyle.columnGap||gridStyle.gap)||6;
-    var available=Math.max(cardWidth,container.clientWidth-8);
-    var count=Math.max(1,Math.floor((available+gap)/(cardWidth+gap)));
-    var fittedWidth=Math.ceil(count*cardWidth+(count-1)*gap);
-    scroller.style.width=fittedWidth+'px';
-    scroller.style.maxWidth='100%';
-    scroller.style.marginLeft='auto';
-    scroller.style.marginRight='auto';
-  }
-  function scheduleFit(){
-    requestAnimationFrame(fitDesktopPoolCards);
-    setTimeout(fitDesktopPoolCards,250);
-    setTimeout(fitDesktopPoolCards,900);
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',scheduleFit,{once:true}); else scheduleFit();
-  window.addEventListener('resize',scheduleFit);
-})();
-</script>
-
 <style id="xw-v8-dashboard-list-width-fix">
 @media(min-width:621px){
   /* Featured Pools content is capped at 1180px; align the market list and filters to it. */
@@ -3268,31 +3238,6 @@ window.addEventListener('load', () => {
 .bonus-modal-record{border-top-color:rgba(125,180,235,.3)!important}
 </style>
 
-
-<script id="xw-v92-shared-language-bridge">
-(function(){
-  'use strict';
-  var supported={en:1,fr:1,ko:1,it:1};
-  var started=false;
-  function apply(){
-    var lang=localStorage.getItem('nexbit_language')||'en';
-    if(!supported[lang]||lang==='en')return;
-    var combo=document.querySelector('.goog-te-combo');
-    if(combo){if(combo.value!==lang){combo.value=lang;combo.dispatchEvent(new Event('change'));}return;}
-    if(started)return;started=true;
-    if(!document.getElementById('google_translate_element')){var host=document.createElement('div');host.id='google_translate_element';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';document.body.appendChild(host);}
-    window.googleTranslateElementInit=function(){
-      try{new google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,fr,ko,it',autoDisplay:false},'google_translate_element');}
-      catch(e){}
-      setTimeout(apply,700);setTimeout(apply,1600);
-    };
-    var script=document.createElement('script');script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';script.async=true;document.head.appendChild(script);
-  }
-  window.addEventListener('storage',function(e){if(e.key==='nexbit_language')setTimeout(apply,120);});
-  window.addEventListener('pageshow',function(){setTimeout(apply,300);});
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(apply,300);},{once:true});else setTimeout(apply,300);
-})();
-</script>
 
 </body></html>
 
