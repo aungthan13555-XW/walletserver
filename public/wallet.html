@@ -196,7 +196,7 @@ function closeMainMenuOnOutside() {
     try{
       const d=frame.contentDocument;if(!d||!d.head)return;
       let st=d.getElementById('xw-frame-host-fix');
-      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important;color-scheme:dark!important}body{max-width:100%!important;min-height:100vh!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
+      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent=':root{color-scheme:dark!important}html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important;color-scheme:dark!important}body{max-width:100%!important;min-height:100vh!important}img,video,canvas,svg{max-width:100%}select,select:focus,option,optgroup{color:#edf5ff!important;background-color:#10213b!important}select{border-color:#29466e!important}option:checked,option:hover{background:#1b3555!important;color:#fff!important}';d.head.appendChild(st);}
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
@@ -6188,10 +6188,18 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
 
 <style id="xw-v94-desktop-login-button-only">
 @media (min-width:769px){
-  #splash-buttons{position:absolute!important;left:50%!important;top:73%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:10px!important;width:auto!important;margin:0!important;z-index:10000002!important}
-  #splash-buttons button{width:190px!important;min-width:190px!important;max-width:190px!important;height:44px!important;min-height:44px!important;margin:0!important}
+  #splash-buttons{position:absolute!important;left:50%!important;top:80%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:10px!important;width:auto!important;margin:0!important;z-index:10000002!important}
+  #splash-buttons button{width:212px!important;min-width:212px!important;max-width:212px!important;height:48px!important;min-height:48px!important;margin:0!important;font-size:15px!important}
 }
 /* Keep the wallet app's initial and in-frame navigation canvas navy, including while a page is loading. */
+#xw-app-frame{background-color:#080f20!important;color-scheme:dark!important}
+</style>
+
+<style id="xw-v95-dropdown-and-frame-paint">
+:root{color-scheme:dark!important}
+select,select:focus,option,optgroup{color:#edf5ff!important;background-color:#10213b!important}
+select{border-color:#29466e!important}
+option:checked,option:hover{background:#1b3555!important;color:#fff!important}
 #xw-app-frame{background-color:#080f20!important;color-scheme:dark!important}
 </style>
 </body>
