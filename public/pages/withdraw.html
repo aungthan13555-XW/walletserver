@@ -1026,15 +1026,15 @@ function showWithdrawHistory(){
     box.innerHTML = "No withdrawal history.";
   }else{
     box.innerHTML = list.map(o => {
-      const normalizedStatus = String(o.status || 'pending').toLowerCase();
+      const normalizedStatus = String(o.status || 'pending').trim().toLowerCase();
       const statusMap = {
-        pending: '⏳ Processing', PENDING: '⏳ Processing', processing: '⏳ Processing',
+        pending: '⏳ Processing', processing: '⏳ Processing',
         approved: '✅ Success', confirmed: '✅ Success', success: '✅ Success',
-        successful: '✅ Success', completed: '✅ Success', paid: '✅ Success',
+        successful: '✅ Success', completed: '✅ Success', complete: '✅ Success', paid: '✅ Success',
         rejected: '❌ Failed', failed: '❌ Failed', cancelled: '❌ Failed', canceled: '❌ Failed'
       };
       const statusColor =
-        (['approved','confirmed','success','successful','completed','paid'].includes(normalizedStatus)) ? '#00b894' :
+        (['approved','confirmed','success','successful','completed','complete','paid'].includes(normalizedStatus)) ? '#00b894' :
         (['rejected','failed','cancelled','canceled'].includes(normalizedStatus)) ? '#e74c3c' :
         '#f39c12';
       return `
@@ -1077,69 +1077,49 @@ function showWithdrawHistory(){
 
 // ① 同步本地 withdrawal history（核心）
 function syncWithdrawStatus(orderId, newStatus, newData){
-  const s = String(newStatus || "").trim().toLowerCase();
-  if (["success","successful","approved","approve","confirmed","completed","complete","paid","pass","通过"].includes(s)) {
-    newStatus = "approved";
-  } else if (
-    ["failed","failure","reject","rejected","cancel","canceled","cancelled","decline","denied","deny","拒绝","取消"].includes(s)
-  ) {
-    newStatus = "rejected";
+  if (!orderId) return;
+  const raw = String(newStatus || '').trim().toLowerCase();
+  let normalized = '';
+  if (['success','successful','approved','approve','confirmed','completed','complete','paid','pass','通过'].includes(raw)) {
+    normalized = 'approved';
+  } else if (['failed','failure','reject','rejected','cancel','canceled','cancelled','decline','denied','deny','拒绝','取消'].includes(raw)) {
+    normalized = 'rejected';
   } else {
-    return; // 只处理最终状态
+    return;
   }
-  let history = JSON.parse(
-    localStorage.getItem("withdraw_history") || "[]"
-  );
-
+  const history = JSON.parse(localStorage.getItem("withdraw_history") || "[]");
   let changed = false;
-
+  let matched = null;
   history.forEach(o => {
-    if(String(o.orderId) === String(orderId)){
-      if(o.status !== newStatus) { o.status = newStatus; changed = true; }
-      if(newData && newData.frontNote) { o.frontNote = newData.frontNote; changed = true; }
-
-      // 🔐 只有审批成功的钱包才记录为 Used Wallet
-      if(newStatus === "approved"){
-        let okWallets = JSON.parse(
-          localStorage.getItem("approved_wallets") || "[]"
-        );
-        if(!okWallets.includes(o.wallet)){
-          okWallets.push(o.wallet);
-          localStorage.setItem(
-            "approved_wallets",
-            JSON.stringify(okWallets)
-          );
-          // 同步到服务端
-          if(USERID) {
-            fetch(`${API}/api/user/settings`, {
-              method: 'POST', headers: {'Content-Type':'application/json'},
-              body: JSON.stringify({ uid: USERID, approvedWallets: okWallets })
-            }).catch(()=>{});
-          }
-        }
+    if (String(o.orderId) === String(orderId)) {
+      matched = o;
+      if (o.status !== normalized) { o.status = normalized; changed = true; }
+      if (newData && newData.frontNote != null && o.frontNote !== newData.frontNote) {
+        o.frontNote = newData.frontNote; changed = true;
       }
+      if (newData && newData.wallet && !o.wallet) { o.wallet = newData.wallet; changed = true; }
     }
   });
+  if (!matched) return;
+  if (changed) localStorage.setItem("withdraw_history", JSON.stringify(history));
 
-  if(!changed) return;
-
-  localStorage.setItem(
-    "withdraw_history",
-    JSON.stringify(history)
-  );
-
-  // ④ 🔔 自动弹窗提醒
-  if(newStatus === "approved"){
-    showCenterNotify("✅ Withdrawal Approved", "success");
-  }else if(newStatus === "rejected"){
-    showCenterNotify("❌ Withdrawal Rejected", "error");
+  if (normalized === "approved") {
+    const okWallets = JSON.parse(localStorage.getItem("approved_wallets") || "[]");
+    if (matched.wallet && !okWallets.includes(matched.wallet)) {
+      okWallets.push(matched.wallet);
+      localStorage.setItem("approved_wallets", JSON.stringify(okWallets));
+      if (USERID) fetch(`${API}/api/user/settings`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({uid:USERID,approvedWallets:okWallets})
+      }).catch(()=>{});
+    }
   }
-
-  // 🔄 若历史框是打开的，自动刷新
+  if (changed) {
+    if (normalized === "approved") showCenterNotify("✅ Withdrawal Approved", "success");
+    else showCenterNotify("❌ Withdrawal Rejected", "error");
+  }
   const box = document.getElementById("historyBox");
-  if(box && box.style.display === "block"){
-    showWithdrawHistory();
-  }
+  if (changed && box && box.style.display === "block") showWithdrawHistory();
 }
 /************************************
  * 🔔 SSE 监听后台审批结果（关键）
@@ -1191,26 +1171,25 @@ async function syncWithdrawHistory() {
       const existingIds = new Set(history.map(o => o.orderId));
       for (const o of data.orders.withdraw) {
         if (!existingIds.has(o.orderId)) {
-          history.unshift(o);
+          history.unshift(Object.assign({}, o, { status: String(o.status || 'pending').trim().toLowerCase() }));
           existingIds.add(o.orderId);
         } else {
           const found = history.find(e => String(e.orderId) === String(o.orderId));
           if (found) {
-            // Server order state is authoritative; do not leave a locally-created
-            // "pending" row unchanged after the admin has approved/rejected it.
-            if (o.status != null) found.status = String(o.status).toLowerCase();
+            const apiStatus = String(o.status || found.status || 'pending').trim().toLowerCase();
+            if (apiStatus && found.status !== apiStatus) found.status = apiStatus;
             if (o.frontNote != null) found.frontNote = o.frontNote;
-            if (o.time_us || o.time) found.time = o.time_us || o.time;
             if (o.wallet) found.wallet = o.wallet;
+            if (o.coin) found.coin = o.coin;
+            if (o.amount != null) found.amount = o.amount;
+            if (o.estimate != null) found.estimate = o.estimate;
+            if (o.time_us || o.time || o.createdAt) found.time = o.time_us || o.time || o.createdAt;
           }
         }
       }
       localStorage.setItem("withdraw_history", JSON.stringify(history));
-      const historyBox = document.getElementById("historyBox");
-      if (historyBox && historyBox.style.display !== "none") {
-        showWithdrawHistory();
-        historyBox.style.display = "block";
-      }
+      const visibleHistory = document.getElementById("historyBox");
+      if (visibleHistory && visibleHistory.style.display === "block") showWithdrawHistory();
     }
 
     // 同步提款密码（按更新时间戳判断方向：仅当服务端密码更新时才覆盖本地，
@@ -1308,89 +1287,121 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
-
 </script>
-<style id="xw-record-cards-pagination-style">
-.xw-record-card{box-sizing:border-box!important;width:100%!important;margin:8px 0!important;padding:12px!important;border:1px solid rgba(0,210,255,.24)!important;border-radius:10px!important;background:rgba(19,34,58,.72)!important;color:#eef5ff!important;box-shadow:0 4px 14px rgba(0,0,0,.16)!important;overflow-wrap:anywhere}
-.xw-record-pagination{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px;padding:8px}
-.xw-record-pagination button{width:auto!important;min-width:76px;padding:7px 12px!important;margin:0!important;border:1px solid rgba(0,210,255,.35)!important;border-radius:8px!important;background:rgba(20,48,82,.92)!important;color:#eaf6ff!important;box-shadow:none!important}
-.xw-record-pagination button:disabled{opacity:.4!important}
-#xwWithdrawAmountGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end;width:100%}
-#xwWithdrawAmountGrid .xw-withdraw-field{min-width:0}
-#xwWithdrawAmountGrid label{display:block;min-height:20px}
-#xwWithdrawAmountGrid input{width:100%!important}
+
+<style id="xw-v103-record-cards-pagination">
+.xw-record-card{
+  box-sizing:border-box!important;width:100%!important;display:block!important;
+  margin:8px 0!important;padding:12px!important;
+  border:1px solid rgba(0,210,255,.28)!important;border-radius:10px!important;
+  background:#0c172b!important;color:#eef5ff!important;
+  box-shadow:0 3px 12px rgba(0,0,0,.18)!important;overflow-wrap:anywhere!important;
+}
+.xw-record-pager{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  gap:12px!important;flex-wrap:wrap!important;padding:12px 4px!important;margin:8px 0!important;
+  color:#c9d8ec!important;font-size:12px!important;
+}
+.xw-record-pager button{
+  width:auto!important;min-width:76px!important;padding:7px 12px!important;margin:0!important;
+  border:1px solid rgba(0,210,255,.4)!important;border-radius:8px!important;
+  background:#183452!important;color:#eef7ff!important;box-shadow:none!important;
+}
+.xw-record-pager button:disabled{opacity:.35!important;cursor:not-allowed!important}
 #usdtText{display:none!important}
-#xwWithdrawAddressActions{display:flex;gap:10px;width:100%;margin-top:8px}
-#xwWithdrawAddressActions button{width:50%!important;min-width:0!important;margin:0!important}
-@media(max-width:560px){#xwWithdrawAmountGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#xwWithdrawAddressActions{gap:8px}}
+#xwWithdrawAmountGrid{
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  gap:12px!important;align-items:end!important;width:100%!important;margin:0 0 8px!important;
+}
+#xwWithdrawAmountGrid .xw-amount-field{min-width:0!important;display:flex!important;flex-direction:column!important}
+#xwWithdrawAmountGrid label{min-height:34px!important;display:flex!important;align-items:flex-end!important}
+#xwWithdrawAmountGrid input{width:100%!important;min-width:0!important;box-sizing:border-box!important}
+#xwWithdrawAddressActions{display:flex!important;gap:10px!important;width:100%!important;margin:8px 0!important}
+#xwWithdrawAddressActions button{flex:1 1 0!important;width:50%!important;min-width:0!important;margin:0!important}
+@media(max-width:520px){
+ #xwWithdrawAmountGrid{gap:8px!important}
+ #xwWithdrawAmountGrid label{font-size:12px!important;min-height:38px!important}
+ #xwWithdrawAddressActions{gap:8px!important}
+}
 </style>
-<script id="xw-v103-record-pagination-and-withdraw-layout">
+<script id="xw-v103-record-pagination-layout">
 (function(){
-  const pageState = Object.create(null);
-  function paginate(containerId, key){
-    const box=document.getElementById(containerId); if(!box) return;
-    const old=box.querySelector('.xw-record-pagination'); if(old) old.remove();
-    const items=Array.from(box.children).filter(el=>!el.classList.contains('xw-record-pagination'));
-    items.forEach(el=>el.classList.add('xw-record-card'));
-    const totalPages=Math.max(1,Math.ceil(items.length/5));
-    const page=Math.min(Math.max(1,pageState[key]||1),totalPages); pageState[key]=page;
-    items.forEach((el,i)=>el.style.display=(i >= (page-1)*5 && i < page*5) ? '' : 'none');
-    if(items.length<=5) return;
-    const nav=document.createElement('div'); nav.className='xw-record-pagination';
-    const prev=document.createElement('button'); prev.type='button'; prev.textContent='Previous'; prev.disabled=page<=1;
-    const label=document.createElement('span'); label.textContent=page+' / '+totalPages; label.style.cssText='font-size:12px;color:#b9cbe3';
-    const next=document.createElement('button'); next.type='button'; next.textContent='Next'; next.disabled=page>=totalPages;
-    prev.addEventListener('click',()=>{pageState[key]=Math.max(1,page-1);paginate(containerId,key)});
-    next.addEventListener('click',()=>{pageState[key]=Math.min(totalPages,page+1);paginate(containerId,key)});
-    nav.append(prev,label,next); box.appendChild(nav);
+  var pageById = Object.create(null);
+  var boxIds = ['historyBox','rechargeHistoryBox','loanRecordsContainer','planHistoryBox'];
+  function paginate(box){
+    if(!box || !box.id) return;
+    var records = Array.from(box.children).filter(function(el){return !el.classList.contains('xw-record-pager');});
+    records.forEach(function(el){el.classList.add('xw-record-card');});
+    var pages = Math.max(1,Math.ceil(records.length/5));
+    var page = Math.min(Math.max(1,pageById[box.id] || 1),pages);
+    pageById[box.id]=page;
+    records.forEach(function(el,index){
+      el.style.display = (index >= (page-1)*5 && index < page*5) ? '' : 'none';
+    });
+    var old=box.querySelector(':scope > .xw-record-pager');
+    if(old) old.remove();
+    if(records.length<=5) return;
+    var nav=document.createElement('div');nav.className='xw-record-pager';
+    var prev=document.createElement('button');prev.type='button';prev.textContent='Previous';prev.disabled=page<=1;
+    var label=document.createElement('span');label.textContent='Page '+page+' of '+pages;
+    var next=document.createElement('button');next.type='button';next.textContent='Next';next.disabled=page>=pages;
+    prev.addEventListener('click',function(){pageById[box.id]=Math.max(1,page-1);paginate(box);});
+    next.addEventListener('click',function(){pageById[box.id]=Math.min(pages,page+1);paginate(box);});
+    nav.append(prev,label,next);box.appendChild(nav);
   }
-  function installWrappedRenderer(name, containerId, key, isAsync){
-    const original=window[name]; if(typeof original!=='function'||original.__xwWrapped) return;
-    const wrapped=function(){
-      const result=original.apply(this,arguments);
-      const finish=()=>{
-        const box=document.getElementById(containerId); if(!box) return;
-        if(box.style.display!=='none') paginate(containerId,key);
-      };
-      if(isAsync) return Promise.resolve(result).then(v=>{finish();return v});
-      finish(); return result;
-    };
-    wrapped.__xwWrapped=true; window[name]=wrapped;
+  function setupRecords(){
+    boxIds.forEach(function(id){
+      var box=document.getElementById(id);if(!box || box.__xwPagerReady)return;
+      box.__xwPagerReady=true;
+      var observer=new MutationObserver(function(mutations){
+        var hasRecordChange=mutations.some(function(m){
+          return Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).some(function(n){
+            return n.nodeType===1 && !n.classList.contains('xw-record-pager');
+          });
+        });
+        if(hasRecordChange) paginate(box);
+      });
+      observer.observe(box,{childList:true});
+      paginate(box);
+    });
   }
   function arrangeWithdraw(){
-    const c=document.querySelector('.withdraw-box'); if(!c||document.getElementById('xwWithdrawAmountGrid')) return;
-    const amount=document.getElementById('amountUSDT'), coin=document.getElementById('amountCoin');
-    if(amount&&coin){
-      const labels=Array.from(c.querySelectorAll('label'));
-      const amountLabel=labels.find(x=>x.textContent.trim()==='Enter Amount (USDT)');
-      const coinLabel=labels.find(x=>x.textContent.trim()==='Auto-Calculate Currency Amount');
+    var amount=document.getElementById('amountUSDT');
+    var coin=document.getElementById('amountCoin');
+    if(amount&&coin&&!document.getElementById('xwWithdrawAmountGrid')){
+      var labels=Array.from(document.querySelectorAll('label'));
+      var amountLabel=labels.find(function(el){return el.textContent.trim()==='Enter Amount (USDT)';});
+      var coinLabel=labels.find(function(el){return el.textContent.trim()==='Auto-Calculate Currency Amount';});
+      var hint=document.getElementById('calcLoadingHint');
       if(amountLabel&&coinLabel){
-        const grid=document.createElement('div');grid.id='xwWithdrawAmountGrid';
-        const f1=document.createElement('div'),f2=document.createElement('div');
-        f1.className=f2.className='xw-withdraw-field';
-        f1.append(amountLabel,amount);f2.append(coinLabel,coin);grid.append(f1,f2);
-        c.insertBefore(grid,document.getElementById('usdtText')||document.getElementById('password').parentElement);
+        var host=amountLabel.parentNode;
+        var grid=document.createElement('div');grid.id='xwWithdrawAmountGrid';
+        var left=document.createElement('div'),right=document.createElement('div');
+        left.className=right.className='xw-amount-field';
+        host.insertBefore(grid,amountLabel);
+        left.append(amountLabel,amount);
+        right.append(coinLabel);
+        if(hint)right.append(hint);
+        right.append(coin);
+        grid.append(left,right);
       }
     }
-    const forgot=Array.from(c.querySelectorAll('button')).find(b=>b.textContent.trim()==='Forgot Password?');
-    const walletBtn=document.getElementById('walletBtn');
+    var forgot=Array.from(document.querySelectorAll('button')).find(function(b){return b.textContent.trim()==='Forgot Password?';});
+    var walletBtn=document.getElementById('walletBtn');
     if(forgot&&walletBtn&&!document.getElementById('xwWithdrawAddressActions')){
-      const row=document.createElement('div');row.id='xwWithdrawAddressActions';
-      walletBtn.parentNode.insertBefore(row,walletBtn);row.append(walletBtn,forgot);
-      walletBtn.style.width='50%';forgot.style.width='50%';
+      var row=document.createElement('div');row.id='xwWithdrawAddressActions';
+      walletBtn.parentNode.insertBefore(row,walletBtn);
+      row.append(walletBtn,forgot);
     }
-    const eq=document.getElementById('usdtText');if(eq)eq.style.display='none';
+    var eq=document.getElementById('usdtText');if(eq)eq.style.display='none';
   }
-  function install(){
-    arrangeWithdraw();
-    installWrappedRenderer('showWithdrawHistory','historyBox','withdraw',false);
-    installWrappedRenderer('showRechargeHistory','rechargeHistoryBox','deposit',true);
-    installWrappedRenderer('togglePlanHistory','planHistoryBox','plan',false);
-    // Loan renderer is async and renders server records directly.
-    installWrappedRenderer('loadLoanRecords','loanRecordsContainer','loan',true);
+  function init(){
+    arrangeWithdraw();setupRecords();
+    setTimeout(function(){arrangeWithdraw();setupRecords();},300);
+    setTimeout(function(){arrangeWithdraw();setupRecords();},1000);
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
-  setTimeout(install,300);setTimeout(install,1000);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
+
 </body></html>
