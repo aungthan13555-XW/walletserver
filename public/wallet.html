@@ -226,7 +226,15 @@ function closeMainMenuOnOutside() {
     window.__xwPendingRoute=p||'wallet';
     var splash=document.getElementById('splash-screen');
     if(splash){splash.style.display='flex';splash.style.opacity='1';splash.style.visibility='visible';splash.style.zIndex='2147483647';}
-    if(frame){frame.style.visibility='hidden';frame.setAttribute('aria-hidden','true');}
+    if(frame){
+      frame.style.visibility='hidden';
+      frame.setAttribute('aria-hidden','true');
+      // Remove the previously loaded app document while the passcode gate is active.
+      // Hiding alone leaves the protected wallet page loaded in the background.
+      if(frame.getAttribute('src')!=='about:blank') frame.setAttribute('src','about:blank');
+    }
+    var userHeader=document.getElementById('custom-header-user');
+    if(userHeader) userHeader.style.visibility='hidden';
     var create=document.getElementById('btn-create-wallet'),login=document.getElementById('btn-login-wallet');
     // Hold Create briefly while the server is checked, preventing a false "create" prompt
     // for accounts whose password already exists remotely.
@@ -251,6 +259,8 @@ function closeMainMenuOnOutside() {
     sessionStorage.setItem('xw_passcode_verified','1');
     var splash=document.getElementById('splash-screen');if(splash){splash.style.opacity='0';setTimeout(function(){splash.style.display='none';},180);}
     document.body.classList.remove('locked-state');
+    var userHeader=document.getElementById('custom-header-user');
+    if(userHeader) userHeader.style.visibility='visible';
     go(p,false);
   }
   window.__xwResumePendingRoute=resumePendingRoute;
@@ -6179,14 +6189,21 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       splash.style.pointerEvents="auto";
     }
     var frame=document.getElementById("xw-app-frame");
-    if(frame){frame.style.visibility="hidden";frame.setAttribute("aria-hidden","true");}
+    if(frame){
+      frame.style.visibility="hidden";
+      frame.setAttribute("aria-hidden","true");
+      frame.setAttribute("src","about:blank");
+    }
+    var userHeader=document.getElementById("custom-header-user");
+    if(userHeader)userHeader.style.visibility="hidden";
+    window.__xwPendingRoute="wallet";
     document.body.classList.add("locked-state");
     document.body.style.overflow="hidden";
     if(typeof hideGlobalUI==="function") hideGlobalUI();
     var buttons=document.getElementById("splash-buttons");
     if(buttons) buttons.style.display="flex";
     document.querySelectorAll("#lock-screen-ui .dot").forEach(function(dot){dot.classList.remove("filled");});
-    var current=new URLSearchParams(location.search).get("view")||"wallet";
+    var current="wallet";
     if(typeof window.__xwShowPasscodeGate==="function"){
       window.__xwShowPasscodeGate(current);
     }else{
@@ -8731,3 +8748,31 @@ canvas#lr-wheelCanvas {
   },true);
 })();
 </script>
+
+<style id="xw-mobile-account-header-align-v2">
+@media(max-width:850px){
+  #custom-header-user{
+    position:fixed!important;
+    top:calc(env(safe-area-inset-top) + 27px)!important;
+    right:10px!important;
+    transform:translateY(-50%)!important;
+    z-index:1000001!important;
+    display:flex!important;
+    align-items:center!important;
+    height:54px!important;
+    max-width:calc(100vw - 150px)!important;
+  }
+  #custom-header-user .header-trigger{
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:flex-end!important;
+    gap:8px!important;
+    height:54px!important;
+    white-space:nowrap!important;
+  }
+  #custom-header-user .header-avatar-circle{flex:0 0 30px!important}
+  #custom-header-user #vip-badge{display:inline-flex!important;align-items:center!important;white-space:nowrap!important}
+}
+body.locked-state #custom-header-user{visibility:hidden!important;pointer-events:none!important}
+</style>
