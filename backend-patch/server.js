@@ -1490,53 +1490,65 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
     if (!db) return res.status(503).json({ ok:false, error:'no-db' });
 
     const uid = String(req.params.uid || '').trim();
-    const requestedAmount = Number(req.body.amount || 0);
     const reason = String(req.body.reason || 'welcome_bonus');
-
-    if (!isSafeUid(uid))
+    if (!isSafeUid(uid)) {
       return res.status(400).json({ ok:false, error:'invalid uid' });
+    }
 
     await ensureUserExists(uid);
     const userRef = db.ref(`users/${uid}`);
 
-    /* Keep the original backup's users/{uid}/bonus record and balance update,
-       but make the one-time check + credit atomic to prevent parallel claims. */
+    /*
+      The amount must come from the server-created pendingAmount.
+      The client-supplied amount is deliberately not trusted.
+      The claim flag and balance credit are committed in one RTDB transaction,
+      so parallel clicks/requests can credit the bonus only once.
+    */
     const tx = await userRef.transaction((current) => {
       current = current && typeof current === 'object' ? current : {};
-      const bonus = current.bonus && typeof current.bonus === 'object' ? current.bonus : {};
+      const bonus = current.bonus && typeof current.bonus === 'object'
+        ? current.bonus
+        : {};
 
-      if (bonus.claimed === true || current.welcomeBonusClaimed === true) return;
+      if (bonus.claimed === true || current.welcomeBonusClaimed === true) {
+        return;
+      }
 
-      const amount = Number(bonus.pendingAmount) > 0
-        ? Number(bonus.pendingAmount)
-        : requestedAmount;
-      if (!Number.isFinite(amount) || amount <= 0) return;
+      const pendingAmount = Number(bonus.pendingAmount);
+      if (!Number.isFinite(pendingAmount) || pendingAmount <= 0) {
+        return;
+      }
 
-      const finalAmount = Math.round(amount * 100) / 100;
-      if (!(finalAmount > 0)) return;
+      const amount = Math.round(pendingAmount * 100) / 100;
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return;
+      }
 
       const claimTime = now();
-      const newBalance = safeNumber(current.balance, 0) + finalAmount;
+      const currentBalance = safeNumber(current.balance, 0);
 
-      current.balance = newBalance;
+      current.balance = currentBalance + amount;
       current.lastUpdate = claimTime;
       current.boost_last = claimTime;
       current.bonus = {
         claimed: true,
-        amount: finalAmount,
+        amount,
         time: claimTime,
         type: 'welcome'
       };
       current.welcomeBonusClaimed = true;
-      current.welcomeBonusAmount = finalAmount;
+      current.welcomeBonusAmount = amount;
       current.welcomeBonusTime = claimTime;
+
       return current;
     }, undefined, false);
 
     if (!tx.committed || !tx.snapshot || !tx.snapshot.exists()) {
       const latestSnap = await userRef.once('value');
       const latestUser = latestSnap.exists() ? (latestSnap.val() || {}) : {};
-      const latestBonus = latestUser.bonus || {};
+      const latestBonus = latestUser.bonus && typeof latestUser.bonus === 'object'
+        ? latestUser.bonus
+        : {};
 
       if (latestBonus.claimed === true || latestUser.welcomeBonusClaimed === true) {
         return res.json({
@@ -1551,15 +1563,15 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
         });
       }
 
-      return res.status(409).json({ ok:false, error:'invalid amount or bonus not prepared' });
+      return res.status(409).json({ ok:false, error:'bonus-not-prepared' });
     }
 
     const user = tx.snapshot.val() || {};
-    const bonus = user.bonus || {};
+    const bonus = user.bonus && typeof user.bonus === 'object' ? user.bonus : {};
     const amount = Number(bonus.amount || user.welcomeBonusAmount) || 0;
 
-    if (bonus.claimed !== true && user.welcomeBonusClaimed !== true) {
-      return res.status(409).json({ ok:false, error:'bonus-claim-failed' });
+    if (bonus.claimed !== true || user.welcomeBonusClaimed !== true || !(amount > 0)) {
+      return res.status(409).json({ ok:false, error:'bonus-claim-not-confirmed' });
     }
 
     try {
@@ -1577,12 +1589,12 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
       bonus: {
         claimed: true,
         amount,
-        time: bonus.time || user.welcomeBonusTime || now()
+        time: bonus.time || user.welcomeBonusTime || null
       }
     });
   } catch (e) {
-    console.error('/wallet/:uid/bonus error', e);
-    return res.status(500).json({ ok:false, error: e.message });
+    console.error('POST /wallet/:uid/bonus error', e);
+    return res.status(500).json({ ok:false, error:e.message });
   }
 });
 

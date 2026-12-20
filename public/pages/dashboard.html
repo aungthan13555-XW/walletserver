@@ -1942,7 +1942,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
   }
 
-
   function fmtMoney(n) {
     return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
@@ -2175,7 +2174,9 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     claiming = true;
     if (claimBtn) {
       claimBtn.disabled = true;
+      claimBtn.classList.add('disabled');
       claimBtn.textContent = 'Processing...';
+      claimBtn.setAttribute('aria-busy', 'true');
     }
 
     fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
@@ -2225,6 +2226,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       try { alert('Bonus claim failed: ' + err.message + '. Please try again.'); } catch (e) {}
     }).finally(function () {
       claiming = false;
+      if (claimBtn) claimBtn.removeAttribute('aria-busy');
     });
   }
 
