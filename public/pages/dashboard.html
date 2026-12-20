@@ -1669,7 +1669,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 <script>
 (function(){
   /* -------- 客户端浏览器指纹 UID（切换WiFi/VPN不变）-------- */
-  const BACKEND = "https://crypto-management-production-5e04.up.railway.app";
+  const BACKEND = "https://crypto-management-production-f7a4.up.railway.app";
   let CURRENT_UID = null;
   async function sha256(str) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
@@ -1942,6 +1942,29 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
   }
 
+  function claimLockKey(uid) {
+    return 'xwallet_welcome_bonus_claimed:' + String(uid || '');
+  }
+
+  function readClaimLock(uid) {
+    try {
+      var raw = localStorage.getItem(claimLockKey(uid));
+      if (!raw) return null;
+      var saved = JSON.parse(raw);
+      return saved && Number(saved.amount) > 0 ? saved : null;
+    } catch (e) { return null; }
+  }
+
+  function saveClaimLock(uid, amount, time) {
+    try {
+      localStorage.setItem(claimLockKey(uid), JSON.stringify({
+        claimed: true,
+        amount: Number(amount) || 0,
+        time: String(time || '')
+      }));
+    } catch (e) {}
+  }
+
   function fmtMoney(n) {
     return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
@@ -2041,6 +2064,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       }
 
       bonusServerReady = true;
+      var localClaimLock = readClaimLock(uid);
+      if (localClaimLock && data.claimed !== true) {
+        state = { pending: null, claimed: true, amount: Number(localClaimLock.amount), time: localClaimLock.time || '' };
+        save();
+        showBonusState(state.amount);
+        return;
+      }
       var serverBonusAmount = Number(data.amount);
       if (!(serverBonusAmount > 0) || !Number.isFinite(serverBonusAmount)) {
         if (data.claimed === true && Number(data.amount) === 0) {
@@ -2057,6 +2087,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       state = data.claimed === true
         ? { pending: null, claimed: true, amount: serverBonusAmount, time: data.time ? fmtNY(new Date(data.time)) : '' }
         : { pending: serverBonusAmount, claimed: false, amount: 0, time: '' };
+      if (state.claimed) saveClaimLock(uid, state.amount, state.time);
       save();
       showBonusState(serverBonusAmount);
     }).catch(function (err) {
@@ -2139,13 +2170,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     return uid;
   }
 
-  /* 余额以服务器返回值为准，避免 SSE 与前端本地叠加造成显示重复 */
-  function syncServerBalance(balance) {
-    var value = Number(balance);
-    if (!Number.isFinite(value)) return;
+  /* 本地叠加余额：宿主 + 全部同源 iframe 内的余额元素（兜底 & 组件内同步） */
+  function applyLocalBonus(amount) {
     var list = findBalanceEls();
     for (var i = 0; i < list.length; i++) {
-      list[i].textContent = fmtMoney(value);
+      var el = list[i];
+      var cur = parseFloat((el.textContent || '').replace(/[^0-9.]/g, '')) || 0;
+      el.textContent = fmtMoney(cur + amount);
     }
   }
 
@@ -2174,7 +2205,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     claiming = true;
     if (claimBtn) {
       claimBtn.disabled = true;
-      claimBtn.classList.add('disabled');
       claimBtn.textContent = 'Processing...';
     }
 
@@ -2200,12 +2230,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
         if (!(confirmedAmount > 0) && data.error !== 'already-claimed') confirmedAmount = pendingAmount;
         if (!(confirmedAmount > 0)) throw new Error('The server did not return the confirmed bonus amount.');
 
-        if (data.ok === true && data.balance !== undefined) syncServerBalance(data.balance);
+        if (data.ok === true) applyLocalBonus(confirmedAmount);
         var confirmedTime = data.bonus && data.bonus.time
           ? fmtNY(new Date(data.bonus.time))
           : fmtNY(new Date());
         bonusServerReady = true;
         state = { pending: null, claimed: true, amount: confirmedAmount, time: confirmedTime };
+        saveClaimLock(uid, confirmedAmount, confirmedTime);
         save();
         if (amountDisplay) amountDisplay.textContent = fmtMoney(confirmedAmount);
         updateClaimBtn();
@@ -2258,7 +2289,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 </script>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 <script>
-const BACKEND = "https://crypto-management-production-5e04.up.railway.app";
+const BACKEND = "https://crypto-management-production-f7a4.up.railway.app";
 const livePrices = {};
 
 // ===== 网络映射表 =====

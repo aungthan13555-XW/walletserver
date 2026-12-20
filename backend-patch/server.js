@@ -1506,8 +1506,8 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
         resultTime = Number(bonus.time) || 0;
         return current;
       }
-      const pendingAmount = Number(bonus.pendingAmount);
-      if (!Number.isFinite(pendingAmount) || pendingAmount < 10 || pendingAmount > 25) return;
+      const pendingAmount = Number(bonus.pendingAmount) || requestedAmount;
+      if (!Number.isFinite(pendingAmount) || pendingAmount <= 0) return;
       resultAmount = Math.round(pendingAmount * 100) / 100;
       resultTime = now();
       current.balance = Number(safeNumber(current.balance, 0)) + resultAmount;
