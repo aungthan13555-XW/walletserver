@@ -207,7 +207,11 @@ function closeMainMenuOnOutside() {
     try{
       const d=frame.contentDocument;if(!d||!d.head)return;
       let st=d.getElementById('xw-frame-host-fix');
-      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';st.textContent='html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';d.head.appendChild(st);}
+      if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';d.head.appendChild(st);}
+      var isAI=false;try{isAI=/\/pages\/ai-bot\.html$/.test(d.location.pathname);}catch(e){}
+      st.textContent=isAI
+        ? 'html,body{width:100%!important;height:100%!important;min-height:100%!important;overflow:hidden!important;background:#080f20!important}body{max-width:100%!important;padding:0!important;margin:0!important}#ai-bot-chat{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;height:100dvh!important;max-height:none!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}#ai-bot-chat .chat-header{display:flex!important;visibility:visible!important;position:relative!important;top:0!important;flex:0 0 76px!important;min-height:76px!important;z-index:10!important}#ai-bot-chat .chat-body{flex:1 1 0!important;min-height:0!important;overflow-y:auto!important}#ai-bot-chat .chat-footer{display:block!important;position:relative!important;flex:0 0 auto!important;flex-shrink:0!important;width:100%!important;z-index:10!important}#ai-bot-chat .chat-close-btn{display:flex!important;visibility:visible!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important}img,video,canvas,svg{max-width:100%}'
+        : 'html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
@@ -6109,6 +6113,32 @@ html body{top:0!important}
 
 
 
+
+<style id="xw-v100-desktop-ai-support">
+@media(min-width:851px){
+ #xw-desktop-ai-launcher{position:fixed;right:24px;bottom:24px;z-index:2147482500;width:62px;height:62px;border:1px solid rgba(111,196,255,.8);border-radius:50%;background:radial-gradient(circle at 35% 25%,#397ed0,#102d55 70%);box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 20px rgba(36,145,255,.32);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:900;font-size:18px;letter-spacing:.5px}
+ #xw-desktop-ai-launcher:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 24px rgba(36,145,255,.48)}
+ #xw-desktop-ai-panel{position:fixed;right:24px;bottom:98px;width:min(430px,calc(100vw - 48px));height:min(690px,calc(100vh - 130px));z-index:2147482501;border:1px solid rgba(75,165,255,.65);border-radius:18px;overflow:hidden;background:#080f20;box-shadow:0 18px 55px rgba(0,0,0,.58);display:none}
+ #xw-desktop-ai-panel.open{display:block}
+ #xw-desktop-ai-panel iframe{width:100%;height:100%;border:0;display:block;background:#080f20}
+}
+@media(max-width:850px){#xw-desktop-ai-launcher,#xw-desktop-ai-panel{display:none!important}}
+body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel{display:none!important}
+</style>
+<button type="button" id="xw-desktop-ai-launcher" aria-label="Open X-Wallet AI Assistant" title="AI Assistant">AI</button>
+<div id="xw-desktop-ai-panel" aria-label="X-Wallet AI Assistant"><iframe title="X-Wallet AI Assistant" src="/pages/ai-bot.html?embedded=1"></iframe></div>
+<script id="xw-v100-desktop-ai-support-script">
+(function(){
+ var launcher=document.getElementById('xw-desktop-ai-launcher');
+ var panel=document.getElementById('xw-desktop-ai-panel');
+ if(!launcher||!panel)return;
+ launcher.addEventListener('click',function(){panel.classList.toggle('open');});
+ window.addEventListener('message',function(e){
+   if(e.origin!==location.origin||!e.data||e.data.type!=='XW_AI_CLOSE')return;
+   panel.classList.remove('open');
+ });
+})();
+</script>
 </body>
 </html>
 

@@ -388,6 +388,22 @@ html,body{width:100%!important;height:100%!important;min-height:100%!important;o
   #ai-bot-chat .chat-send-btn{height:48px!important}
 }
 </style>
+
+<style id="xw-v100-ai-header-footer-visibility">
+html,body{width:100%!important;height:100%!important;min-height:100%!important;overflow:hidden!important}
+#ai-bot-chat{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;height:100dvh!important;max-height:none!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+#ai-bot-chat .chat-header{display:flex!important;visibility:visible!important;position:relative!important;top:0!important;left:auto!important;right:auto!important;flex:0 0 76px!important;min-height:76px!important;order:0!important;transform:none!important;z-index:20!important}
+#ai-bot-chat .chat-header-info h3{display:block!important;visibility:visible!important}
+#ai-bot-chat .chat-close-btn{display:flex!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:21!important}
+#ai-bot-chat .chat-body{flex:1 1 0!important;min-height:0!important;height:auto!important;overflow-y:auto!important;order:1!important}
+#ai-bot-chat .chat-footer{display:block!important;visibility:visible!important;position:relative!important;bottom:auto!important;left:auto!important;right:auto!important;flex:0 0 auto!important;flex-shrink:0!important;order:2!important;width:100%!important;min-height:76px!important;margin:0!important;z-index:20!important;border-top:1px solid #29466e!important}
+@media(max-width:700px){
+ #ai-bot-chat .chat-header{flex-basis:68px!important;min-height:68px!important;padding:10px 14px!important}
+ #ai-bot-chat .chat-footer{min-height:72px!important;padding:8px 12px calc(8px + env(safe-area-inset-bottom))!important}
+ #ai-bot-chat .chat-input-row input{height:48px!important}
+ #ai-bot-chat .chat-send-btn{height:48px!important}
+}
+</style>
 </head><body><button aria-label="Open AI Chat" class="idle" id="ai-bot-trigger" title="AI Assistant">
 <svg viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -513,6 +529,12 @@ html,body{width:100%!important;height:100%!important;min-height:100%!important;o
   }
 
   function closeChat() {
+    try {
+      if (new URLSearchParams(window.location.search).get('embedded') === '1' && window.parent && window.parent !== window) {
+        window.parent.postMessage({type:'XW_AI_CLOSE'}, window.location.origin);
+        return;
+      }
+    } catch(e) {}
     try { if (window.parent && window.parent !== window && typeof window.parent.__xwNavigate === 'function') { window.parent.__xwNavigate('wallet'); return; } } catch(e) {}
     chat.classList.remove('open');
     trigger.classList.add('idle');
