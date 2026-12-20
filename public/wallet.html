@@ -499,7 +499,7 @@ function closeMainMenuOnOutside() {
 </div>
 
 <div id="lock-screen-ui">
-    <div id="lock-back-btn" class="lock-back-icon" onclick="closeLockUI()">←</div>
+    <div id="lock-back-btn" class="lock-back-icon" onclick="backToWalletLoginGate()">←</div>
     <img id="lock-avatar" class="lock-avatar" src="">
     <div id="lock-title" style="font-size: 18px; font-weight: 500;" data-i18n="lock.enterPasscode">Enter Passcode</div>
     <div class="lock-dots">
@@ -6160,7 +6160,30 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
  });
 })();
 </script>
-</body>
+<script id="xw-passcode-back-to-login-gate">
+(function(){
+  window.backToWalletLoginGate=function(){
+    if(typeof lockUntil!=="undefined" && Date.now()<lockUntil) return;
+    var lock=document.getElementById("lock-screen-ui");
+    var splash=document.getElementById("splash-screen");
+    var buttons=document.getElementById("splash-buttons");
+    if(lock) lock.style.display="none";
+    if(splash){
+      splash.style.display="flex";
+      splash.style.opacity="1";
+      splash.style.visibility="visible";
+      splash.style.zIndex="2147483000";
+    }
+    if(buttons) buttons.style.display="flex";
+    document.body.classList.add("locked-state");
+    document.body.style.overflow="hidden";
+    if(typeof hideGlobalUI==="function") hideGlobalUI();
+    var input=document.querySelectorAll("#lock-screen-ui .dot");
+    input.forEach(function(dot){dot.classList.remove("filled");});
+    try{sessionStorage.removeItem("xw_passcode_verified");}catch(e){}
+  };
+})();
+</script></body>
 </html>
 
 <style id="strikingly-full-inject">

@@ -2142,42 +2142,36 @@ async function fetchPriceREST(sym) {
     }
   }
 async function updateCoinIcon(symbol) {
-
   const icon = document.getElementById("coinIcon");
-
-  // 黄金特殊处理
-  if (symbol === "XAUUSD") {
-    icon.src =
-      "https://cdn-icons-png.freepik.com/512/8107/8107835.png";
+  if (!icon) return;
+  const key = String(symbol || "").toUpperCase();
+  const logoMap = {
+    BTC:"btc", ETH:"eth", BNB:"bnb", SOL:"sol", XRP:"xrp",
+    ADA:"ada", DOGE:"doge", TRX:"trx", DOT:"dot", MATIC:"matic",
+    AVAX:"avax", USDT:"usdt", USDC:"usdc", DAI:"dai"
+  };
+  if (key === "XAUUSD") {
+    icon.src = "https://cdn-icons-png.freepik.com/512/8107/8107835.png";
+    icon.alt = "Gold";
     return;
   }
-
+  const logo = logoMap[key];
+  if (logo) {
+    icon.alt = key;
+    icon.src = `https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/${logo}.svg`;
+    return;
+  }
+  // Unknown symbols: ask CoinGecko, but never display the Bitcoin logo as a misleading fallback.
+  icon.alt = key;
   try {
-
-    // 从 CoinGecko 搜索币种
-    const r = await fetch(
-      `/market-data/coingecko/search?query=${symbol}`
-    );
-
+    const r = await fetch(`/market-data/coingecko/search?query=${encodeURIComponent(key)}`);
     const j = await r.json();
-
-    // 找到最匹配币种
-    const coin = (j.coins || []).find(
-      c => c.symbol.toLowerCase() === symbol.toLowerCase()
-    );
-
-    if (coin && coin.large) {
-      icon.src = coin.large;
-      return;
-    }
-
+    const coin = (j.coins || []).find(c => String(c.symbol || "").toLowerCase() === key.toLowerCase());
+    if (coin && coin.large) { icon.src = coin.large; return; }
   } catch(e) {}
-
-  // fallback
-  icon.src =
-    "https://cryptologos.cc/logos/bitcoin-btc-logo.png?v=040";
+  icon.removeAttribute("src");
 }
-  
+
   /* ======= UI Setup ======= */
   document.addEventListener("DOMContentLoaded", () => {
     const curEl = document.getElementById("currency");
@@ -5158,7 +5152,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
-</body></html>
+<style id="xw-trade-coin-selector-final-fix">
+.coin-select-wrap{position:relative!important;width:100%!important;display:block!important;min-width:0!important}
+.coin-select-wrap #currency{display:block!important;width:100%!important;box-sizing:border-box!important;padding-left:52px!important;text-indent:0!important;text-align:left!important}
+.coin-select-wrap #coinIcon{position:absolute!important;display:block!important;left:12px!important;top:50%!important;transform:translateY(-50%)!important;width:24px!important;height:24px!important;object-fit:contain!important;z-index:5!important;pointer-events:none!important}
+@media(max-width:620px){.coin-select-wrap #currency{padding-left:52px!important;font-size:15px!important}.coin-select-wrap #coinIcon{left:13px!important;width:25px!important;height:25px!important}}
+</style></body></html>
 <style id="xw-v7-orderbook-responsive-alignment">
 html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
 .orderbook-container{display:block!important;width:100%!important;max-width:1600px!important;min-width:0!important;margin:0 auto 16px!important;padding:12px!important;box-sizing:border-box!important;transform:none!important;transform-origin:initial!important;}

@@ -1289,4 +1289,8 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
-</body></html>
+<style id="xw-withdraw-record-width-match-deposit">
+#historyBox{display:none;box-sizing:border-box;width:100%!important;max-width:760px!important;margin:10px auto 0!important;padding:10px 0!important}
+#historyBox .xw-order-card{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:8px 0!important}
+#historyBox .xw-pagination{width:100%!important;max-width:100%!important}
+</style></body></html>
