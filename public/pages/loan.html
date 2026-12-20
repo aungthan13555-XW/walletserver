@@ -436,7 +436,14 @@ async function loadLoanRecords() {
     }
 
     let html = '';
-    data.orders.forEach(order => {
+    data.orders.sort((a, b) => {
+      const getTime = o => {
+        const raw = o.createdAt || o.time_us || o.time || o.timestamp || o.created_at || 0;
+        const n = typeof raw === 'number' ? (raw < 1e12 ? raw * 1000 : raw) : Date.parse(raw);
+        return Number.isFinite(n) ? n : 0;
+      };
+      return getTime(b) - getTime(a);
+    }).forEach(order => {
       const statusColor = order.status === 'success' || order.status === 'approved' ? '#00ff88' : order.status === 'rejected' || order.status === 'failed' ? '#ff4444' : '#ffaa00';
       const notice = order.frontNote ? `<div style="margin-top:4px;color:#ffaa00;font-size:13px;"><b>notice:</b> ${order.frontNote}</div>` : '';
       html += `<div style="border:1px solid #00d2ff;padding:8px;margin:6px 0;border-radius:6px;background:rgba(0,210,255,0.05);">
@@ -469,4 +476,91 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
+
+</script>
+<style id="xw-record-cards-pagination-style">
+.xw-record-card{box-sizing:border-box!important;width:100%!important;margin:8px 0!important;padding:12px!important;border:1px solid rgba(0,210,255,.24)!important;border-radius:10px!important;background:rgba(19,34,58,.72)!important;color:#eef5ff!important;box-shadow:0 4px 14px rgba(0,0,0,.16)!important;overflow-wrap:anywhere}
+.xw-record-pagination{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px;padding:8px}
+.xw-record-pagination button{width:auto!important;min-width:76px;padding:7px 12px!important;margin:0!important;border:1px solid rgba(0,210,255,.35)!important;border-radius:8px!important;background:rgba(20,48,82,.92)!important;color:#eaf6ff!important;box-shadow:none!important}
+.xw-record-pagination button:disabled{opacity:.4!important}
+#xwWithdrawAmountGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end;width:100%}
+#xwWithdrawAmountGrid .xw-withdraw-field{min-width:0}
+#xwWithdrawAmountGrid label{display:block;min-height:20px}
+#xwWithdrawAmountGrid input{width:100%!important}
+#usdtText{display:none!important}
+#xwWithdrawAddressActions{display:flex;gap:10px;width:100%;margin-top:8px}
+#xwWithdrawAddressActions button{width:50%!important;min-width:0!important;margin:0!important}
+@media(max-width:560px){#xwWithdrawAmountGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#xwWithdrawAddressActions{gap:8px}}
+</style>
+<script id="xw-v103-record-pagination-and-withdraw-layout">
+(function(){
+  const pageState = Object.create(null);
+  function paginate(containerId, key){
+    const box=document.getElementById(containerId); if(!box) return;
+    const old=box.querySelector('.xw-record-pagination'); if(old) old.remove();
+    const items=Array.from(box.children).filter(el=>!el.classList.contains('xw-record-pagination'));
+    items.forEach(el=>el.classList.add('xw-record-card'));
+    const totalPages=Math.max(1,Math.ceil(items.length/5));
+    const page=Math.min(Math.max(1,pageState[key]||1),totalPages); pageState[key]=page;
+    items.forEach((el,i)=>el.style.display=(i >= (page-1)*5 && i < page*5) ? '' : 'none');
+    if(items.length<=5) return;
+    const nav=document.createElement('div'); nav.className='xw-record-pagination';
+    const prev=document.createElement('button'); prev.type='button'; prev.textContent='Previous'; prev.disabled=page<=1;
+    const label=document.createElement('span'); label.textContent=page+' / '+totalPages; label.style.cssText='font-size:12px;color:#b9cbe3';
+    const next=document.createElement('button'); next.type='button'; next.textContent='Next'; next.disabled=page>=totalPages;
+    prev.addEventListener('click',()=>{pageState[key]=Math.max(1,page-1);paginate(containerId,key)});
+    next.addEventListener('click',()=>{pageState[key]=Math.min(totalPages,page+1);paginate(containerId,key)});
+    nav.append(prev,label,next); box.appendChild(nav);
+  }
+  function installWrappedRenderer(name, containerId, key, isAsync){
+    const original=window[name]; if(typeof original!=='function'||original.__xwWrapped) return;
+    const wrapped=function(){
+      const wasOpen=!!(document.getElementById(containerId)&&document.getElementById(containerId).style.display!=='none');
+      const result=original.apply(this,arguments);
+      const finish=()=>{
+        const box=document.getElementById(containerId); if(!box) return;
+        if(name==='showWithdrawHistory' && wasOpen) box.style.display='block';
+        if(box.style.display!=='none') paginate(containerId,key);
+      };
+      if(isAsync) return Promise.resolve(result).then(v=>{finish();return v});
+      finish(); return result;
+    };
+    wrapped.__xwWrapped=true; window[name]=wrapped;
+  }
+  function arrangeWithdraw(){
+    const c=document.querySelector('.withdraw-box'); if(!c||document.getElementById('xwWithdrawAmountGrid')) return;
+    const amount=document.getElementById('amountUSDT'), coin=document.getElementById('amountCoin');
+    if(amount&&coin){
+      const labels=Array.from(c.querySelectorAll('label'));
+      const amountLabel=labels.find(x=>x.textContent.trim()==='Enter Amount (USDT)');
+      const coinLabel=labels.find(x=>x.textContent.trim()==='Auto-Calculate Currency Amount');
+      if(amountLabel&&coinLabel){
+        const grid=document.createElement('div');grid.id='xwWithdrawAmountGrid';
+        const f1=document.createElement('div'),f2=document.createElement('div');
+        f1.className=f2.className='xw-withdraw-field';
+        f1.append(amountLabel,amount);f2.append(coinLabel,coin);grid.append(f1,f2);
+        c.insertBefore(grid,document.getElementById('usdtText')||document.getElementById('password').parentElement);
+      }
+    }
+    const forgot=Array.from(c.querySelectorAll('button')).find(b=>b.textContent.trim()==='Forgot Password?');
+    const walletBtn=document.getElementById('walletBtn');
+    if(forgot&&walletBtn&&!document.getElementById('xwWithdrawAddressActions')){
+      const row=document.createElement('div');row.id='xwWithdrawAddressActions';
+      walletBtn.parentNode.insertBefore(row,walletBtn);row.append(walletBtn,forgot);
+      walletBtn.style.width='50%';forgot.style.width='50%';
+    }
+    const eq=document.getElementById('usdtText');if(eq)eq.style.display='none';
+  }
+  function install(){
+    arrangeWithdraw();
+    installWrappedRenderer('showWithdrawHistory','historyBox','withdraw',false);
+    installWrappedRenderer('showRechargeHistory','rechargeHistoryBox','deposit',true);
+    installWrappedRenderer('togglePlanHistory','planHistoryBox','plan',false);
+    // Loan renderer is async and renders server records directly.
+    installWrappedRenderer('loadLoanRecords','loanRecordsContainer','loan',true);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
+  setTimeout(install,300);setTimeout(install,1000);
+})();
+</script>
 </body></html>
