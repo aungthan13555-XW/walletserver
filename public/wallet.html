@@ -47,9 +47,7 @@
   #custom-header-user{top:0!important;right:16px!important;transform:translateY(-3px)!important}
 }
 </style>
-<style id="xw-passcode-back-button-fix">
-#lock-screen-ui #lock-back-btn{display:flex!important;visibility:visible!important;opacity:1!important;position:absolute!important;top:max(18px,env(safe-area-inset-top))!important;left:18px!important;width:42px!important;height:42px!important;align-items:center!important;justify-content:center!important;border:1px solid rgba(90,170,230,.55)!important;border-radius:50%!important;background:rgba(20,43,73,.92)!important;color:#fff!important;font-size:27px!important;font-weight:600!important;line-height:1!important;box-shadow:0 3px 12px rgba(0,0,0,.25)!important;z-index:10020!important;cursor:pointer!important}
-</style></head>
+</head>
 <body class="xw-app-body">
 
 
@@ -502,6 +500,7 @@ function closeMainMenuOnOutside() {
 </div>
 
 <div id="lock-screen-ui">
+    <div id="lock-back-btn" class="lock-back-icon" onclick="backToWalletLoginGate()">←</div>
     <img id="lock-avatar" class="lock-avatar" src="">
     <div id="lock-title" style="font-size: 18px; font-weight: 500;" data-i18n="lock.enterPasscode">Enter Passcode</div>
     <div class="lock-dots">
@@ -8766,4 +8765,30 @@ canvas#lr-wheelCanvas {
 }
 </style>
 
-<style id="xw-hide-passcode-back-control-final">#lock-back-btn,.lock-back-icon{display:none!important;visibility:hidden!important;pointer-events:none!important}</style>
+<style id="xw-passcode-back-button-remove-final">
+#lock-screen-ui #lock-back-btn,
+#lock-back-btn.lock-back-icon{
+  display:none!important;visibility:hidden!important;opacity:0!important;
+  pointer-events:none!important;width:0!important;height:0!important;
+}
+#xw-mobile-bottom-nav button,
+#xw-mobile-bottom-nav button:active,
+#xw-mobile-bottom-nav button:focus,
+#xw-mobile-bottom-nav button:focus-visible{
+  -webkit-tap-highlight-color:transparent!important;
+  outline:none!important;
+  box-shadow:none!important;
+}
+#xw-mobile-bottom-nav button:active{background:transparent!important}
+</style>
+
+<style id="xw-wallet-route-no-flash-final">
+button[data-page],a[data-page]{
+  -webkit-tap-highlight-color:transparent!important;
+}
+button[data-page]:active,button[data-page]:focus,button[data-page]:focus-visible,
+a[data-page]:active,a[data-page]:focus,a[data-page]:focus-visible{
+  -webkit-tap-highlight-color:transparent!important;
+  outline:none!important;box-shadow:none!important;
+}
+</style>
