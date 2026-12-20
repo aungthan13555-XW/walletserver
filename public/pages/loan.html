@@ -164,7 +164,11 @@ select option {
 
 </style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="loan";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=loan');}})();</script>
-</head><body><div class="container">
+<style id="xw-order-record-shared-style">
+.xw-order-card{box-sizing:border-box;width:100%;max-width:100%;margin:8px 0;padding:12px;border:1px solid rgba(44,154,220,.55);border-radius:10px;background:rgba(14,29,52,.92);color:#f4f8ff;overflow-wrap:anywhere}
+.xw-order-note{font-size:12px;color:#ffbd55;margin:4px 0}.xw-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 0;color:#dceaff;font-size:12px}
+.xw-pagination button{padding:7px 12px;border:1px solid #278ed0;border-radius:7px;background:#142b49;color:#fff}.xw-pagination button:disabled{opacity:.35}
+</style></head><body><div class="container">
 <h2 style="text-align:center;">Loan Application</h2>
 <label>Loan Amount (USDT):</label>
 <select id="loanSelect" onchange="updateInterest()"></select>
@@ -416,41 +420,38 @@ async function submitLoan() {
   }
 }
 
+let loanRecordsPage=1;
+let loanRecordsData=[];
+function renderLoanRecordsPage(){
+  const container=document.getElementById("loanRecordsContainer");
+  const pages=Math.max(1,Math.ceil(loanRecordsData.length/5));
+  loanRecordsPage=Math.min(Math.max(1,loanRecordsPage),pages);
+  const shown=loanRecordsData.slice((loanRecordsPage-1)*5,loanRecordsPage*5);
+  if(!loanRecordsData.length){container.innerHTML="<p>No loan records found.</p>";return;}
+  container.innerHTML=shown.map(order=>{
+    const st=String(order.status||"pending").toLowerCase();
+    const success=["success","approved","completed","confirmed","paid"].includes(st);
+    const failed=["rejected","failed","cancelled","canceled"].includes(st);
+    const color=success?"#00d69a":failed?"#ff5364":"#ffbd55";
+    const notice=order.frontNote?`<div class="xw-order-note"><b>Notice:</b> ${order.frontNote}</div>`:"";
+    return `<div class="xw-order-card"><div><b>Order:</b> ${order.orderId||"N/A"}</div><div><b>Amount:</b> ${order.amount||"N/A"} USDT</div><div><b>Status:</b> <span style="color:${color};font-weight:700">${success?"Success":failed?"Failed":"Processing"}</span></div><div><b>Date:</b> ${order.createdAt?new Date(order.createdAt).toLocaleString("en-US",{timeZone:"America/New_York"}):"N/A"}</div>${notice}</div>`;
+  }).join("")+`<div class="xw-pagination"><button type="button" ${loanRecordsPage===1?"disabled":""} onclick="changeLoanRecordsPage(-1)">Previous</button><span>Page ${loanRecordsPage} / ${pages}</span><button type="button" ${loanRecordsPage===pages?"disabled":""} onclick="changeLoanRecordsPage(1)">Next</button></div>`;
+}
+function changeLoanRecordsPage(delta){loanRecordsPage+=delta;renderLoanRecordsPage();}
 async function loadLoanRecords() {
-  const container = document.getElementById('loanRecordsContainer');
-  container.style.display = 'block';
-  container.innerHTML = '<p style="color:#00d2ff;">Loading loan records...</p>';
-
-  try {
-    // 确保 USERID 已就绪（与提交保持一致）
+  const container=document.getElementById("loanRecordsContainer");
+  container.style.display="block";
+  container.innerHTML='<p style="color:#00d2ff;">Loading loan records...</p>';
+  try{
     await resolveUserId();
-    const res = await fetch(API_BASE + `/api/order/loans/user/${USERID}`, {
-      headers: { "X-User-Id": USERID }
-    });
-    if (!res.ok) throw new Error('Failed to fetch loan records');
-    const data = await res.json();
-
-    if (!data.success || !data.orders || data.orders.length === 0) {
-      container.innerHTML = '<p>No loan records found.</p>';
-      return;
-    }
-
-    let html = '';
-    data.orders.forEach(order => {
-      const statusColor = order.status === 'success' || order.status === 'approved' ? '#00ff88' : order.status === 'rejected' || order.status === 'failed' ? '#ff4444' : '#ffaa00';
-      const notice = order.frontNote ? `<div style="margin-top:4px;color:#ffaa00;font-size:13px;"><b>notice:</b> ${order.frontNote}</div>` : '';
-      html += `<div style="border:1px solid #00d2ff;padding:8px;margin:6px 0;border-radius:6px;background:rgba(0,210,255,0.05);">
-        <div><b>Order:</b> ${order.orderId || 'N/A'}</div>
-        <div><b>Amount:</b> ${order.amount || 'N/A'} USDT</div>
-        <div><b>Status:</b> <span style="color:${statusColor}">${order.status || 'pending'}</span></div>
-        <div><b>Date:</b> ${order.createdAt ? new Date(order.createdAt).toLocaleString('en-US', { timeZone: 'America/New_York' }) : 'N/A'}</div>
-        ${notice}
-      </div>`;
-    });
-    container.innerHTML = html;
-  } catch (e) {
-    container.innerHTML = '<p style="color:#ff4444;">Failed to load loan records. Please try again.</p>';
-  }
+    const res=await fetch(API_BASE+`/api/order/loans/user/${USERID}`,{headers:{"X-User-Id":USERID}});
+    if(!res.ok)throw new Error("Failed to fetch loan records");
+    const data=await res.json();
+    if(!data.success||!Array.isArray(data.orders)){loanRecordsData=[];renderLoanRecordsPage();return;}
+    loanRecordsData=data.orders.slice().sort((a,b)=>new Date(b.createdAt||b.time||0).getTime()-new Date(a.createdAt||a.time||0).getTime());
+    loanRecordsPage=1;
+    renderLoanRecordsPage();
+  }catch(e){container.innerHTML='<p style="color:#ff4444;">Failed to load loan records. Please try again.</p>';}
 }
 
 document.getElementById('loanRecordToggle').addEventListener('click', loadLoanRecords);

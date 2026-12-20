@@ -1402,7 +1402,18 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
  #xw-promotion-overlay .xw-promo-card .xw-promo-open{position:static!important;top:auto!important;align-self:stretch!important;margin:9px 0 0!important}
 }
 </style>
-</head><body><div id="wallet-widget">
+<style id="xw-address-modal-visual-fix">
+#addressModal{background:rgba(2,8,22,.76)!important;align-items:center!important;justify-content:center!important;padding:18px!important;box-sizing:border-box!important}
+#addressModal .modal-content{background:linear-gradient(145deg,rgba(19,39,67,.98),rgba(8,20,39,.98))!important;border:1px solid rgba(44,154,220,.65)!important;border-radius:22px!important;box-shadow:0 12px 40px rgba(0,0,0,.45),0 0 22px rgba(0,150,230,.12)!important;width:min(92vw,520px)!important;max-width:520px!important;margin:0!important;padding:26px 20px!important;color:#f4f8ff!important}
+#addressModal #modalCoinName{font-size:26px!important;font-weight:800!important;color:#f5f8ff!important;margin:0 0 2px!important}
+#addressModal p{font-size:15px!important;font-weight:600!important;color:#b9cce3!important}
+#addressModal #walletAddrDisplay{font-size:14px!important;font-weight:600!important;color:#f0f6ff!important}
+#addressModal #walletAddrDisplay>div{margin-bottom:16px!important}
+#addressModal #walletAddrDisplay>div>div:first-child{font-size:13px!important;font-weight:700!important;color:#b9cce3!important}
+#addressModal .addr-text{background:rgba(7,20,39,.82)!important;border:1px solid rgba(47,158,220,.6)!important;border-radius:14px!important;color:#a9dfff!important;font-size:13px!important;font-weight:600!important;line-height:1.55!important;padding:13px 10px!important}
+#addressModal .close-btn{width:100%!important;font-size:16px!important;font-weight:800!important;padding:14px!important}
+@media(max-width:560px){#addressModal .modal-content{padding:24px 16px!important}#addressModal #modalCoinName{font-size:24px!important}#addressModal .addr-text{font-size:12px!important}}
+</style></head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
@@ -3542,7 +3553,13 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 }
 </style>
 
-</body></html>
+<style id="xw-wallet-home-menu-compact-final">
+.menu{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:9px!important;width:100%!important;max-width:1180px!important;margin:0 auto!important;padding:12px!important;box-sizing:border-box!important}
+.menu .btn{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;min-width:0!important;width:100%!important;max-width:none!important;min-height:66px!important;height:66px!important;padding:7px 4px!important;gap:5px!important;border:1px solid rgba(76,157,220,.22)!important;border-radius:12px!important;background:linear-gradient(145deg,#1b304c 0%,#14243c 100%)!important;color:#eaf3ff!important;font-size:12px!important;line-height:1.15!important;text-align:center!important;white-space:normal!important;box-shadow:0 3px 10px rgba(0,0,0,.16)!important}
+.menu .btn i{font-size:17px!important;line-height:1!important;color:#d9eaff!important;margin:0!important}
+.menu .btn:hover{background:linear-gradient(145deg,#243f60 0%,#192d49 100%)!important;border-color:rgba(65,169,235,.48)!important}
+@media(max-width:620px){.menu{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px!important;padding:9px 10px!important}.menu .btn{min-height:60px!important;height:60px!important;padding:6px 2px!important;font-size:10px!important;gap:4px!important;border-radius:11px!important}.menu .btn i{font-size:16px!important}}
+</style></body></html>
 
 
 
@@ -3558,3 +3575,58 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 </style>
 
 
+
+<style id="xw-home-quick-actions-compact-final">
+/* Only the eight Home shortcuts beneath the Promotion row. */
+.menu .btn{
+  min-height:54px!important;
+  height:54px!important;
+  padding:6px 7px!important;
+  gap:5px!important;
+  font-size:11px!important;
+  line-height:1.15!important;
+  box-shadow:none!important;
+}
+.menu .btn i{
+  font-size:14px!important;
+  line-height:1!important;
+}
+.menu .btn:focus,
+.menu .btn:focus-visible,
+.menu .btn:active{
+  outline:none!important;
+  box-shadow:none!important;
+  filter:none!important;
+  background:linear-gradient(135deg,#1A2B3F,#243A5C)!important;
+}
+@media(max-width:767px){
+  .menu{gap:7px!important;padding:8px!important}
+  .menu .btn{
+    min-height:66px!important;
+    height:66px!important;
+    padding:7px 5px!important;
+    font-size:11px!important;
+  }
+  .menu .btn i{font-size:15px!important}
+}
+</style>
+
+<style id="xw-home-shortcuts-uniform-compact-final">
+.menu .btn{
+  height:46px!important;min-height:46px!important;max-height:46px!important;
+  padding:4px 5px!important;gap:3px!important;font-size:10px!important;
+  line-height:1.05!important;border-radius:10px!important;
+  -webkit-tap-highlight-color:transparent!important;
+  transition:none!important;animation:none!important;
+  box-shadow:none!important;filter:none!important;outline:none!important;
+}
+.menu .btn i{font-size:13px!important;line-height:1!important;margin:0!important}
+.menu .btn:hover,.menu .btn:focus,.menu .btn:focus-visible,.menu .btn:active{
+  background:linear-gradient(135deg,#1A2B3F,#243A5C)!important;
+  color:#eef5ff!important;box-shadow:none!important;filter:none!important;outline:none!important;
+}
+@media(max-width:767px){
+  .menu .btn{height:46px!important;min-height:46px!important;max-height:46px!important;padding:4px!important;font-size:10px!important}
+  .menu .btn i{font-size:13px!important}
+}
+</style>

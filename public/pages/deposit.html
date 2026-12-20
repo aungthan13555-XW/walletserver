@@ -305,7 +305,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 </script>
 
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="deposit";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=deposit');}})();</script>
-</head><body><div class="notice-bar">
+<style id="xw-order-record-shared-style">
+.xw-order-card{box-sizing:border-box;width:100%;max-width:100%;margin:8px 0;padding:12px;border:1px solid rgba(44,154,220,.55);border-radius:10px;background:rgba(14,29,52,.92);color:#f4f8ff;overflow-wrap:anywhere}
+.xw-order-status{font-weight:700;font-size:13px;margin-bottom:5px}.xw-order-note{font-size:12px;color:#ffbd55;margin:4px 0}.xw-order-meta{font-size:11px;opacity:.65;margin-top:3px}
+.xw-order-empty{text-align:center;opacity:.65;padding:14px}
+.xw-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 0;color:#dceaff;font-size:12px}
+.xw-pagination button{padding:7px 12px;border:1px solid #278ed0;border-radius:7px;background:#142b49;color:#fff}.xw-pagination button:disabled{opacity:.35}
+</style></head><body><div class="notice-bar">
 <div class="notice-text">
     📢 Official Notice: Our company supports online deposits. 🛡Please strictly ensure the security of your account and funds🛡. Any deposit address sent by unauthorized individuals is NOT official and may involve fraud. Do NOT transfer funds without verification. If you receive any suspicious information, please contact our official online customer support immediately: @xwallettonlineservice. Thank you for your cooperation.
   </div>
@@ -324,8 +330,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 <!-- 插入以下这行 -->
 <div id="calcLoadingHint">🤖 Please wait 2-3 seconds, calculating currency amount...</div>
 <input id="currencyInput" min="0" placeholder="0.000000" readonly="" step="0.00000001" type="number"/>
-<div id="usdtDisplay">USDT: 0.00</div>
-<div id="totalDisplay">Total: 0.00 USDT</div>
 <label for="walletAddressInput">Wallet Address</label>
 <input id="walletAddressInput" placeholder="Enter your wallet address" type="text"/>
 <label for="uploadFile" id="uploadLabel">Upload Screenshot</label>
@@ -835,17 +839,10 @@ document.addEventListener('click',(e)=>{ const cd=document.getElementById('coinD
 
 const amountInput = document.getElementById('amountInput');   // USDT
 const currencyInput = document.getElementById('currencyInput'); // 币数量
-const usdtDisplay = document.getElementById('usdtDisplay');
-const totalDisplay=document.getElementById('totalDisplay');
-
 function updateUSDT(){
-  const usdt = parseFloat(amountInput.value) || 0;
-
-  usdtDisplay.textContent = `USDT: ${usdt.toFixed(6)}`;
-
-  // ✅ 不再有任何奖励逻辑
-  totalDisplay.textContent =
-    `Total: ${usdt.toFixed(6)} USDT`;
+  // Amount values remain available to the existing conversion and order logic.
+  // The redundant USDT/Total display rows are intentionally removed from the UI.
+  return parseFloat(amountInput.value) || 0;
 }
 
 // ===== 双向同步（新增，不影响原逻辑）=====
@@ -992,37 +989,15 @@ const payload = {
 };
 
 /* 📜 保存充值记录（只存一条，也支持多条） */
-const totalUSDT = document
-  .getElementById("totalDisplay")
-  .textContent
-  .replace("Total:", "")
-  .replace("USDT", "")
-  .trim();
-
 let rechargeHistory = JSON.parse(
   localStorage.getItem("recharge_history") || "[]"
 );
 
-// ✅ 和提款一样：先算好，再存
+// Use the actual input values; do not depend on the removed display rows.
 const currencyEl = document.getElementById('currencyInput');
 const amountValue = parseFloat(currencyEl?.value || 0);
-
-// ✅ 从 updateUSDT 已显示的 USDT 里读取
-const estimateValue = parseFloat(
-  document.getElementById('usdtDisplay')
-    .textContent
-    .replace('USDT:', '')
-    .trim()
-) || 0;
-
-// ✅ 从 updateUSDT 已显示的 Total 里读取
-const totalValue = parseFloat(
-  document.getElementById('totalDisplay')
-    .textContent
-    .replace('Total:', '')
-    .replace('USDT', '')
-    .trim()
-) || estimateValue;
+const estimateValue = Number(usdtAmount) || 0;
+const totalValue = estimateValue;
 
 rechargeHistory.unshift({
   orderId,
@@ -1084,119 +1059,55 @@ updateSubmitLimitUI(); // ⏳ 初始化显示
 /************************************
  * 📜 充值记录（本地）
  ************************************/
+let rechargeHistoryPage = 1;
+let rechargeHistorySource = [];
 async function showRechargeHistory(){
- const statusMap = {
-  PENDING: '⏳ Processing',
-  processing: '⏳ Processing',
-  pending: '⏳ Processing',
-
-  approved: '✅ Success',
-  confirmed: '✅ Success',
-  SUCCESS: '✅ Success',
-  success: '✅ Success',
-
-  FAILED: '❌ Failed',
-  failed: '❌ Failed',
-  rejected: '❌ Failed'
-};
-
-  const box = document.getElementById("rechargeHistoryBox");
-
-  /* ========== NEW: API 拉取充值历史 ========== */
-  const uid = USERID;
-  if (uid) {
-    try {
-      const res = await fetch(`${API_BASE}/api/sync/${uid}`);
-      const data = await res.json();
-      if (data.ok && data.orders && data.orders.recharge && data.orders.recharge.length > 0) {
-        const orders = data.orders.recharge;
-        box.innerHTML = orders.map(o => {
-          const s = String(o.status || 'pending').toLowerCase();
-          return `<div style="margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:8px;">
-            <div style="font-size:13px;font-weight:600;color:${
-              (s === 'approved' || s === 'confirmed' || s === 'success') ? '#00b894' :
-              (s === 'rejected' || s === 'failed') ? '#e74c3c' : '#f39c12'
-            };">
-              ${statusMap[o.status] || '⏳ Processing'}
-            </div>
-            <div style="font-size:13px;margin-top:4px;">
-              ${o.coin} ${o.amount} ≈ ${(o.estimate ?? o.usdt ?? o.amount ?? 0)} USDT
-            </div>
-            <div style="font-size:13px;margin-top:2px;">
-              Total: ${(o.total ?? o.estimate ?? o.usdt ?? o.amount ?? 0)} USDT
-            </div>
-            ${o.frontNote ? `<div style="font-size:12px;margin-top:3px;color:#f0a500;">Notice: ${o.frontNote}</div>` : ''}
-            <div style="font-size:11px;opacity:.6;">
-              ${o.time_us}
-            </div>
-            <div style="font-size:11px;opacity:.5;">
-              Order: ${o.orderId}
-            </div>
-          </div>`;
-        }).join("");
-        box.style.display = box.style.display === "none" ? "block" : "none";
-        // 同步 remainingSubmissions 计数
-        if (data.remainingSubmissions) {
-          const key = `recharge_submit_limit_${uid}_${getTodayKey()}`;
-          localStorage.setItem(key, String(data.remainingSubmissions.used));
+  const box=document.getElementById("rechargeHistoryBox");
+  if(box.style.display!=="none" && box.style.display!==""){box.style.display="none";return;}
+  let list=JSON.parse(localStorage.getItem("recharge_history")||"[]");
+  const uid=USERID;
+  if(uid){
+    try{
+      const res=await fetch(`${API_BASE}/api/sync/${uid}`);
+      const data=await res.json();
+      if(data.ok && data.orders && Array.isArray(data.orders.recharge)){
+        const byId=new Map(list.map(o=>[String(o.orderId),o]));
+        data.orders.recharge.forEach(o=>{
+          const id=String(o.orderId||o.id||"");
+          if(!id)return;
+          const old=byId.get(id)||{};
+          byId.set(id,Object.assign({},old,o,{orderId:id}));
+        });
+        list=Array.from(byId.values());
+        localStorage.setItem("recharge_history",JSON.stringify(list));
+        if(data.remainingSubmissions){
+          const key=`recharge_submit_limit_${uid}_${getTodayKey()}`;
+          localStorage.setItem(key,String(data.remainingSubmissions.used));
           updateSubmitLimitUI();
         }
-        return;
       }
-    } catch (e) { console.error('拉取充值历史失败:', e.message); }
+    }catch(e){console.error("拉取充值历史失败:",e.message);}
   }
-
-  const list = JSON.parse(localStorage.getItem("recharge_history") || "[]");
-
-  if(list.length === 0){
-    box.innerHTML = "<div style='opacity:.6;'>No recharge history.</div>";
-  }else{
-    box.innerHTML = list.map(o => `
-      <div style="margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:8px;">
-
-        <!-- 第一行：状态 -->
-     <div style="font-size:13px;font-weight:600;color:${
-       (o.status === 'approved' || o.status === 'confirmed' || o.status === 'success' || o.status === 'SUCCESS') ? '#00b894' :
-       (o.status === 'rejected' || o.status === 'failed' || o.status === 'FAILED') ? '#e74c3c' :
-       '#f39c12'
-     };">
-  ${statusMap[o.status] || '⏳ Processing'}
-</div>
-
-        <!-- 第二行：金额 -->
-        <div style="font-size:13px;margin-top:4px;">
-          ${o.coin} ${o.amount} ≈ ${(
-  o.estimate ?? o.usdt ?? o.amount ?? 0
-)} USDT
-
-        </div>
-
-        <!-- 第三行：Total -->
-        <div style="font-size:13px;margin-top:2px;">
-         Total: ${(
-  o.total ?? o.estimate ?? o.usdt ?? o.amount ?? 0
-)} USDT
-        </div>
-        ${o.frontNote ? `<div style="font-size:12px;margin-top:3px;color:#f0a500;">Notice: ${o.frontNote}</div>` : ''}
-
-        <!-- 时间 -->
-        <div style="font-size:11px;opacity:.6;">
-          ${o.time_us}
-        </div>
-
-        <!-- 订单号 -->
-        <div style="font-size:11px;opacity:.5;">
-          Order: ${o.orderId}
-        </div>
-
-      </div>
-    `).join("");
-  }
-  box.style.display = box.style.display === "none" ? "block" : "none";
+  rechargeHistorySource=list.slice().sort((a,b)=>new Date(b.createdAt||b.time_us||b.time||0).getTime()-new Date(a.createdAt||a.time_us||a.time||0).getTime());
+  rechargeHistoryPage=1;
+  renderRechargeHistoryPage();
+  box.style.display="block";
 }
-/************************************
- * 🔄 更新本地充值记录状态（SSE 用）
- ************************************/
+function renderRechargeHistoryPage(){
+  const box=document.getElementById("rechargeHistoryBox");
+  const list=rechargeHistorySource;
+  const pages=Math.max(1,Math.ceil(list.length/5));
+  rechargeHistoryPage=Math.min(Math.max(1,rechargeHistoryPage),pages);
+  const shown=list.slice((rechargeHistoryPage-1)*5,rechargeHistoryPage*5);
+  const statusText=s=>["success","approved","confirmed","completed","paid"].includes(String(s||"").toLowerCase())?"✅ Success":["failed","rejected","cancelled","canceled"].includes(String(s||"").toLowerCase())?"❌ Failed":"⏳ Processing";
+  if(!list.length){box.innerHTML="<div class='xw-order-empty'>No recharge history.</div>";return;}
+  box.innerHTML=shown.map(o=>{
+    const st=statusText(o.status);
+    const color=st.includes("Success")?"#00d69a":st.includes("Failed")?"#ff5364":"#ffbd55";
+    return `<div class="xw-order-card"><div class="xw-order-status" style="color:${color}">${st}</div><div>${o.coin||""} ${o.amount||""} ≈ ${(o.estimate??o.usdt??o.amount??0)} USDT</div><div>Total: ${(o.total??o.estimate??o.usdt??o.amount??0)} USDT</div>${o.frontNote?`<div class="xw-order-note">Notice: ${o.frontNote}</div>`:""}<div class="xw-order-meta">${o.time_us||o.time||""}</div><div class="xw-order-meta">Order: ${o.orderId||"N/A"}</div></div>`;
+  }).join("")+`<div class="xw-pagination"><button type="button" ${rechargeHistoryPage===1?"disabled":""} onclick="changeRechargeHistoryPage(-1)">Previous</button><span>Page ${rechargeHistoryPage} / ${pages}</span><button type="button" ${rechargeHistoryPage===pages?"disabled":""} onclick="changeRechargeHistoryPage(1)">Next</button></div>`;
+}
+function changeRechargeHistoryPage(delta){rechargeHistoryPage+=delta;renderRechargeHistoryPage();}
 function updateRechargeHistory(order){
   let list = JSON.parse(
     localStorage.getItem('recharge_history') || '[]'
@@ -1223,7 +1134,7 @@ function updateRechargeHistory(order){
   // 🔄 如果用户正在查看记录，自动刷新
   const box = document.getElementById('rechargeHistoryBox');
   if (box && box.style.display !== 'none') {
-    showRechargeHistory();
+    renderRechargeHistoryPage();
   }
 }
 
@@ -1336,3 +1247,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </body></html>
+<style id="xw-deposit-dark-field-surface-final">
+.app-container>.container{background:transparent!important}
+.app-container>.container .select-box,
+.app-container>.container input:not([type="file"]),
+.app-container>.container select{background:#080f20!important;color:#eef5ff!important}
+#uploadedImage{background:#080f20!important}
+</style>

@@ -1373,6 +1373,27 @@ app.post('/admin/confirm-deposit', async (req, res) => {
 /* ---------------------------------------------------------
    Wallet credit (Convert → USDT 即时到账)
 --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   Wallet credit lookup (legacy GET compatibility)
+   Frontend check-in/referral/frozen-balance checks call GET /credit.
+   Keep POST /credit below for actual balance credits.
+--------------------------------------------------------- */
+app.get('/wallet/:uid/credit', async (req, res) => {
+  try {
+    const uid = String(req.params.uid || '').trim();
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    if (!db) return res.json({ ok:true, uid, balance:0, frozenBalance:0 });
+    const snap = await db.ref(`users/${uid}`).once('value');
+    const user = snap.exists() ? (snap.val() || {}) : {};
+    const balance = safeNumber(user.balance, 0);
+    const frozenBalance = safeNumber(user.frozenBalance, 0);
+    return res.json({ ok:true, uid, balance, mainBalance:balance, totalBalance:balance, availableBalance:balance, walletBalance:balance, creditBalance:balance, frozenBalance });
+  } catch (e) {
+    console.error('/wallet/:uid/credit GET error', e);
+    return res.status(500).json({ ok:false, error:e.message });
+  }
+});
+
 app.post('/wallet/:uid/credit', async (req, res) => {
   try {
     if (!db) return res.json({ ok:false, error:'no-db' });
