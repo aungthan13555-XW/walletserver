@@ -2147,34 +2147,18 @@ async function updateCoinIcon(symbol) {
   if (!icon) return;
   const key = String(symbol || '').trim().toUpperCase();
   const requestId = ++coinLogoRequestId;
-  const canonicalLogos = {
-    BTC:'https://assets.coingecko.com/coins/images/1/small/bitcoin.png',
-    ETH:'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
-    BNB:'https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png',
-    SOL:'https://assets.coingecko.com/coins/images/4128/small/solana.png',
-    XRP:'https://assets.coingecko.com/coins/images/44/small/xrp-symbol-white-128.png',
-    ADA:'https://assets.coingecko.com/coins/images/975/small/cardano.png',
-    DOGE:'https://assets.coingecko.com/coins/images/5/small/dogecoin.png',
-    TRX:'https://assets.coingecko.com/coins/images/1094/small/tron-logo.png',
-    DOT:'https://assets.coingecko.com/coins/images/12171/small/polkadot.png',
-    AVAX:'https://assets.coingecko.com/coins/images/12559/small/Avalanche_Circle_RedWhite_Trans.png',
-    MATIC:'https://assets.coingecko.com/coins/images/4713/small/matic-token-icon.png',
-    POL:'https://assets.coingecko.com/coins/images/4713/small/polygon.png',
-    USDT:'https://assets.coingecko.com/coins/images/325/small/Tether.png',
-    USDC:'https://assets.coingecko.com/coins/images/6319/small/usdc.png',
-    LTC:'https://assets.coingecko.com/coins/images/2/small/litecoin.png',
-    BCH:'https://assets.coingecko.com/coins/images/1831/small/bitcoin-cash-circle.png',
-    LINK:'https://assets.coingecko.com/coins/images/877/small/chainlink-new-logo.png',
-    UNI:'https://assets.coingecko.com/coins/images/12504/small/uni.jpg',
-    XLM:'https://assets.coingecko.com/coins/images/100/small/Stellar_symbol_black_RGB.png',
-    TON:'https://assets.coingecko.com/coins/images/17980/small/ton_symbol.png'
+  const ICON_CDN = 'https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/';
+  const iconSlugs = {
+    BTC:'btc', ETH:'eth', BNB:'bnb', SOL:'sol', XRP:'xrp',
+    ADA:'ada', DOGE:'doge', TRX:'trx', DOT:'dot', MATIC:'matic',
+    AVAX:'avax', USDT:'usdt', USDC:'usdc', DAI:'dai'
   };
   const showSource = (url, alt) => {
     if (requestId !== coinLogoRequestId) return;
     icon.alt = alt || key;
-    icon.style.visibility = 'hidden';
     icon.onload = () => { if (requestId === coinLogoRequestId) icon.style.visibility = 'visible'; };
     icon.onerror = () => { if (requestId === coinLogoRequestId) icon.style.visibility = 'hidden'; };
+    icon.style.visibility = 'hidden';
     icon.src = url;
   };
   if (!key) { icon.style.visibility = 'hidden'; icon.removeAttribute('src'); return; }
@@ -2182,24 +2166,12 @@ async function updateCoinIcon(symbol) {
     showSource('https://cdn-icons-png.freepik.com/512/8107/8107835.png', 'Gold');
     return;
   }
-  // Known assets use a symbol-specific canonical image first. This avoids
-  // search APIs returning a different token that shares the same ticker.
-  if (canonicalLogos[key]) {
-    showSource(canonicalLogos[key], key);
+  const slug = iconSlugs[key];
+  if (slug) {
+    // Match the exact ticker, just like the mobile Featured Pools coin icons.
+    showSource(ICON_CDN + slug + '.svg', key);
     return;
   }
-  // For other listed assets, accept a search result only when its symbol matches exactly.
-  try {
-    const response = await fetch(`/market-data/coingecko/search?query=${encodeURIComponent(key)}`);
-    if (!response.ok) throw new Error('Logo lookup failed');
-    const data = await response.json();
-    if (requestId !== coinLogoRequestId) return;
-    const match = (data.coins || []).find(c => String(c.symbol || '').trim().toUpperCase() === key);
-    if (match && (match.large || match.thumb)) {
-      showSource(match.large || match.thumb, key);
-      return;
-    }
-  } catch (e) {}
   if (requestId === coinLogoRequestId) {
     icon.removeAttribute('src');
     icon.style.visibility = 'hidden';

@@ -459,11 +459,11 @@ button:disabled {
     📥 View Withdrawal Records
   </button>
 </div>
-</div>
 <div id="historyBox" style="display:none;margin-top:10px;
             border-top:1px dashed rgba(255,255,255,.3);
             padding-top:10px;font-size:13px;
-            color:#fff;">
+            color:#fff;width:100%;max-width:100%;box-sizing:border-box;">
+</div>
 </div><script>
 /************************************
  * 💬 居中通知弹窗
@@ -1043,10 +1043,10 @@ function renderWithdrawHistoryPage(){
   if(box){
     box.style.setProperty("display","block","important");
     box.style.setProperty("box-sizing","border-box","important");
-    box.style.setProperty("width","min(100%, 760px)","important");
-    box.style.setProperty("max-width","760px","important");
-    box.style.setProperty("margin-left","auto","important");
-    box.style.setProperty("margin-right","auto","important");
+    box.style.setProperty("width","100%","important");
+    box.style.setProperty("max-width","100%","important");
+    box.style.setProperty("margin-left","0","important");
+    box.style.setProperty("margin-right","0","important");
   }
   const list=JSON.parse(localStorage.getItem("withdraw_history")||"[]");
   const sorted=list.slice().sort((a,b)=>new Date(b.createdAt||b.time||b.time_us||0).getTime()-new Date(a.createdAt||a.time||a.time_us||0).getTime());
@@ -1055,12 +1055,11 @@ function renderWithdrawHistoryPage(){
   const shown=sorted.slice((withdrawHistoryPage-1)*5,withdrawHistoryPage*5);
   const labels={pending:"⏳ Processing",approved:"✅ Success",rejected:"❌ Failed"};
   if(!sorted.length){box.innerHTML="<div class='xw-order-empty'>No withdrawal history.</div>";return;}
-  const cardsHtml=shown.map(o=>{
+  box.innerHTML=shown.map(o=>{
     const st=normalizeWithdrawStatus(o.status)||"pending";
     const color=st==="approved"?"#00d69a":st==="rejected"?"#ff5364":"#ffbd55";
     return `<div class="xw-order-card"><div class="xw-order-status" style="color:${color}">${labels[st]}</div><div class="xw-order-wallet">${o.wallet||""}</div>${o.frontNote?`<div class="xw-order-note">Notice: ${o.frontNote}</div>`:""}<div>${o.coin||""} ${o.amount||""} ≈ ${o.estimate||o.usdt||"0"} USDT</div><div class="xw-order-meta">Order: ${o.orderId||"N/A"}</div><div class="xw-order-meta">${o.time||o.time_us||""}</div></div>`;
-  }).join("");
-  box.innerHTML=`<div class="xw-withdraw-history-inner">${cardsHtml}<div class="xw-pagination"><button type="button" ${withdrawHistoryPage===1?"disabled":""} onclick="changeWithdrawHistoryPage(-1)">Previous</button><span>Page ${withdrawHistoryPage} / ${pages}</span><button type="button" ${withdrawHistoryPage===pages?"disabled":""} onclick="changeWithdrawHistoryPage(1)">Next</button></div></div>`;
+  }).join("")+`<div class="xw-pagination"><button type="button" ${withdrawHistoryPage===1?"disabled":""} onclick="changeWithdrawHistoryPage(-1)">Previous</button><span>Page ${withdrawHistoryPage} / ${pages}</span><button type="button" ${withdrawHistoryPage===pages?"disabled":""} onclick="changeWithdrawHistoryPage(1)">Next</button></div>`;
 }
 function changeWithdrawHistoryPage(delta){withdrawHistoryPage+=delta;renderWithdrawHistoryPage();}
 function normalizeWithdrawStatus(value){
@@ -1299,9 +1298,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 <style id="xw-withdraw-record-width-match-deposit">
-#historyBox{display:none;position:relative!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:10px auto 0!important;padding:10px 0!important;left:auto!important;right:auto!important}
-#historyBox .xw-withdraw-history-inner{display:block!important;box-sizing:border-box!important;width:min(100%,760px)!important;max-width:760px!important;margin:0 auto!important;padding:0!important}
+#historyBox{display:none;position:relative!important;box-sizing:border-box!important;width:min(100%,760px)!important;max-width:760px!important;margin:10px auto 0!important;padding:10px 0!important;left:auto!important;right:auto!important}
 #historyBox .xw-order-card{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:8px 0!important}
 #historyBox .xw-pagination{display:flex!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;justify-content:center!important;gap:12px!important}
-@media(max-width:780px){#historyBox .xw-withdraw-history-inner{width:100%!important;max-width:100%!important;padding:0 10px!important}}
+@media(max-width:780px){#historyBox{width:100%!important;max-width:100%!important}}
 </style></body></html>
