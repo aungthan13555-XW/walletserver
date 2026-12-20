@@ -3575,3 +3575,38 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 </style>
 
 
+
+<style id="xw-home-quick-actions-compact-final">
+/* Only the eight Home shortcuts beneath the Promotion row. */
+.menu .btn{
+  min-height:54px!important;
+  height:54px!important;
+  padding:6px 7px!important;
+  gap:5px!important;
+  font-size:11px!important;
+  line-height:1.15!important;
+  box-shadow:none!important;
+}
+.menu .btn i{
+  font-size:14px!important;
+  line-height:1!important;
+}
+.menu .btn:focus,
+.menu .btn:focus-visible,
+.menu .btn:active{
+  outline:none!important;
+  box-shadow:none!important;
+  filter:none!important;
+  background:linear-gradient(135deg,#1A2B3F,#243A5C)!important;
+}
+@media(max-width:767px){
+  .menu{gap:7px!important;padding:8px!important}
+  .menu .btn{
+    min-height:66px!important;
+    height:66px!important;
+    padding:7px 5px!important;
+    font-size:11px!important;
+  }
+  .menu .btn i{font-size:15px!important}
+}
+</style>

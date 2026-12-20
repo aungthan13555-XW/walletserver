@@ -6166,8 +6166,10 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
 <script id="xw-passcode-back-to-login-gate">
 (function(){
   window.backToWalletLoginGate=function(){
-    if(typeof lockUntil!=="undefined" && Date.now()<lockUntil) return;
+    // Back from passcode always returns to the startup/Login Wallet screen.
+    // Do not reopen the passcode keypad or expose wallet navigation.
     try{sessionStorage.removeItem("xw_passcode_verified");}catch(e){}
+    window.__xwPendingRoute=null;
     var lock=document.getElementById("lock-screen-ui");
     if(lock) lock.style.display="none";
     var splash=document.getElementById("splash-screen");
@@ -6179,22 +6181,23 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       splash.style.pointerEvents="auto";
     }
     var frame=document.getElementById("xw-app-frame");
-    if(frame){frame.style.visibility="hidden";frame.setAttribute("aria-hidden","true");}
+    if(frame){
+      frame.style.visibility="hidden";
+      frame.setAttribute("aria-hidden","true");
+      frame.src="about:blank";
+    }
+    var more=document.getElementById("xw-more-menu");
+    if(more) more.classList.remove("open");
     document.body.classList.add("locked-state");
     document.body.style.overflow="hidden";
-    if(typeof hideGlobalUI==="function") hideGlobalUI();
     var buttons=document.getElementById("splash-buttons");
     if(buttons) buttons.style.display="flex";
+    var create=document.getElementById("btn-create-wallet");
+    var login=document.getElementById("btn-login-wallet");
+    if(create) create.style.display="none";
+    if(login) login.style.display="inline-flex";
     document.querySelectorAll("#lock-screen-ui .dot").forEach(function(dot){dot.classList.remove("filled");});
-    var current=new URLSearchParams(location.search).get("view")||"wallet";
-    if(typeof window.__xwShowPasscodeGate==="function"){
-      window.__xwShowPasscodeGate(current);
-    }else{
-      var create=document.getElementById("btn-create-wallet"),login=document.getElementById("btn-login-wallet");
-      if(create)create.style.display="none";
-      if(login)login.style.display="inline-flex";
-    }
-    if(history.replaceState) history.replaceState({view:current}, "", "/wallet.html?view="+encodeURIComponent(current));
+    try{history.replaceState({view:"startup"},"","/wallet.html");}catch(e){}
   };
 })();
 </script></body>
