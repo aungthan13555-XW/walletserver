@@ -189,5 +189,55 @@ Connect Wallet Now
 
 </div>
 
+
+<style id="xw-home-wallet-connection-status">
+.btn-primary.xw-wallet-connected {
+  background: linear-gradient(135deg, #087a43, #16a765) !important;
+  border-color: #16a765 !important;
+}
+.btn-primary.xw-wallet-connected .xw-connected-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  min-width: 9px;
+  border-radius: 50%;
+  background: #42e58a;
+  box-shadow: 0 0 9px rgba(66,229,138,.9);
+  margin-right: 8px;
+}
+</style>
+<script id="xw-home-wallet-connection-status">
+(function () {
+  'use strict';
+  function walletPasswordExists() {
+    var pass = localStorage.getItem('wallet_pass_val') || localStorage.getItem('KEY_PASS') || '';
+    return localStorage.getItem('has_set_pwd') === 'true' ||
+      (pass.length >= 6 && pass !== '123456') ||
+      localStorage.getItem('wallet_has_initialized') === '1';
+  }
+  function syncWalletConnectionStatus() {
+    var link = document.querySelector('.btns .btn-primary[href*="wallet.html"]');
+    if (!link) return;
+    if (walletPasswordExists()) {
+      link.classList.add('xw-wallet-connected');
+      link.innerHTML = '<span class="xw-connected-dot" aria-hidden="true"></span>Wallet Connected';
+      link.setAttribute('aria-label', 'Wallet Connected');
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncWalletConnectionStatus, { once: true });
+  } else {
+    syncWalletConnectionStatus();
+  }
+  window.addEventListener('pageshow', syncWalletConnectionStatus);
+  window.addEventListener('focus', syncWalletConnectionStatus);
+  window.addEventListener('storage', function (event) {
+    if (!event.key || ['has_set_pwd', 'wallet_pass_val', 'KEY_PASS', 'wallet_has_initialized'].indexOf(event.key) !== -1) {
+      syncWalletConnectionStatus();
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
