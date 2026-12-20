@@ -93,13 +93,10 @@ width:100%;height:100%;object-fit:cover;
 .connector{
 display:flex;align-items:center;justify-content:center;
 z-index:3;flex-shrink:0;
-animation:xwConnectorGlow 2.4s ease-in-out infinite;
+animation:pulse 2s ease-in-out infinite;
 }
-.connector svg{display:block;overflow:visible}
-.connector .xw-arrow-flow{stroke-dasharray:12 8;animation:xwArrowFlow 1.35s linear infinite}
-.connector .xw-arrow-flow-b{animation-direction:reverse;animation-duration:1.55s}
-@keyframes xwArrowFlow{to{stroke-dashoffset:-40}}
-@keyframes xwConnectorGlow{0%,100%{opacity:.78;filter:drop-shadow(0 0 2px rgba(34,184,245,.35))}50%{opacity:1;filter:drop-shadow(0 0 9px rgba(34,184,245,.75))}}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+.connector svg{display:block}
 
 @media(max-width:860px){
 .hero{flex-direction:column;gap:48px;padding:60px 24px;text-align:center}
@@ -177,24 +174,30 @@ Connect Wallet Now
 <img src="/assets/xwallet-wallet-art.jpg" alt="X-Wallet silver wallet logo">
 </div>
 <div class="connector">
-<svg class="xw-flow-arrows" viewBox="0 0 140 72" width="112" height="58" xmlns="http://www.w3.org/2000/svg" aria-label="Two-way animated connection">
+<svg viewBox="0 0 120 44" width="96" height="40" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated two-way exchange">
 <defs>
-  <linearGradient id="xwArrowBlue" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#7deaff"/>
-    <stop offset=".52" stop-color="#22b8f5"/>
-    <stop offset="1" stop-color="#0875d1"/>
+  <linearGradient id="xwFlowBlue" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#8af4ff"/>
+    <stop offset="48%" stop-color="#38bdf8"/>
+    <stop offset="100%" stop-color="#1685ff"/>
   </linearGradient>
-  <filter id="xwArrowGlow" x="-50%" y="-50%" width="200%" height="200%">
-    <feGaussianBlur stdDeviation="3.2" result="blur"/>
+  <filter id="xwFlowGlow" x="-50%" y="-80%" width="200%" height="260%">
+    <feGaussianBlur stdDeviation="2.6" result="blur"/>
     <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>
 </defs>
-<g fill="none" stroke="url(#xwArrowBlue)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwArrowGlow)">
-  <path class="xw-arrow-flow xw-arrow-flow-a" d="M18 27 C27 8 51 7 65 19 L80 31 C94 43 113 39 121 23"/>
-  <path class="xw-arrow-flow xw-arrow-flow-b" d="M122 45 C112 64 88 65 74 53 L59 41 C45 29 26 33 18 49"/>
+<g fill="none" stroke="url(#xwFlowBlue)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwFlowGlow)">
+  <path class="xw-flow-forward" d="M17 17 C24 5 39 4 50 13 L65 25 C77 35 92 29 101 15" stroke-dasharray="10 5"/>
+  <path class="xw-flow-reverse" d="M103 27 C96 39 81 40 70 31 L55 19 C43 9 28 15 19 29" stroke-dasharray="10 5"/>
 </g>
-<path d="M111 14 L124 20 L114 31" fill="none" stroke="#72e8ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwArrowGlow)"/>
-<path d="M29 58 L16 52 L26 41" fill="none" stroke="#72e8ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwArrowGlow)"/>
+<path d="M91 13 L102 14 L98 25" fill="none" stroke="#72eaff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwFlowGlow)"/>
+<path d="M29 31 L18 30 L22 19" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwFlowGlow)"/>
+<style>
+.xw-flow-forward{animation:xwFlowDash 1.15s linear infinite}
+.xw-flow-reverse{animation:xwFlowDashReverse 1.15s linear infinite}
+@keyframes xwFlowDash{to{stroke-dashoffset:-30}}
+@keyframes xwFlowDashReverse{to{stroke-dashoffset:30}}
+</style>
 </svg>
 </div>
 <div class="card-r">
