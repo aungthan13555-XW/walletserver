@@ -2147,8 +2147,7 @@ async function updateCoinIcon(symbol) {
   if (!icon) return;
   const key = String(symbol || '').trim().toUpperCase();
   const requestId = ++coinLogoRequestId;
-  const ICON_CDN = 'https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/';
-  const iconSlugs = {
+  const fallbackSlugs = {
     BTC:'btc', ETH:'eth', BNB:'bnb', SOL:'sol', XRP:'xrp',
     ADA:'ada', DOGE:'doge', TRX:'trx', DOT:'dot', MATIC:'matic',
     AVAX:'avax', USDT:'usdt', USDC:'usdc', DAI:'dai'
@@ -2166,10 +2165,25 @@ async function updateCoinIcon(symbol) {
     showSource('https://cdn-icons-png.freepik.com/512/8107/8107835.png', 'Gold');
     return;
   }
-  const slug = iconSlugs[key];
+
+  // Fetch the selected asset's own CoinGecko logo first; the dropdown selection
+  // must never inherit the previous coin's (or a hard-coded BTC) image.
+  try {
+    const response = await fetch(`/market-data/coingecko/search?query=${encodeURIComponent(key)}`);
+    if (!response.ok) throw new Error('Logo lookup failed');
+    const data = await response.json();
+    if (requestId !== coinLogoRequestId) return;
+    const match = (data.coins || []).find(c => String(c.symbol || '').toUpperCase() === key);
+    if (match && match.large) {
+      showSource(match.large, key);
+      return;
+    }
+  } catch (e) {}
+
+  // Known-token fallback uses the selected token's own logo, never BTC for all coins.
+  const slug = fallbackSlugs[key];
   if (slug) {
-    // Match the exact ticker, just like the mobile Featured Pools coin icons.
-    showSource(ICON_CDN + slug + '.svg', key);
+    showSource(`https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/${slug}.svg`, key);
     return;
   }
   if (requestId === coinLogoRequestId) {

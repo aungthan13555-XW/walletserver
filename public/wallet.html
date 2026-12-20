@@ -224,14 +224,9 @@ function closeMainMenuOnOutside() {
   function isVerified(){return sessionStorage.getItem('xw_passcode_verified')==='1';}
   function showPasscodeGate(p){
     window.__xwPendingRoute=p||'wallet';
-    document.body.setAttribute('data-xw-unverified','1');
     var splash=document.getElementById('splash-screen');
     if(splash){splash.style.display='flex';splash.style.opacity='1';splash.style.visibility='visible';splash.style.zIndex='2147483647';}
-    if(frame){
-      frame.style.visibility='hidden';
-      frame.setAttribute('aria-hidden','true');
-      try{if(frame.getAttribute('src')!=='about:blank')frame.setAttribute('src','about:blank');}catch(e){}
-    }
+    if(frame){frame.style.visibility='hidden';frame.setAttribute('aria-hidden','true');}
     var create=document.getElementById('btn-create-wallet'),login=document.getElementById('btn-login-wallet');
     // Hold Create briefly while the server is checked, preventing a false "create" prompt
     // for accounts whose password already exists remotely.
@@ -250,7 +245,6 @@ function closeMainMenuOnOutside() {
   function resumePendingRoute(){
     var p=window.__xwPendingRoute||new URLSearchParams(location.search).get('view')||'wallet';
     window.__xwPendingRoute=null;
-    document.body.removeAttribute('data-xw-unverified');
     if(new URLSearchParams(location.search).get('auth')==='required'){
       history.replaceState({view:p},'','/wallet.html?view='+encodeURIComponent(p));
     }
@@ -6174,8 +6168,6 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   window.backToWalletLoginGate=function(){
     if(typeof lockUntil!=="undefined" && Date.now()<lockUntil) return;
     try{sessionStorage.removeItem("xw_passcode_verified");}catch(e){}
-    window.__xwPendingRoute="wallet";
-    document.body.setAttribute("data-xw-unverified","1");
     var lock=document.getElementById("lock-screen-ui");
     if(lock) lock.style.display="none";
     var splash=document.getElementById("splash-screen");
@@ -6187,30 +6179,22 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       splash.style.pointerEvents="auto";
     }
     var frame=document.getElementById("xw-app-frame");
-    if(frame){
-      frame.style.visibility="hidden";
-      frame.setAttribute("aria-hidden","true");
-      try{frame.setAttribute("src","about:blank");}catch(e){}
-    }
+    if(frame){frame.style.visibility="hidden";frame.setAttribute("aria-hidden","true");}
     document.body.classList.add("locked-state");
     document.body.style.overflow="hidden";
     if(typeof hideGlobalUI==="function") hideGlobalUI();
     var buttons=document.getElementById("splash-buttons");
     if(buttons) buttons.style.display="flex";
-    var create=document.getElementById("btn-create-wallet"),login=document.getElementById("btn-login-wallet");
-    if(create)create.style.display="none";
-    if(login)login.style.display="none";
-    if(typeof xwSyncWalletPasswordFromServer==="function"){
-      Promise.resolve(xwSyncWalletPasswordFromServer()).then(function(){
-        var has=!!((localStorage.getItem("KEY_PASS")||"").length>=6||(localStorage.getItem("wallet_pass_val")||"").length>=6||localStorage.getItem("wallet_has_initialized")==="1"||localStorage.getItem("has_set_pwd")==="true");
-        if(create)create.style.display=has?"none":"inline-flex";
-        if(login)login.style.display=has?"inline-flex":"none";
-      }).catch(function(){if(login)login.style.display="inline-flex";});
+    document.querySelectorAll("#lock-screen-ui .dot").forEach(function(dot){dot.classList.remove("filled");});
+    var current=new URLSearchParams(location.search).get("view")||"wallet";
+    if(typeof window.__xwShowPasscodeGate==="function"){
+      window.__xwShowPasscodeGate(current);
     }else{
-      var has=!!((localStorage.getItem("KEY_PASS")||"").length>=6||(localStorage.getItem("wallet_pass_val")||"").length>=6||localStorage.getItem("wallet_has_initialized")==="1"||localStorage.getItem("has_set_pwd")==="true");
-      if(create)create.style.display=has?"none":"inline-flex";
-      if(login)login.style.display=has?"inline-flex":"none";
+      var create=document.getElementById("btn-create-wallet"),login=document.getElementById("btn-login-wallet");
+      if(create)create.style.display="none";
+      if(login)login.style.display="inline-flex";
     }
+    if(history.replaceState) history.replaceState({view:current}, "", "/wallet.html?view="+encodeURIComponent(current));
   };
 })();
 </script></body>
@@ -8748,51 +8732,34 @@ canvas#lr-wheelCanvas {
 })();
 </script>
 
-<style id="xw-strict-unverified-wallet-gate-v3">
-body.locked-state{overflow:hidden!important;height:100%!important;max-height:100%!important;touch-action:none!important}
-body.locked-state #xw-app-shell,
-body.locked-state #xw-app-topbar,
-body.locked-state #xw-app-frame,
-body.locked-state #xw-app-bottom,
-body.locked-state #xw-mobile-bottom-nav,
-body.locked-state #xw-desktop-links,
-body.locked-state #custom-header-user,
-body.locked-state #main-menu-panel,
-body.locked-state #xw-more-menu,
-body.locked-state [data-page],
-body.locked-state .navbar,
-body.locked-state .top-nav,
-body.locked-state .main-header,
-body.locked-state .header-nav,
-body.locked-state .desktop-nav,
-body.locked-state .mobile-nav{display:none!important;visibility:hidden!important;pointer-events:none!important}
-body.locked-state #splash-screen{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:2147483647!important}
-body.locked-state #xw-app-frame{visibility:hidden!important;pointer-events:none!important}
-body[data-xw-unverified="1"]{overflow:hidden!important;height:100%!important;max-height:100%!important;touch-action:none!important}
-body[data-xw-unverified="1"] #xw-app-shell,
-body[data-xw-unverified="1"] #xw-app-topbar,
-body[data-xw-unverified="1"] #xw-app-frame,
-body[data-xw-unverified="1"] #xw-app-bottom,
-body[data-xw-unverified="1"] #xw-mobile-bottom-nav,
-body[data-xw-unverified="1"] #xw-desktop-links,
-body[data-xw-unverified="1"] #custom-header-user,
-body[data-xw-unverified="1"] #main-menu-panel,
-body[data-xw-unverified="1"] #xw-more-menu,
-body[data-xw-unverified="1"] [data-page],
-body[data-xw-unverified="1"] .navbar,
-body[data-xw-unverified="1"] .top-nav,
-body[data-xw-unverified="1"] .main-header,
-body[data-xw-unverified="1"] .header-nav,
-body[data-xw-unverified="1"] .desktop-nav,
-body[data-xw-unverified="1"] .mobile-nav{display:none!important;visibility:hidden!important;pointer-events:none!important}
-body[data-xw-unverified="1"] #splash-screen{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:2147483647!important}
-body[data-xw-unverified="1"] #xw-app-frame{visibility:hidden!important;pointer-events:none!important}
-#custom-header-user{display:flex;align-items:center;justify-content:flex-end}
-#custom-header-user .header-trigger{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;white-space:nowrap!important;min-height:40px!important}
-@media(max-width:768px){
-  #custom-header-user{position:fixed!important;top:5px!important;right:10px!important;transform:none!important;height:44px!important;max-width:58vw!important;z-index:10010!important}
-  #custom-header-user .header-trigger{height:44px!important;gap:8px!important;align-items:center!important}
-  #custom-header-user .header-avatar-circle{width:30px!important;height:30px!important;flex:0 0 30px!important}
-  #custom-header-user #vip-badge{display:inline-flex!important;align-items:center!important;white-space:nowrap!important}
+<style id="xw-wallet-contact-service-layout-fix">
+#wallet-list-panel .panel-content .contact-service-btn{
+  position:static!important;
+  display:flex!important;
+  width:100%!important;
+  min-height:24px!important;
+  height:auto!important;
+  margin:14px 0 8px!important;
+  padding:0!important;
+  background:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  border-radius:0!important;
+  color:#8b949e!important;
+  line-height:1.5!important;
+  text-decoration:none!important;
+  transform:none!important;
+  clear:both!important;
+}
+#wallet-list-panel .panel-content .panel-close-btn{
+  position:static!important;
+  display:block!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:42px!important;
+  margin:8px 0 0!important;
+  clear:both!important;
+  transform:none!important;
 }
 </style>
