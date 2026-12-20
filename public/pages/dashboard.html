@@ -1379,6 +1379,21 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   #xw-promotion-overlay .xw-promo-window{width:100%!important;max-height:92vh!important}
 }
 </style>
+
+<style id="xw-v98-final-layout-bonus-promo">
+@media(min-width:701px){
+  .xw-promo-row{width:calc(100% - 48px)!important;max-width:1180px!important;display:flex!important;gap:10px!important;box-sizing:border-box!important}
+  .xw-promo-row .welcome-bonus-banner{flex:7 1 0!important;width:auto!important;min-width:0!important;max-width:none!important}
+  .xw-promo-row .xw-promotion-trigger{flex:3 1 0!important;width:auto!important;min-width:0!important;max-width:none!important}
+  #xw-promotion-overlay .xw-promo-window{width:97vw!important;max-width:1900px!important;height:94vh!important;max-height:94vh!important}
+}
+@media(max-width:700px){
+  .xw-promo-row{width:calc(100% - 20px)!important;gap:8px!important}
+  .xw-promo-row .welcome-bonus-banner{flex:7 1 0!important;min-width:0!important}
+  .xw-promo-row .xw-promotion-trigger{flex:3 1 0!important;width:auto!important;min-width:0!important}
+  #xw-promotion-overlay .xw-promo-window{width:100%!important;height:auto!important;max-height:92vh!important}
+}
+</style>
 </head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
@@ -1980,14 +1995,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       recordList = modal.querySelector('#bonusRecordList');
     }
     if (HD.body && modal.parentNode !== HD.body) HD.body.appendChild(modal);
-    if (!state.claimed && state.pending === null) {
-      state.pending = Math.round((10 + Math.random() * 15.0001) * 100) / 100; /* $10.00 ~ $25.00 */
-      save();
-    }
-    var amount = state.claimed ? state.amount : state.pending;
-    if (amountDisplay) amountDisplay.textContent = fmtMoney(amount);
-    updateClaimBtn();
-    renderRecord();
     modal.style.position = 'fixed';
     modal.style.top = '0';
     modal.style.left = '0';
@@ -1996,12 +2003,12 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     modal.style.zIndex = '2147483000';
     modal.style.display = 'flex';
     HD.body.style.overflow = 'hidden';
-    /* 弹窗卡片内联兜底：确保在主文档里整页居中、样式完整，不显示在角落 */
+
     var card = modal.querySelector('.bonus-modal-card');
     if (card) {
       card.style.position = 'relative';
-      card.style.margin = '80px auto 0';
-      card.style.width = '85%';
+      card.style.margin = 'auto';
+      card.style.width = 'min(85%, 400px)';
       card.style.maxWidth = '400px';
       card.style.background = 'rgba(18,20,28,0.94)';
       card.style.padding = '25px';
@@ -2010,6 +2017,36 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       card.style.border = '1px solid rgba(255,255,255,0.08)';
       card.style.boxShadow = '0 20px 50px rgba(0,0,0,0.5)';
     }
+    if (amountDisplay) amountDisplay.textContent = 'Loading...';
+    if (claimBtn) { claimBtn.disabled = true; claimBtn.textContent = 'Loading...'; }
+
+    var uid = getBonusUid();
+    if (!uid) {
+      if (amountDisplay) amountDisplay.textContent = 'Unable to load bonus';
+      if (claimBtn) { claimBtn.disabled = true; claimBtn.textContent = 'Try Again'; }
+      return;
+    }
+    fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
+      method:'GET',
+      cache:'no-store',
+      credentials:'same-origin'
+    }).then(function(res) {
+      if (!res.ok) throw new Error('bonus-prepare-' + res.status);
+      return res.json();
+    }).then(function(data) {
+      if (!data || !data.ok || !(Number(data.amount) > 0)) throw new Error((data && data.error) || 'invalid-bonus');
+      state = data.claimed
+        ? {pending:null, claimed:true, amount:Number(data.amount), time:data.time ? fmtNY(new Date(data.time)) : ''}
+        : {pending:Number(data.amount), claimed:false, amount:0, time:''};
+      save();
+      if (amountDisplay) amountDisplay.textContent = fmtMoney(Number(data.amount));
+      updateClaimBtn();
+      renderRecord();
+    }).catch(function(err) {
+      if (amountDisplay) amountDisplay.textContent = 'Unable to load bonus. Please try again.';
+      if (claimBtn) { claimBtn.disabled = true; claimBtn.textContent = 'Try Again'; }
+      console.error('[Welcome Bonus] prepare failed:', err);
+    });
 
     if (closeBtn && !closeBtn._mbBound) {
       closeBtn._mbBound = true;
@@ -2063,49 +2100,39 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 
   function claimNow() {
     if (state.claimed || claiming) return;
-    if (state.pending === null || state.pending <= 0) return;
-    var amount = state.pending;
     var uid = getBonusUid();
+    if (!uid) { try { alert('Unable to identify user (UID missing).'); } catch(e) {} return; }
     claiming = true;
-
-    /* 兜底：后端不可用/失败时本地叠加并提示 */
-    function localFallback(msg) {
-      // Never credit a bonus only in the browser when the backend did not confirm it.
-      claiming = false;
-      try { alert(msg); } catch (e) {}
-    }
-
-    if (!uid) {
-      localFallback('Unable to identify user (UID missing), bonus applied locally.');
-      return;
-    }
+    if (claimBtn) { claimBtn.disabled = true; claimBtn.textContent = 'Processing...'; }
 
     fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount: amount, reason: 'welcome_bonus' })
-    }).then(function (res) { return res.json(); }).then(function (data) {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      credentials:'same-origin',
+      body:JSON.stringify({reason:'welcome_bonus'})
+    }).then(function(res) {
+      return res.json().then(function(data){ return {ok:res.ok, data:data}; });
+    }).then(function(result) {
       claiming = false;
-      if (data && data.ok) {
-        /* 后端已持久化累加并推送 SSE，主余额自动刷新；组件内再同步余额元素 */
-        applyLocalBonus(amount);
-        finishClaim(amount);
-      } else if (data && data.error === 'already-claimed') {
-        /* 后端已领取过：不重复累加，按后端记录标记已领取 */
-        var recAmt = (data.bonus && data.bonus.amount) ? data.bonus.amount : amount;
-        var recTime = '';
-        if (data.bonus && data.bonus.time) {
-          try { recTime = fmtNY(new Date(data.bonus.time)); } catch (e) {}
-        }
-        state = { pending: null, claimed: true, amount: recAmt, time: recTime || fmtNY(new Date()) };
+      var data = result.data || {};
+      if ((result.ok && data.ok) || data.error === 'already-claimed') {
+        var confirmedAmount = Number(data.bonus && data.bonus.amount);
+        if (!(confirmedAmount > 0)) throw new Error('The server did not return the confirmed bonus amount.');
+        if (data.ok) applyLocalBonus(confirmedAmount);
+        var confirmedTime = data.bonus && data.bonus.time ? fmtNY(new Date(data.bonus.time)) : fmtNY(new Date());
+        state = {pending:null, claimed:true, amount:confirmedAmount, time:confirmedTime};
         save();
+        if (amountDisplay) amountDisplay.textContent = fmtMoney(confirmedAmount);
         updateClaimBtn();
         renderRecord();
       } else {
-        localFallback('Bonus server error: ' + (data && data.error ? data.error : 'unknown') + ', applied locally.');
+        throw new Error(data.error || 'bonus-claim-failed');
       }
-    }).catch(function () {
-      localFallback('Network error claiming bonus, applied locally.');
+    }).catch(function(err) {
+      claiming = false;
+      if (claimBtn) { claimBtn.disabled = false; claimBtn.textContent = 'Claim Now'; }
+      try { alert('Bonus claim failed: ' + err.message + '. Please try again.'); } catch(e) {}
+      console.error('[Welcome Bonus] claim failed:', err);
     });
   }
 
@@ -3377,6 +3404,56 @@ function xwOpenPromoDetail(key){document.getElementById('xw-promo-index').style.
 function xwRunParentAction(action){try{var w=window.parent;if(action==='vip'&&typeof w.openVIPUpgrade==='function'){w.openVIPUpgrade();return;}if(action==='checkin'&&typeof w.openDailyCheckin==='function'){w.openDailyCheckin();return;}if(action==='referral'&&typeof w.openReferralRewards==='function'){w.openReferralRewards();return;}if(action==='invite'){if(typeof w.openReferralRewards==='function')w.openReferralRewards();if(typeof w.navigateToInviteFriends==='function')w.navigateToInviteFriends();else{var p=w.document.getElementById('invite-friends-panel');if(p)p.style.display='flex';}return;}if(action==='roulette'){var b=w.document.getElementById('lrEntryBtn');if(b)b.click();else{var o=w.document.getElementById('lr-overlay');if(o)o.classList.add('show');}return;}}catch(e){console.error('X-WALLET promotion action failed',e);}}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromotions()});
 </script>
+
+
+<style id="xw-v98-final-promotion-layout-repair">
+@media (min-width:701px) {
+  #wallet-widget .xw-promo-row {
+    display:grid!important;
+    grid-template-columns:minmax(0,7fr) minmax(0,3fr)!important;
+    width:calc(100% - 48px)!important;
+    max-width:1180px!important;
+    min-width:0!important;
+    margin:12px auto 18px!important;
+    gap:10px!important;
+    align-items:stretch!important;
+    box-sizing:border-box!important;
+  }
+  #wallet-widget .xw-promo-row > .welcome-bonus-banner {
+    display:flex!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+    margin:0!important;
+    flex:none!important;
+    box-sizing:border-box!important;
+  }
+  #wallet-widget .xw-promo-row > .xw-promotion-trigger {
+    display:flex!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+    min-height:0!important;
+    flex:none!important;
+    box-sizing:border-box!important;
+  }
+  #xw-promotion-overlay {
+    padding:1vh 1vw!important;
+    box-sizing:border-box!important;
+  }
+  #xw-promotion-overlay > .xw-promo-window {
+    width:98vw!important;
+    max-width:none!important;
+    height:96vh!important;
+    max-height:96vh!important;
+    min-height:0!important;
+    margin:0 auto!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    box-sizing:border-box!important;
+  }
+}
+</style>
 
 </body></html>
 
