@@ -209,8 +209,11 @@ function closeMainMenuOnOutside() {
       let st=d.getElementById('xw-frame-host-fix');
       if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';d.head.appendChild(st);}
       var isAI=false;try{isAI=/\/pages\/ai-bot\.html$/.test(d.location.pathname);}catch(e){}
+      var isMobile=!!(window.matchMedia&&window.matchMedia('(max-width:850px)').matches);
+      if(isAI&&isMobile){frame.style.height='calc(100dvh - 130px)';frame.style.minHeight='0';}
+      else{frame.style.height='';frame.style.minHeight='';}
       st.textContent=isAI
-        ? 'html,body{width:100%!important;height:100%!important;min-height:100%!important;overflow:hidden!important;background:#080f20!important}body{max-width:100%!important;padding:0!important;margin:0!important}#ai-bot-chat{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;height:100dvh!important;max-height:none!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}#ai-bot-chat .chat-header{display:flex!important;visibility:visible!important;position:relative!important;top:0!important;flex:0 0 76px!important;min-height:76px!important;z-index:10!important}#ai-bot-chat .chat-body{flex:1 1 0!important;min-height:0!important;overflow-y:auto!important}#ai-bot-chat .chat-footer{display:block!important;position:relative!important;flex:0 0 auto!important;flex-shrink:0!important;width:100%!important;z-index:10!important}#ai-bot-chat .chat-close-btn{display:flex!important;visibility:visible!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important}img,video,canvas,svg{max-width:100%}'
+        ? 'html,body{width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;background:#080f20!important}body{max-width:100%!important;margin:0!important;padding:0!important;position:relative!important}#ai-bot-chat{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}#ai-bot-chat .chat-header{flex:0 0 66px!important;min-height:66px!important}#ai-bot-chat .chat-body{flex:1 1 0!important;min-height:0!important;height:0!important;overflow-y:auto!important}#ai-bot-chat .chat-footer{display:block!important;position:relative!important;flex:0 0 auto!important;flex-shrink:0!important;width:100%!important;min-height:72px!important;z-index:20!important}#ai-bot-chat .chat-input-row{display:flex!important;width:100%!important;min-width:0!important;align-items:center!important}#ai-bot-chat .chat-input-row input{min-width:0!important;width:0!important;flex:1 1 0!important}img,video,canvas,svg{max-width:100%}'
         : 'html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';
     }catch(e){}
   }
@@ -6114,20 +6117,57 @@ html body{top:0!important}
 
 
 
-<style id="xw-v100-desktop-ai-support">
+<style id="xw-v101-desktop-ai-assistant">
 @media(min-width:851px){
- #xw-desktop-ai-launcher{position:fixed;right:24px;bottom:24px;z-index:2147482500;width:62px;height:62px;border:1px solid rgba(111,196,255,.8);border-radius:50%;background:radial-gradient(circle at 35% 25%,#397ed0,#102d55 70%);box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 20px rgba(36,145,255,.32);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:900;font-size:18px;letter-spacing:.5px}
- #xw-desktop-ai-launcher:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 24px rgba(36,145,255,.48)}
- #xw-desktop-ai-panel{position:fixed;right:24px;bottom:98px;width:min(430px,calc(100vw - 48px));height:min(690px,calc(100vh - 130px));z-index:2147482501;border:1px solid rgba(75,165,255,.65);border-radius:18px;overflow:hidden;background:#080f20;box-shadow:0 18px 55px rgba(0,0,0,.58);display:none}
- #xw-desktop-ai-panel.open{display:block}
- #xw-desktop-ai-panel iframe{width:100%;height:100%;border:0;display:block;background:#080f20}
+ #xw-desktop-ai-launcher{position:fixed!important;right:24px!important;bottom:24px!important;z-index:2147482500!important;width:64px!important;height:64px!important;min-width:64px!important;padding:2px!important;border:1px solid rgba(111,196,255,.8)!important;border-radius:50%!important;background:radial-gradient(circle at 35% 25%,#397ed0,#102d55 70%)!important;box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 20px rgba(36,145,255,.32)!important;display:flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important}
+ #xw-desktop-ai-launcher svg{width:58px!important;height:58px!important;display:block!important}
+ #xw-desktop-ai-launcher:hover{transform:translateY(-2px)!important}
+ #xw-desktop-ai-panel{position:fixed!important;right:24px!important;bottom:100px!important;width:min(430px,calc(100vw - 48px))!important;height:min(690px,calc(100vh - 130px))!important;z-index:2147482501!important;border:1px solid rgba(75,165,255,.65)!important;border-radius:18px!important;overflow:hidden!important;background:#080f20!important;box-shadow:0 18px 55px rgba(0,0,0,.58)!important;display:none!important}
+ #xw-desktop-ai-panel.open{display:block!important}
+ #xw-desktop-ai-panel iframe{width:100%!important;height:100%!important;border:0!important;display:block!important;background:#080f20!important}
 }
 @media(max-width:850px){#xw-desktop-ai-launcher,#xw-desktop-ai-panel{display:none!important}}
 body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel{display:none!important}
 </style>
-<button type="button" id="xw-desktop-ai-launcher" aria-label="Open X-Wallet AI Assistant" title="AI Assistant">AI</button>
-<div id="xw-desktop-ai-panel" aria-label="X-Wallet AI Assistant"><iframe title="X-Wallet AI Assistant" src="/pages/ai-bot.html?embedded=1"></iframe></div>
-<script id="xw-v100-desktop-ai-support-script">
+<button type="button" id="xw-desktop-ai-launcher" aria-label="Open AI Assistant" title="AI Assistant"><svg viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- Eye glow -->
+<filter height="260%" id="eye-glow" width="260%" x="-80%" y="-80%">
+<fegaussianblur result="blur" stddeviation="4"></fegaussianblur>
+<femerge>
+<femergenode in="blur"></femergenode>
+<femergenode in="blur"></femergenode>
+<femergenode in="SourceGraphic"></femergenode>
+</femerge>
+</filter>
+<!-- Screen rainbow border gradient -->
+<lineargradient id="rainbow-border" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#FF00FF"></stop>
+<stop offset="20%" stop-color="#6B00FF"></stop>
+<stop offset="40%" stop-color="#0055FF"></stop>
+<stop offset="60%" stop-color="#00CCFF"></stop>
+<stop offset="80%" stop-color="#00FFAA"></stop>
+<stop offset="100%" stop-color="#AA00FF"></stop>
+</lineargradient>
+<!-- Head shadow for 3D effect -->
+<radialgradient cx="40%" cy="35%" id="head-shine" r="55%">
+<stop offset="0%" stop-color="#FFFFFF"></stop>
+<stop offset="70%" stop-color="#F8FAFC"></stop>
+<stop offset="100%" stop-color="#E8ECF0"></stop>
+</radialgradient>
+</defs>
+<!-- Head body - perfect circle, white with subtle gradient -->
+<circle cx="60" cy="60" fill="url(#head-shine)" r="54" stroke="#D0D8E0" stroke-width="1.5"></circle>
+<!-- Screen - dark rounded rect with rainbow glowing border -->
+<rect fill="#0A0A14" height="38" rx="19" stroke="url(#rainbow-border)" stroke-width="3" width="88" x="16" y="42"></rect>
+<!-- Screen outer glow -->
+<rect fill="none" height="38" opacity="0.3" rx="19" stroke="url(#rainbow-border)" stroke-width="6" width="88" x="16" y="42"></rect>
+<!-- Eyes - blue glowing circles -->
+<circle cx="40" cy="61" fill="#00BFFF" filter="url(#eye-glow)" r="13"></circle>
+<circle cx="80" cy="61" fill="#00BFFF" filter="url(#eye-glow)" r="13"></circle>
+</svg></button>
+<div id="xw-desktop-ai-panel" aria-label="AI Assistant"><iframe title="X-Wallet AI Assistant" src="/pages/ai-bot.html?embedded=1"></iframe></div>
+<script id="xw-v101-desktop-ai-assistant-script">
 (function(){
  var launcher=document.getElementById('xw-desktop-ai-launcher');
  var panel=document.getElementById('xw-desktop-ai-panel');

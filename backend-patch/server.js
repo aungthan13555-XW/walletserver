@@ -1488,7 +1488,6 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
     if (!db) return res.status(503).json({ ok:false, error:'no-db' });
     const uid = String(req.params.uid || '').trim();
     const reason = String(req.body.reason || 'welcome_bonus');
-    const requestedAmount = Number(req.body.amount || 0);
     if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
     await ensureUserExists(uid);
     const userRef = db.ref(`users/${uid}`);
@@ -1504,7 +1503,7 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
         resultTime = Number(bonus.time) || 0;
         return current;
       }
-      const pendingAmount = Number(bonus.pendingAmount) || requestedAmount;
+      const pendingAmount = Number(bonus.pendingAmount) || 0;
       if (!Number.isFinite(pendingAmount) || pendingAmount <= 0) return;
       resultAmount = Math.round(pendingAmount * 100) / 100;
       resultTime = now();
