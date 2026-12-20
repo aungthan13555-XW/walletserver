@@ -47,6 +47,34 @@
   #custom-header-user{top:0!important;right:16px!important;transform:translateY(-3px)!important}
 }
 </style>
+
+<style id="xw-v103-desktop-referral-dialog-width-fix">
+@media (min-width: 769px) {
+  #referral-rewards-panel > .referral-main-box {
+    width: min(700px, calc(100vw - 64px)) !important;
+    max-width: 700px !important;
+    max-height: min(84vh, 820px) !important;
+    overflow-y: auto !important;
+  }
+  #referral-rewards-panel #subordinate-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    align-items: start !important;
+  }
+  #referral-rewards-panel #subordinate-list .xw-subordinate-card {
+    min-width: 0 !important;
+    margin: 0 !important;
+    overflow-wrap: anywhere !important;
+  }
+  #invite-friends-panel > .referral-main-box {
+    width: min(540px, calc(100vw - 64px)) !important;
+    max-width: 540px !important;
+    max-height: 84vh !important;
+    overflow-y: auto !important;
+  }
+}
+</style>
 </head>
 <body class="xw-app-body">
 
