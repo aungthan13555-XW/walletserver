@@ -1,4 +1,4 @@
-const express=require("express");const path=require("path");const {createProxyMiddleware}=require("http-proxy-middleware");const app=express();const PORT=process.env.PORT||8080;const BACKEND_API_URL=(process.env.BACKEND_API_URL||"https://crypto-management-production-f7a4.up.railway.app").replace(/\/+$/,"");const publicDir=path.join(__dirname,"public");
+const express=require("express");const path=require("path");const {createProxyMiddleware}=require("http-proxy-middleware");const app=express();const PORT=process.env.PORT||8080;const BACKEND_API_URL=(process.env.BACKEND_API_URL||"https://crypto-management-production-5e04.up.railway.app").replace(/\/+$/,"");const publicDir=path.join(__dirname,"public");
 
 const cgCache=new Map();
 app.get("/market-data/coingecko/*",async(req,res)=>{
