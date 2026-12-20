@@ -261,7 +261,12 @@
 #order-modal .order-id{overflow-wrap:anywhere!important}
 @media(max-width:768px){#order-modal{padding:14px!important}#order-modal .order-box{width:min(94vw,560px)!important;max-width:560px!important;padding:30px 22px 24px!important;border-radius:18px!important}}
 </style>
-</head><body><div id="loading-screen"><div class="loader"></div></div>
+<style id="xw-order-record-shared-style">
+.xw-order-card{box-sizing:border-box;width:100%;max-width:100%;margin:8px 0;padding:12px;border:1px solid rgba(44,154,220,.55);border-radius:10px;background:rgba(14,29,52,.92);color:#f4f8ff;overflow-wrap:anywhere}
+.xw-order-meta{font-size:11px;opacity:.65;margin-top:3px}.xw-order-empty{text-align:center;opacity:.65;padding:14px}
+.xw-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 0;color:#dceaff;font-size:12px}
+.xw-pagination button{padding:7px 12px;border:1px solid #278ed0;border-radius:7px;background:#142b49;color:#fff}.xw-pagination button:disabled{opacity:.35}
+</style></head><body><div id="loading-screen"><div class="loader"></div></div>
 <div id="order-modal">
 <div class="order-box">
 <!-- ❌ 关闭按钮 -->
@@ -545,54 +550,24 @@ let selectedPlan = null;
 let countdownTimer = null;
 let timeLeft = 180;
 let currentOrderId = null;
+let planHistoryPage=1;
 function togglePlanHistory(){
-  const box = document.getElementById("planHistoryBox");
-  const list = JSON.parse(
-    localStorage.getItem("plan_history") || "[]"
-  );
-
-  if(box.style.display === "block"){
-    box.style.display = "none";
-    return;
-  }
-
-  if(list.length === 0){
-    box.innerHTML = `
-      <div style="text-align:center;
-                  font-size:13px;
-                  opacity:.6;">
-        No PLAN order records
-      </div>
-    `;
-  }else{
-    box.innerHTML = list.map(o => `
-      <div style="
-        display:flex;
-        justify-content:space-between;
-        align-items:flex-start;
-        padding:10px 0;
-        border-bottom:1px solid rgba(255,255,255,.12);
-        font-size:13px;
-      ">
-        <div>
-          <div style="font-weight:600;">${o.planName}</div>
-          <div style="margin-top:4px;">
-            ${o.coin} ${o.amount} ≈ ${o.usdt} USDT
-          </div>
-          <div style="font-size:11px;opacity:.6;margin-top:2px;">
-            ${o.time}
-          </div>
-          <div style="font-size:11px;opacity:.6;">
-            Order: ${o.orderId}
-          </div>
-        </div>
- 
-      </div>
-    `).join("");
-  }
-
-  box.style.display = "block";
+  const box=document.getElementById("planHistoryBox");
+  if(box.style.display==="block"){box.style.display="none";return;}
+  planHistoryPage=1;
+  renderPlanHistoryPage();
+  box.style.display="block";
 }
+function renderPlanHistoryPage(){
+  const box=document.getElementById("planHistoryBox");
+  const list=JSON.parse(localStorage.getItem("plan_history")||"[]").slice().sort((a,b)=>new Date(b.createdAt||b.time||0).getTime()-new Date(a.createdAt||a.time||0).getTime());
+  const pages=Math.max(1,Math.ceil(list.length/5));
+  planHistoryPage=Math.min(Math.max(1,planHistoryPage),pages);
+  const shown=list.slice((planHistoryPage-1)*5,planHistoryPage*5);
+  if(!list.length){box.innerHTML="<div class='xw-order-empty'>No PLAN order records</div>";return;}
+  box.innerHTML=shown.map(o=>`<div class="xw-order-card"><div style="font-weight:700">${o.planName||"Plan"}</div><div style="margin-top:4px">${o.coin||""} ${o.amount||""} ≈ ${o.usdt||"0"} USDT</div><div class="xw-order-meta">${o.time||""}</div><div class="xw-order-meta">Order: ${o.orderId||"N/A"}</div></div>`).join("")+`<div class="xw-pagination"><button type="button" ${planHistoryPage===1?"disabled":""} onclick="changePlanHistoryPage(-1)">Previous</button><span>Page ${planHistoryPage} / ${pages}</span><button type="button" ${planHistoryPage===pages?"disabled":""} onclick="changePlanHistoryPage(1)">Next</button></div>`;
+}
+function changePlanHistoryPage(delta){planHistoryPage+=delta;renderPlanHistoryPage();}
 
 // 🔄 实时获取币价（USD 计价，等同 USDT 展示）
 async function getCoinPriceUSDT(symbol){
@@ -1001,120 +976,5 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
-
-<style id="xw-v103-record-cards-pagination">
-.xw-record-card{
-  box-sizing:border-box!important;width:100%!important;display:block!important;
-  margin:8px 0!important;padding:12px!important;
-  border:1px solid rgba(0,210,255,.28)!important;border-radius:10px!important;
-  background:#0c172b!important;color:#eef5ff!important;
-  box-shadow:0 3px 12px rgba(0,0,0,.18)!important;overflow-wrap:anywhere!important;
-}
-.xw-record-pager{
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  gap:12px!important;flex-wrap:wrap!important;padding:12px 4px!important;margin:8px 0!important;
-  color:#c9d8ec!important;font-size:12px!important;
-}
-.xw-record-pager button{
-  width:auto!important;min-width:76px!important;padding:7px 12px!important;margin:0!important;
-  border:1px solid rgba(0,210,255,.4)!important;border-radius:8px!important;
-  background:#183452!important;color:#eef7ff!important;box-shadow:none!important;
-}
-.xw-record-pager button:disabled{opacity:.35!important;cursor:not-allowed!important}
-#usdtText{display:none!important}
-#xwWithdrawAmountGrid{
-  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-  gap:12px!important;align-items:end!important;width:100%!important;margin:0 0 8px!important;
-}
-#xwWithdrawAmountGrid .xw-amount-field{min-width:0!important;display:flex!important;flex-direction:column!important}
-#xwWithdrawAmountGrid label{min-height:34px!important;display:flex!important;align-items:flex-end!important}
-#xwWithdrawAmountGrid input{width:100%!important;min-width:0!important;box-sizing:border-box!important}
-#xwWithdrawAddressActions{display:flex!important;gap:10px!important;width:100%!important;margin:8px 0!important}
-#xwWithdrawAddressActions button{flex:1 1 0!important;width:50%!important;min-width:0!important;margin:0!important}
-@media(max-width:520px){
- #xwWithdrawAmountGrid{gap:8px!important}
- #xwWithdrawAmountGrid label{font-size:12px!important;min-height:38px!important}
- #xwWithdrawAddressActions{gap:8px!important}
-}
-</style>
-<script id="xw-v103-record-pagination-layout">
-(function(){
-  var pageById = Object.create(null);
-  var boxIds = ['historyBox','rechargeHistoryBox','loanRecordsContainer','planHistoryBox'];
-  function paginate(box){
-    if(!box || !box.id) return;
-    var records = Array.from(box.children).filter(function(el){return !el.classList.contains('xw-record-pager');});
-    records.forEach(function(el){el.classList.add('xw-record-card');});
-    var pages = Math.max(1,Math.ceil(records.length/5));
-    var page = Math.min(Math.max(1,pageById[box.id] || 1),pages);
-    pageById[box.id]=page;
-    records.forEach(function(el,index){
-      el.style.display = (index >= (page-1)*5 && index < page*5) ? '' : 'none';
-    });
-    var old=box.querySelector(':scope > .xw-record-pager');
-    if(old) old.remove();
-    if(records.length<=5) return;
-    var nav=document.createElement('div');nav.className='xw-record-pager';
-    var prev=document.createElement('button');prev.type='button';prev.textContent='Previous';prev.disabled=page<=1;
-    var label=document.createElement('span');label.textContent='Page '+page+' of '+pages;
-    var next=document.createElement('button');next.type='button';next.textContent='Next';next.disabled=page>=pages;
-    prev.addEventListener('click',function(){pageById[box.id]=Math.max(1,page-1);paginate(box);});
-    next.addEventListener('click',function(){pageById[box.id]=Math.min(pages,page+1);paginate(box);});
-    nav.append(prev,label,next);box.appendChild(nav);
-  }
-  function setupRecords(){
-    boxIds.forEach(function(id){
-      var box=document.getElementById(id);if(!box || box.__xwPagerReady)return;
-      box.__xwPagerReady=true;
-      var observer=new MutationObserver(function(mutations){
-        var hasRecordChange=mutations.some(function(m){
-          return Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).some(function(n){
-            return n.nodeType===1 && !n.classList.contains('xw-record-pager');
-          });
-        });
-        if(hasRecordChange) paginate(box);
-      });
-      observer.observe(box,{childList:true});
-      paginate(box);
-    });
-  }
-  function arrangeWithdraw(){
-    var amount=document.getElementById('amountUSDT');
-    var coin=document.getElementById('amountCoin');
-    if(amount&&coin&&!document.getElementById('xwWithdrawAmountGrid')){
-      var labels=Array.from(document.querySelectorAll('label'));
-      var amountLabel=labels.find(function(el){return el.textContent.trim()==='Enter Amount (USDT)';});
-      var coinLabel=labels.find(function(el){return el.textContent.trim()==='Auto-Calculate Currency Amount';});
-      var hint=document.getElementById('calcLoadingHint');
-      if(amountLabel&&coinLabel){
-        var grid=document.createElement('div');grid.id='xwWithdrawAmountGrid';
-        var left=document.createElement('div'),right=document.createElement('div');
-        left.className=right.className='xw-amount-field';
-        left.append(amountLabel,amount);
-        right.append(coinLabel);
-        if(hint)right.append(hint);
-        right.append(coin);
-        grid.append(left,right);
-        amount.parentNode && amount.parentNode.insertBefore(grid,document.getElementById('usdtText'));
-      }
-    }
-    var forgot=Array.from(document.querySelectorAll('button')).find(function(b){return b.textContent.trim()==='Forgot Password?';});
-    var walletBtn=document.getElementById('walletBtn');
-    if(forgot&&walletBtn&&!document.getElementById('xwWithdrawAddressActions')){
-      var row=document.createElement('div');row.id='xwWithdrawAddressActions';
-      walletBtn.parentNode.insertBefore(row,walletBtn);
-      row.append(walletBtn,forgot);
-    }
-    var eq=document.getElementById('usdtText');if(eq)eq.style.display='none';
-  }
-  function init(){
-    arrangeWithdraw();setupRecords();
-    setTimeout(function(){arrangeWithdraw();setupRecords();},300);
-    setTimeout(function(){arrangeWithdraw();setupRecords();},1000);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-})();
-</script>
-
 </body></html>
 

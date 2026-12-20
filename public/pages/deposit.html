@@ -305,7 +305,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 </script>
 
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="deposit";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=deposit');}})();</script>
-</head><body><div class="notice-bar">
+<style id="xw-order-record-shared-style">
+.xw-order-card{box-sizing:border-box;width:100%;max-width:100%;margin:8px 0;padding:12px;border:1px solid rgba(44,154,220,.55);border-radius:10px;background:rgba(14,29,52,.92);color:#f4f8ff;overflow-wrap:anywhere}
+.xw-order-status{font-weight:700;font-size:13px;margin-bottom:5px}.xw-order-note{font-size:12px;color:#ffbd55;margin:4px 0}.xw-order-meta{font-size:11px;opacity:.65;margin-top:3px}
+.xw-order-empty{text-align:center;opacity:.65;padding:14px}
+.xw-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 0;color:#dceaff;font-size:12px}
+.xw-pagination button{padding:7px 12px;border:1px solid #278ed0;border-radius:7px;background:#142b49;color:#fff}.xw-pagination button:disabled{opacity:.35}
+</style></head><body><div class="notice-bar">
 <div class="notice-text">
     📢 Official Notice: Our company supports online deposits. 🛡Please strictly ensure the security of your account and funds🛡. Any deposit address sent by unauthorized individuals is NOT official and may involve fraud. Do NOT transfer funds without verification. If you receive any suspicious information, please contact our official online customer support immediately: @xwallettonlineservice. Thank you for your cooperation.
   </div>
@@ -1084,121 +1090,55 @@ updateSubmitLimitUI(); // ⏳ 初始化显示
 /************************************
  * 📜 充值记录（本地）
  ************************************/
+let rechargeHistoryPage = 1;
+let rechargeHistorySource = [];
 async function showRechargeHistory(){
- const statusMap = {
-  PENDING: '⏳ Processing',
-  processing: '⏳ Processing',
-  pending: '⏳ Processing',
-
-  approved: '✅ Success',
-  confirmed: '✅ Success',
-  SUCCESS: '✅ Success',
-  success: '✅ Success',
-
-  FAILED: '❌ Failed',
-  failed: '❌ Failed',
-  rejected: '❌ Failed'
-};
-
-  const box = document.getElementById("rechargeHistoryBox");
-
-  /* ========== NEW: API 拉取充值历史 ========== */
-  const uid = USERID;
-  if (uid) {
-    try {
-      const res = await fetch(`${API_BASE}/api/sync/${uid}`);
-      const data = await res.json();
-      if (data.ok && data.orders && data.orders.recharge && data.orders.recharge.length > 0) {
-        const orders = data.orders.recharge;
-        box.innerHTML = orders.map(o => {
-          const s = String(o.status || 'pending').trim().toLowerCase();
-          const normalizedStatus = ['approved','confirmed','success','successful','completed','complete','paid'].includes(s) ? 'success' :
-            (['rejected','failed','cancelled','canceled'].includes(s) ? 'failed' : 'pending');
-          return `<div style="margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:8px;">
-            <div style="font-size:13px;font-weight:600;color:${
-              (['approved','confirmed','success','successful','completed','complete','paid'].includes(s)) ? '#00b894' :
-              (['rejected','failed','cancelled','canceled'].includes(s)) ? '#e74c3c' : '#f39c12'
-            };">
-              ${normalizedStatus === 'success' ? '✅ Success' : normalizedStatus === 'failed' ? '❌ Failed' : '⏳ Processing'}
-            </div>
-            <div style="font-size:13px;margin-top:4px;">
-              ${o.coin} ${o.amount} ≈ ${(o.estimate ?? o.usdt ?? o.amount ?? 0)} USDT
-            </div>
-            <div style="font-size:13px;margin-top:2px;">
-              Total: ${(o.total ?? o.estimate ?? o.usdt ?? o.amount ?? 0)} USDT
-            </div>
-            ${o.frontNote ? `<div style="font-size:12px;margin-top:3px;color:#f0a500;">Notice: ${o.frontNote}</div>` : ''}
-            <div style="font-size:11px;opacity:.6;">
-              ${o.time_us}
-            </div>
-            <div style="font-size:11px;opacity:.5;">
-              Order: ${o.orderId}
-            </div>
-          </div>`;
-        }).join("");
-        box.style.display = box.style.display === "none" ? "block" : "none";
-        // 同步 remainingSubmissions 计数
-        if (data.remainingSubmissions) {
-          const key = `recharge_submit_limit_${uid}_${getTodayKey()}`;
-          localStorage.setItem(key, String(data.remainingSubmissions.used));
+  const box=document.getElementById("rechargeHistoryBox");
+  if(box.style.display!=="none" && box.style.display!==""){box.style.display="none";return;}
+  let list=JSON.parse(localStorage.getItem("recharge_history")||"[]");
+  const uid=USERID;
+  if(uid){
+    try{
+      const res=await fetch(`${API_BASE}/api/sync/${uid}`);
+      const data=await res.json();
+      if(data.ok && data.orders && Array.isArray(data.orders.recharge)){
+        const byId=new Map(list.map(o=>[String(o.orderId),o]));
+        data.orders.recharge.forEach(o=>{
+          const id=String(o.orderId||o.id||"");
+          if(!id)return;
+          const old=byId.get(id)||{};
+          byId.set(id,Object.assign({},old,o,{orderId:id}));
+        });
+        list=Array.from(byId.values());
+        localStorage.setItem("recharge_history",JSON.stringify(list));
+        if(data.remainingSubmissions){
+          const key=`recharge_submit_limit_${uid}_${getTodayKey()}`;
+          localStorage.setItem(key,String(data.remainingSubmissions.used));
           updateSubmitLimitUI();
         }
-        return;
       }
-    } catch (e) { console.error('拉取充值历史失败:', e.message); }
+    }catch(e){console.error("拉取充值历史失败:",e.message);}
   }
-
-  const list = JSON.parse(localStorage.getItem("recharge_history") || "[]");
-
-  if(list.length === 0){
-    box.innerHTML = "<div style='opacity:.6;'>No recharge history.</div>";
-  }else{
-    box.innerHTML = list.map(o => `
-      <div style="margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:8px;">
-
-        <!-- 第一行：状态 -->
-     <div style="font-size:13px;font-weight:600;color:${
-       (o.status === 'approved' || o.status === 'confirmed' || o.status === 'success' || o.status === 'SUCCESS') ? '#00b894' :
-       (o.status === 'rejected' || o.status === 'failed' || o.status === 'FAILED') ? '#e74c3c' :
-       '#f39c12'
-     };">
-  ${statusMap[o.status] || '⏳ Processing'}
-</div>
-
-        <!-- 第二行：金额 -->
-        <div style="font-size:13px;margin-top:4px;">
-          ${o.coin} ${o.amount} ≈ ${(
-  o.estimate ?? o.usdt ?? o.amount ?? 0
-)} USDT
-
-        </div>
-
-        <!-- 第三行：Total -->
-        <div style="font-size:13px;margin-top:2px;">
-         Total: ${(
-  o.total ?? o.estimate ?? o.usdt ?? o.amount ?? 0
-)} USDT
-        </div>
-        ${o.frontNote ? `<div style="font-size:12px;margin-top:3px;color:#f0a500;">Notice: ${o.frontNote}</div>` : ''}
-
-        <!-- 时间 -->
-        <div style="font-size:11px;opacity:.6;">
-          ${o.time_us}
-        </div>
-
-        <!-- 订单号 -->
-        <div style="font-size:11px;opacity:.5;">
-          Order: ${o.orderId}
-        </div>
-
-      </div>
-    `).join("");
-  }
-  box.style.display = box.style.display === "none" ? "block" : "none";
+  rechargeHistorySource=list.slice().sort((a,b)=>new Date(b.createdAt||b.time_us||b.time||0).getTime()-new Date(a.createdAt||a.time_us||a.time||0).getTime());
+  rechargeHistoryPage=1;
+  renderRechargeHistoryPage();
+  box.style.display="block";
 }
-/************************************
- * 🔄 更新本地充值记录状态（SSE 用）
- ************************************/
+function renderRechargeHistoryPage(){
+  const box=document.getElementById("rechargeHistoryBox");
+  const list=rechargeHistorySource;
+  const pages=Math.max(1,Math.ceil(list.length/5));
+  rechargeHistoryPage=Math.min(Math.max(1,rechargeHistoryPage),pages);
+  const shown=list.slice((rechargeHistoryPage-1)*5,rechargeHistoryPage*5);
+  const statusText=s=>["success","approved","confirmed","completed","paid"].includes(String(s||"").toLowerCase())?"✅ Success":["failed","rejected","cancelled","canceled"].includes(String(s||"").toLowerCase())?"❌ Failed":"⏳ Processing";
+  if(!list.length){box.innerHTML="<div class='xw-order-empty'>No recharge history.</div>";return;}
+  box.innerHTML=shown.map(o=>{
+    const st=statusText(o.status);
+    const color=st.includes("Success")?"#00d69a":st.includes("Failed")?"#ff5364":"#ffbd55";
+    return `<div class="xw-order-card"><div class="xw-order-status" style="color:${color}">${st}</div><div>${o.coin||""} ${o.amount||""} ≈ ${(o.estimate??o.usdt??o.amount??0)} USDT</div><div>Total: ${(o.total??o.estimate??o.usdt??o.amount??0)} USDT</div>${o.frontNote?`<div class="xw-order-note">Notice: ${o.frontNote}</div>`:""}<div class="xw-order-meta">${o.time_us||o.time||""}</div><div class="xw-order-meta">Order: ${o.orderId||"N/A"}</div></div>`;
+  }).join("")+`<div class="xw-pagination"><button type="button" ${rechargeHistoryPage===1?"disabled":""} onclick="changeRechargeHistoryPage(-1)">Previous</button><span>Page ${rechargeHistoryPage} / ${pages}</span><button type="button" ${rechargeHistoryPage===pages?"disabled":""} onclick="changeRechargeHistoryPage(1)">Next</button></div>`;
+}
+function changeRechargeHistoryPage(delta){rechargeHistoryPage+=delta;renderRechargeHistoryPage();}
 function updateRechargeHistory(order){
   let list = JSON.parse(
     localStorage.getItem('recharge_history') || '[]'
@@ -1225,7 +1165,7 @@ function updateRechargeHistory(order){
   // 🔄 如果用户正在查看记录，自动刷新
   const box = document.getElementById('rechargeHistoryBox');
   if (box && box.style.display !== 'none') {
-    showRechargeHistory();
+    renderRechargeHistoryPage();
   }
 }
 
@@ -1281,11 +1221,10 @@ async function syncRechargeFromServer() {
     let added = 0;
     for (const o of data.orders.recharge) {
       if (existingIds.has(o.orderId)) {
-        const found = existing.find(e => String(e.orderId) === String(o.orderId));
-        if (found) {
-          const nextStatus = String(o.status || found.status || 'pending').trim().toLowerCase();
-          if (found.status !== nextStatus) { found.status = nextStatus; added++; }
-          if (o.frontNote != null && found.frontNote !== o.frontNote) { found.frontNote = o.frontNote; added++; }
+        const found = existing.find(e => e.orderId === o.orderId);
+        if (found && o.frontNote && found.frontNote !== o.frontNote) {
+          found.frontNote = o.frontNote;
+          added++;
         }
         continue;
       }
@@ -1338,120 +1277,4 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
-</script>
-
-<style id="xw-v103-record-cards-pagination">
-.xw-record-card{
-  box-sizing:border-box!important;width:100%!important;display:block!important;
-  margin:8px 0!important;padding:12px!important;
-  border:1px solid rgba(0,210,255,.28)!important;border-radius:10px!important;
-  background:#0c172b!important;color:#eef5ff!important;
-  box-shadow:0 3px 12px rgba(0,0,0,.18)!important;overflow-wrap:anywhere!important;
-}
-.xw-record-pager{
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  gap:12px!important;flex-wrap:wrap!important;padding:12px 4px!important;margin:8px 0!important;
-  color:#c9d8ec!important;font-size:12px!important;
-}
-.xw-record-pager button{
-  width:auto!important;min-width:76px!important;padding:7px 12px!important;margin:0!important;
-  border:1px solid rgba(0,210,255,.4)!important;border-radius:8px!important;
-  background:#183452!important;color:#eef7ff!important;box-shadow:none!important;
-}
-.xw-record-pager button:disabled{opacity:.35!important;cursor:not-allowed!important}
-#usdtText{display:none!important}
-#xwWithdrawAmountGrid{
-  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-  gap:12px!important;align-items:end!important;width:100%!important;margin:0 0 8px!important;
-}
-#xwWithdrawAmountGrid .xw-amount-field{min-width:0!important;display:flex!important;flex-direction:column!important}
-#xwWithdrawAmountGrid label{min-height:34px!important;display:flex!important;align-items:flex-end!important}
-#xwWithdrawAmountGrid input{width:100%!important;min-width:0!important;box-sizing:border-box!important}
-#xwWithdrawAddressActions{display:flex!important;gap:10px!important;width:100%!important;margin:8px 0!important}
-#xwWithdrawAddressActions button{flex:1 1 0!important;width:50%!important;min-width:0!important;margin:0!important}
-@media(max-width:520px){
- #xwWithdrawAmountGrid{gap:8px!important}
- #xwWithdrawAmountGrid label{font-size:12px!important;min-height:38px!important}
- #xwWithdrawAddressActions{gap:8px!important}
-}
-</style>
-<script id="xw-v103-record-pagination-layout">
-(function(){
-  var pageById = Object.create(null);
-  var boxIds = ['historyBox','rechargeHistoryBox','loanRecordsContainer','planHistoryBox'];
-  function paginate(box){
-    if(!box || !box.id) return;
-    var records = Array.from(box.children).filter(function(el){return !el.classList.contains('xw-record-pager');});
-    records.forEach(function(el){el.classList.add('xw-record-card');});
-    var pages = Math.max(1,Math.ceil(records.length/5));
-    var page = Math.min(Math.max(1,pageById[box.id] || 1),pages);
-    pageById[box.id]=page;
-    records.forEach(function(el,index){
-      el.style.display = (index >= (page-1)*5 && index < page*5) ? '' : 'none';
-    });
-    var old=box.querySelector(':scope > .xw-record-pager');
-    if(old) old.remove();
-    if(records.length<=5) return;
-    var nav=document.createElement('div');nav.className='xw-record-pager';
-    var prev=document.createElement('button');prev.type='button';prev.textContent='Previous';prev.disabled=page<=1;
-    var label=document.createElement('span');label.textContent='Page '+page+' of '+pages;
-    var next=document.createElement('button');next.type='button';next.textContent='Next';next.disabled=page>=pages;
-    prev.addEventListener('click',function(){pageById[box.id]=Math.max(1,page-1);paginate(box);});
-    next.addEventListener('click',function(){pageById[box.id]=Math.min(pages,page+1);paginate(box);});
-    nav.append(prev,label,next);box.appendChild(nav);
-  }
-  function setupRecords(){
-    boxIds.forEach(function(id){
-      var box=document.getElementById(id);if(!box || box.__xwPagerReady)return;
-      box.__xwPagerReady=true;
-      var observer=new MutationObserver(function(mutations){
-        var hasRecordChange=mutations.some(function(m){
-          return Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).some(function(n){
-            return n.nodeType===1 && !n.classList.contains('xw-record-pager');
-          });
-        });
-        if(hasRecordChange) paginate(box);
-      });
-      observer.observe(box,{childList:true});
-      paginate(box);
-    });
-  }
-  function arrangeWithdraw(){
-    var amount=document.getElementById('amountUSDT');
-    var coin=document.getElementById('amountCoin');
-    if(amount&&coin&&!document.getElementById('xwWithdrawAmountGrid')){
-      var labels=Array.from(document.querySelectorAll('label'));
-      var amountLabel=labels.find(function(el){return el.textContent.trim()==='Enter Amount (USDT)';});
-      var coinLabel=labels.find(function(el){return el.textContent.trim()==='Auto-Calculate Currency Amount';});
-      var hint=document.getElementById('calcLoadingHint');
-      if(amountLabel&&coinLabel){
-        var grid=document.createElement('div');grid.id='xwWithdrawAmountGrid';
-        var left=document.createElement('div'),right=document.createElement('div');
-        left.className=right.className='xw-amount-field';
-        left.append(amountLabel,amount);
-        right.append(coinLabel);
-        if(hint)right.append(hint);
-        right.append(coin);
-        grid.append(left,right);
-        amount.parentNode && amount.parentNode.insertBefore(grid,document.getElementById('usdtText'));
-      }
-    }
-    var forgot=Array.from(document.querySelectorAll('button')).find(function(b){return b.textContent.trim()==='Forgot Password?';});
-    var walletBtn=document.getElementById('walletBtn');
-    if(forgot&&walletBtn&&!document.getElementById('xwWithdrawAddressActions')){
-      var row=document.createElement('div');row.id='xwWithdrawAddressActions';
-      walletBtn.parentNode.insertBefore(row,walletBtn);
-      row.append(walletBtn,forgot);
-    }
-    var eq=document.getElementById('usdtText');if(eq)eq.style.display='none';
-  }
-  function init(){
-    arrangeWithdraw();setupRecords();
-    setTimeout(function(){arrangeWithdraw();setupRecords();},300);
-    setTimeout(function(){arrangeWithdraw();setupRecords();},1000);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-})();
-</script>
-
 </body></html>

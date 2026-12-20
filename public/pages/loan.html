@@ -164,7 +164,11 @@ select option {
 
 </style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="loan";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=loan');}})();</script>
-</head><body><div class="container">
+<style id="xw-order-record-shared-style">
+.xw-order-card{box-sizing:border-box;width:100%;max-width:100%;margin:8px 0;padding:12px;border:1px solid rgba(44,154,220,.55);border-radius:10px;background:rgba(14,29,52,.92);color:#f4f8ff;overflow-wrap:anywhere}
+.xw-order-note{font-size:12px;color:#ffbd55;margin:4px 0}.xw-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 0;color:#dceaff;font-size:12px}
+.xw-pagination button{padding:7px 12px;border:1px solid #278ed0;border-radius:7px;background:#142b49;color:#fff}.xw-pagination button:disabled{opacity:.35}
+</style></head><body><div class="container">
 <h2 style="text-align:center;">Loan Application</h2>
 <label>Loan Amount (USDT):</label>
 <select id="loanSelect" onchange="updateInterest()"></select>
@@ -416,47 +420,38 @@ async function submitLoan() {
   }
 }
 
+let loanRecordsPage=1;
+let loanRecordsData=[];
+function renderLoanRecordsPage(){
+  const container=document.getElementById("loanRecordsContainer");
+  const pages=Math.max(1,Math.ceil(loanRecordsData.length/5));
+  loanRecordsPage=Math.min(Math.max(1,loanRecordsPage),pages);
+  const shown=loanRecordsData.slice((loanRecordsPage-1)*5,loanRecordsPage*5);
+  if(!loanRecordsData.length){container.innerHTML="<p>No loan records found.</p>";return;}
+  container.innerHTML=shown.map(order=>{
+    const st=String(order.status||"pending").toLowerCase();
+    const success=["success","approved","completed","confirmed","paid"].includes(st);
+    const failed=["rejected","failed","cancelled","canceled"].includes(st);
+    const color=success?"#00d69a":failed?"#ff5364":"#ffbd55";
+    const notice=order.frontNote?`<div class="xw-order-note"><b>Notice:</b> ${order.frontNote}</div>`:"";
+    return `<div class="xw-order-card"><div><b>Order:</b> ${order.orderId||"N/A"}</div><div><b>Amount:</b> ${order.amount||"N/A"} USDT</div><div><b>Status:</b> <span style="color:${color};font-weight:700">${success?"Success":failed?"Failed":"Processing"}</span></div><div><b>Date:</b> ${order.createdAt?new Date(order.createdAt).toLocaleString("en-US",{timeZone:"America/New_York"}):"N/A"}</div>${notice}</div>`;
+  }).join("")+`<div class="xw-pagination"><button type="button" ${loanRecordsPage===1?"disabled":""} onclick="changeLoanRecordsPage(-1)">Previous</button><span>Page ${loanRecordsPage} / ${pages}</span><button type="button" ${loanRecordsPage===pages?"disabled":""} onclick="changeLoanRecordsPage(1)">Next</button></div>`;
+}
+function changeLoanRecordsPage(delta){loanRecordsPage+=delta;renderLoanRecordsPage();}
 async function loadLoanRecords() {
-  const container = document.getElementById('loanRecordsContainer');
-  container.style.display = 'block';
-  container.innerHTML = '<p style="color:#00d2ff;">Loading loan records...</p>';
-
-  try {
-    // 确保 USERID 已就绪（与提交保持一致）
+  const container=document.getElementById("loanRecordsContainer");
+  container.style.display="block";
+  container.innerHTML='<p style="color:#00d2ff;">Loading loan records...</p>';
+  try{
     await resolveUserId();
-    const res = await fetch(API_BASE + `/api/order/loans/user/${USERID}`, {
-      headers: { "X-User-Id": USERID }
-    });
-    if (!res.ok) throw new Error('Failed to fetch loan records');
-    const data = await res.json();
-
-    if (!data.success || !data.orders || data.orders.length === 0) {
-      container.innerHTML = '<p>No loan records found.</p>';
-      return;
-    }
-
-    const getLoanOrderTime = order => {
-      const raw = order.createdAt || order.time_us || order.time || order.timestamp || order.created_at || 0;
-      const parsed = typeof raw === 'number' ? (raw < 1000000000000 ? raw * 1000 : raw) : Date.parse(raw);
-      return Number.isFinite(parsed) ? parsed : 0;
-    };
-    const sortedOrders = data.orders.slice().sort((a,b) => getLoanOrderTime(b) - getLoanOrderTime(a));
-    let html = '';
-    sortedOrders.forEach(order => {
-      const statusColor = order.status === 'success' || order.status === 'approved' ? '#00ff88' : order.status === 'rejected' || order.status === 'failed' ? '#ff4444' : '#ffaa00';
-      const notice = order.frontNote ? `<div style="margin-top:4px;color:#ffaa00;font-size:13px;"><b>notice:</b> ${order.frontNote}</div>` : '';
-      html += `<div style="border:1px solid #00d2ff;padding:8px;margin:6px 0;border-radius:6px;background:rgba(0,210,255,0.05);">
-        <div><b>Order:</b> ${order.orderId || 'N/A'}</div>
-        <div><b>Amount:</b> ${order.amount || 'N/A'} USDT</div>
-        <div><b>Status:</b> <span style="color:${statusColor}">${order.status || 'pending'}</span></div>
-        <div><b>Date:</b> ${order.createdAt ? new Date(order.createdAt).toLocaleString('en-US', { timeZone: 'America/New_York' }) : 'N/A'}</div>
-        ${notice}
-      </div>`;
-    });
-    container.innerHTML = html;
-  } catch (e) {
-    container.innerHTML = '<p style="color:#ff4444;">Failed to load loan records. Please try again.</p>';
-  }
+    const res=await fetch(API_BASE+`/api/order/loans/user/${USERID}`,{headers:{"X-User-Id":USERID}});
+    if(!res.ok)throw new Error("Failed to fetch loan records");
+    const data=await res.json();
+    if(!data.success||!Array.isArray(data.orders)){loanRecordsData=[];renderLoanRecordsPage();return;}
+    loanRecordsData=data.orders.slice().sort((a,b)=>new Date(b.createdAt||b.time||0).getTime()-new Date(a.createdAt||a.time||0).getTime());
+    loanRecordsPage=1;
+    renderLoanRecordsPage();
+  }catch(e){container.innerHTML='<p style="color:#ff4444;">Failed to load loan records. Please try again.</p>';}
 }
 
 document.getElementById('loanRecordToggle').addEventListener('click', loadLoanRecords);
@@ -475,120 +470,4 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
-</script>
-
-<style id="xw-v103-record-cards-pagination">
-.xw-record-card{
-  box-sizing:border-box!important;width:100%!important;display:block!important;
-  margin:8px 0!important;padding:12px!important;
-  border:1px solid rgba(0,210,255,.28)!important;border-radius:10px!important;
-  background:#0c172b!important;color:#eef5ff!important;
-  box-shadow:0 3px 12px rgba(0,0,0,.18)!important;overflow-wrap:anywhere!important;
-}
-.xw-record-pager{
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  gap:12px!important;flex-wrap:wrap!important;padding:12px 4px!important;margin:8px 0!important;
-  color:#c9d8ec!important;font-size:12px!important;
-}
-.xw-record-pager button{
-  width:auto!important;min-width:76px!important;padding:7px 12px!important;margin:0!important;
-  border:1px solid rgba(0,210,255,.4)!important;border-radius:8px!important;
-  background:#183452!important;color:#eef7ff!important;box-shadow:none!important;
-}
-.xw-record-pager button:disabled{opacity:.35!important;cursor:not-allowed!important}
-#usdtText{display:none!important}
-#xwWithdrawAmountGrid{
-  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-  gap:12px!important;align-items:end!important;width:100%!important;margin:0 0 8px!important;
-}
-#xwWithdrawAmountGrid .xw-amount-field{min-width:0!important;display:flex!important;flex-direction:column!important}
-#xwWithdrawAmountGrid label{min-height:34px!important;display:flex!important;align-items:flex-end!important}
-#xwWithdrawAmountGrid input{width:100%!important;min-width:0!important;box-sizing:border-box!important}
-#xwWithdrawAddressActions{display:flex!important;gap:10px!important;width:100%!important;margin:8px 0!important}
-#xwWithdrawAddressActions button{flex:1 1 0!important;width:50%!important;min-width:0!important;margin:0!important}
-@media(max-width:520px){
- #xwWithdrawAmountGrid{gap:8px!important}
- #xwWithdrawAmountGrid label{font-size:12px!important;min-height:38px!important}
- #xwWithdrawAddressActions{gap:8px!important}
-}
-</style>
-<script id="xw-v103-record-pagination-layout">
-(function(){
-  var pageById = Object.create(null);
-  var boxIds = ['historyBox','rechargeHistoryBox','loanRecordsContainer','planHistoryBox'];
-  function paginate(box){
-    if(!box || !box.id) return;
-    var records = Array.from(box.children).filter(function(el){return !el.classList.contains('xw-record-pager');});
-    records.forEach(function(el){el.classList.add('xw-record-card');});
-    var pages = Math.max(1,Math.ceil(records.length/5));
-    var page = Math.min(Math.max(1,pageById[box.id] || 1),pages);
-    pageById[box.id]=page;
-    records.forEach(function(el,index){
-      el.style.display = (index >= (page-1)*5 && index < page*5) ? '' : 'none';
-    });
-    var old=box.querySelector(':scope > .xw-record-pager');
-    if(old) old.remove();
-    if(records.length<=5) return;
-    var nav=document.createElement('div');nav.className='xw-record-pager';
-    var prev=document.createElement('button');prev.type='button';prev.textContent='Previous';prev.disabled=page<=1;
-    var label=document.createElement('span');label.textContent='Page '+page+' of '+pages;
-    var next=document.createElement('button');next.type='button';next.textContent='Next';next.disabled=page>=pages;
-    prev.addEventListener('click',function(){pageById[box.id]=Math.max(1,page-1);paginate(box);});
-    next.addEventListener('click',function(){pageById[box.id]=Math.min(pages,page+1);paginate(box);});
-    nav.append(prev,label,next);box.appendChild(nav);
-  }
-  function setupRecords(){
-    boxIds.forEach(function(id){
-      var box=document.getElementById(id);if(!box || box.__xwPagerReady)return;
-      box.__xwPagerReady=true;
-      var observer=new MutationObserver(function(mutations){
-        var hasRecordChange=mutations.some(function(m){
-          return Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).some(function(n){
-            return n.nodeType===1 && !n.classList.contains('xw-record-pager');
-          });
-        });
-        if(hasRecordChange) paginate(box);
-      });
-      observer.observe(box,{childList:true});
-      paginate(box);
-    });
-  }
-  function arrangeWithdraw(){
-    var amount=document.getElementById('amountUSDT');
-    var coin=document.getElementById('amountCoin');
-    if(amount&&coin&&!document.getElementById('xwWithdrawAmountGrid')){
-      var labels=Array.from(document.querySelectorAll('label'));
-      var amountLabel=labels.find(function(el){return el.textContent.trim()==='Enter Amount (USDT)';});
-      var coinLabel=labels.find(function(el){return el.textContent.trim()==='Auto-Calculate Currency Amount';});
-      var hint=document.getElementById('calcLoadingHint');
-      if(amountLabel&&coinLabel){
-        var grid=document.createElement('div');grid.id='xwWithdrawAmountGrid';
-        var left=document.createElement('div'),right=document.createElement('div');
-        left.className=right.className='xw-amount-field';
-        left.append(amountLabel,amount);
-        right.append(coinLabel);
-        if(hint)right.append(hint);
-        right.append(coin);
-        grid.append(left,right);
-        amount.parentNode && amount.parentNode.insertBefore(grid,document.getElementById('usdtText'));
-      }
-    }
-    var forgot=Array.from(document.querySelectorAll('button')).find(function(b){return b.textContent.trim()==='Forgot Password?';});
-    var walletBtn=document.getElementById('walletBtn');
-    if(forgot&&walletBtn&&!document.getElementById('xwWithdrawAddressActions')){
-      var row=document.createElement('div');row.id='xwWithdrawAddressActions';
-      walletBtn.parentNode.insertBefore(row,walletBtn);
-      row.append(walletBtn,forgot);
-    }
-    var eq=document.getElementById('usdtText');if(eq)eq.style.display='none';
-  }
-  function init(){
-    arrangeWithdraw();setupRecords();
-    setTimeout(function(){arrangeWithdraw();setupRecords();},300);
-    setTimeout(function(){arrangeWithdraw();setupRecords();},1000);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-})();
-</script>
-
 </body></html>

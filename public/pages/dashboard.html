@@ -1402,7 +1402,18 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
  #xw-promotion-overlay .xw-promo-card .xw-promo-open{position:static!important;top:auto!important;align-self:stretch!important;margin:9px 0 0!important}
 }
 </style>
-</head><body><div id="wallet-widget">
+<style id="xw-address-modal-visual-fix">
+#addressModal{background:rgba(2,8,22,.76)!important;align-items:center!important;justify-content:center!important;padding:18px!important;box-sizing:border-box!important}
+#addressModal .modal-content{background:linear-gradient(145deg,rgba(19,39,67,.98),rgba(8,20,39,.98))!important;border:1px solid rgba(44,154,220,.65)!important;border-radius:22px!important;box-shadow:0 12px 40px rgba(0,0,0,.45),0 0 22px rgba(0,150,230,.12)!important;width:min(92vw,520px)!important;max-width:520px!important;margin:0!important;padding:26px 20px!important;color:#f4f8ff!important}
+#addressModal #modalCoinName{font-size:26px!important;font-weight:800!important;color:#f5f8ff!important;margin:0 0 2px!important}
+#addressModal p{font-size:15px!important;font-weight:600!important;color:#b9cce3!important}
+#addressModal #walletAddrDisplay{font-size:14px!important;font-weight:600!important;color:#f0f6ff!important}
+#addressModal #walletAddrDisplay>div{margin-bottom:16px!important}
+#addressModal #walletAddrDisplay>div>div:first-child{font-size:13px!important;font-weight:700!important;color:#b9cce3!important}
+#addressModal .addr-text{background:rgba(7,20,39,.82)!important;border:1px solid rgba(47,158,220,.6)!important;border-radius:14px!important;color:#a9dfff!important;font-size:13px!important;font-weight:600!important;line-height:1.55!important;padding:13px 10px!important}
+#addressModal .close-btn{width:100%!important;font-size:16px!important;font-weight:800!important;padding:14px!important}
+@media(max-width:560px){#addressModal .modal-content{padding:24px 16px!important}#addressModal #modalCoinName{font-size:24px!important}#addressModal .addr-text{font-size:12px!important}}
+</style></head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
