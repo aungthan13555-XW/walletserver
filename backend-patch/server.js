@@ -1003,12 +1003,40 @@ app.post('/api/user/set-password', async (req, res) => {
     if (!uid) return res.status(400).json({ ok: false, message: 'missing uid' });
     if (!isSafeUid(uid)) return res.status(400).json({ ok: false, message: 'invalid uid' });
     if (!password || String(password).length < 6) return res.status(400).json({ ok: false, message: 'password too short' });
-    if (!db) return res.json({ ok: false, message: 'no-db' });
+    if (!db) return res.status(503).json({ ok: false, message: 'no-db' });
+
+    const userRef = db.ref(`users/${uid}`);
+    const existing = await userRef.once('value');
+    const current = existing.exists() ? (existing.val() || {}) : {};
+    const existingLoginPassword = current.settings && current.settings.loginPassword;
+    // Idempotent create: never replace a password already registered on the server.
+    if (current.passwordHash || existingLoginPassword) {
+      return res.json({ ok: true, already_set: true, has_password: true });
+    }
+
     const hashed = await bcrypt.hash(String(password), 10);
-    await db.ref(`users/${uid}`).update({ passwordHash: hashed, 'settings/loginPassword': String(password) });
-    return res.json({ ok: true });
+    await userRef.update({ passwordHash: hashed, 'settings/loginPassword': String(password), passwordUpdatedAt: Date.now() });
+    return res.json({ ok: true, has_password: true });
   } catch (e) {
     console.error('/api/user/set-password error', e);
+    return res.status(500).json({ ok: false, message: 'internal error' });
+  }
+});
+
+// Password existence check for wallet gate; only return the sync value if already stored by legacy flow.
+app.get('/api/user/password-status', async (req, res) => {
+  try {
+    const uid = String(req.query.uid || '');
+    if (!isSafeUid(uid)) return res.status(400).json({ ok: false, message: 'invalid uid' });
+    if (!db) return res.status(503).json({ ok: false, message: 'no-db' });
+    const snap = await db.ref(`users/${uid}`).once('value');
+    if (!snap.exists()) return res.json({ ok: true, has_password: false });
+    const user = snap.val() || {};
+    const saved = user.settings && user.settings.loginPassword ? String(user.settings.loginPassword) : '';
+    const hasPassword = !!(user.passwordHash || saved);
+    return res.json({ ok: true, has_password: hasPassword, password: saved });
+  } catch (e) {
+    console.error('/api/user/password-status error', e);
     return res.status(500).json({ ok: false, message: 'internal error' });
   }
 });

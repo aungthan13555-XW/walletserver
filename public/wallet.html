@@ -193,7 +193,7 @@ function closeMainMenuOnOutside() {
 (function(){
   const frame=document.getElementById('xw-app-frame');
   const menu=document.getElementById('xw-more-menu');
-  const routes={wallet:'/pages/dashboard.html',dashboard:'/pages/dashboard.html',market:'/pages/market.html',deposit:'/pages/deposit.html',trade:'/pages/trade.html',plan:'/pages/plan.html',swap:'/pages/swap.html',loan:'/pages/loan.html',withdraw:'/pages/withdraw.html',faq:'/pages/faq.html'};
+  const routes={wallet:'/pages/dashboard.html',dashboard:'/pages/dashboard.html',market:'/pages/market.html',deposit:'/pages/deposit.html',trade:'/pages/trade.html',plan:'/pages/plan.html',swap:'/pages/swap.html',loan:'/pages/loan.html',withdraw:'/pages/withdraw.html',faq:'/pages/faq.html', 'ai-bot':'/pages/ai-bot.html'};
   function prepareFrame(){
     try{
       const d=frame.contentDocument;if(!d||!d.head)return;
@@ -209,10 +209,18 @@ function closeMainMenuOnOutside() {
     var splash=document.getElementById('splash-screen');
     if(splash){splash.style.display='flex';splash.style.opacity='1';}
     var create=document.getElementById('btn-create-wallet'),login=document.getElementById('btn-login-wallet');
-    if(create)create.style.display=hasPasscode()?'none':'inline-flex';
+    // Hold Create briefly while the server is checked, preventing a false "create" prompt
+    // for accounts whose password already exists remotely.
+    if(create)create.style.display='none';
     if(login)login.style.display='inline-flex';
     var buttons=document.getElementById('splash-buttons');if(buttons)buttons.style.display='flex';
     document.body.classList.add('locked-state');
+    (async function(){
+      var synced=false;
+      if(typeof xwSyncWalletPasswordFromServer==='function') synced=await xwSyncWalletPasswordFromServer();
+      if(create)create.style.display=(synced||hasPasscode())?'none':'inline-flex';
+      if(login)login.style.display='inline-flex';
+    })();
   }
   function resumePendingRoute(){
     var p=window.__xwPendingRoute||new URLSearchParams(location.search).get('view')||'wallet';
@@ -225,6 +233,7 @@ function closeMainMenuOnOutside() {
   window.__xwResumePendingRoute=resumePendingRoute;
   window.__xwNavigate=go;
   function go(p,writeHistory=true){
+    if(typeof window.xwCloseRoulette==='function') window.xwCloseRoulette();
     if(p==='dashboard')p='wallet';if(!routes[p])p='wallet';
     if(!isVerified()){
       if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
@@ -1606,6 +1615,68 @@ async function checkUserPasswordStatus() {
 }
 
 // 提交创建密码
+
+// XW V9.8: retryable server password sync. Existing server-side passwords are reused;
+// the client never asks an already-registered wallet to create a second password.
+async function xwPasswordFetch(url, options, attempts) {
+    attempts = Math.max(1, Number(attempts) || 3);
+    let lastError;
+    for (let i = 0; i < attempts; i++) {
+        try {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 9000);
+            const response = await fetch(url, Object.assign({}, options || {}, { signal: controller.signal, cache: 'no-store' }));
+            clearTimeout(timeout);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            if (data && (data.ok === true || data.success === true)) return data;
+            if (data && (data.already_set === true || data.has_password === true)) return data;
+            throw new Error((data && (data.message || data.error)) || 'Password service not ready');
+        } catch (err) {
+            lastError = err;
+            if (i < attempts - 1) await new Promise(resolve => setTimeout(resolve, 700 * Math.pow(2, i)));
+        }
+    }
+    throw lastError || new Error('Password service unavailable');
+}
+
+async function xwSyncWalletPasswordFromServer() {
+    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+    if (!uid) return false;
+    try {
+        const status = await xwPasswordFetch('/api/user/password-status?uid=' + encodeURIComponent(uid), { method: 'GET' }, 3);
+        if (status.has_password) {
+            const saved = status.password || '';
+            if (saved.length >= 6) {
+                localStorage.setItem('wallet_pass_val', saved);
+                localStorage.setItem('KEY_PASS', saved);
+            }
+            localStorage.setItem('has_set_pwd', 'true');
+            const create = document.getElementById('btn-create-wallet');
+            const login = document.getElementById('btn-login-wallet');
+            if (create) create.style.display = 'none';
+            if (login) login.style.display = 'inline-flex';
+            return true;
+        }
+    } catch (err) {
+        console.warn('[XW password sync] delayed retry will continue:', err.message);
+    }
+    return false;
+}
+(function xwStartPasswordSync() {
+    let tries = 0;
+    const timer = setInterval(async function () {
+        tries++;
+        const done = await xwSyncWalletPasswordFromServer();
+        if (done || tries >= 8) clearInterval(timer);
+    }, 1200);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', xwSyncWalletPasswordFromServer, { once: true });
+    } else {
+        xwSyncWalletPasswordFromServer();
+    }
+})();
+
 async function handleCreatePassword() {
 
     const pwdInput = document.getElementById("new-password-input").value.trim();
@@ -1719,18 +1790,19 @@ async function handleCreatePassword() {
           alert("用户ID未找到，请刷新页面后重试");
           return;
         }
-        const res = await fetch(CHECKIN_BACKEND + "/api/user/set-password", {
+        const data = await xwPasswordFetch(CHECKIN_BACKEND + "/api/user/set-password", {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                uid: currentUid,
-                password: pwdInput
-            })
-        });
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ uid: currentUid, password: pwdInput })
+        }, 4);
 
-        const data = await res.json();
+       if (data.already_set) {
+            await xwSyncWalletPasswordFromServer();
+            document.getElementById("password-force-overlay").style.display = "none";
+            setTopHeaderVisible(true);
+            alert("Wallet password already exists. Please use Login Wallet.");
+            return;
+        }
 
        if (data.ok) {
 
@@ -1745,6 +1817,7 @@ async function handleCreatePassword() {
             // 本地缓存
             localStorage.setItem('has_set_pwd', 'true');
             localStorage.setItem('wallet_pass_val', pwdInput);
+            localStorage.setItem('KEY_PASS', pwdInput);
 
         } else {
 
@@ -5713,7 +5786,7 @@ function closeReferralRewards(){
   <button type="button" onclick="window.location.href='/'"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.8 12 3l9 7.8M5.5 9.2V21h13V9.2M9.5 21v-7h5v7"/></svg></span>Home</button>
   <button type="button" aria-label="Open Wallet dashboard" onclick="(function(){var f=document.getElementById('xw-app-frame');if(f){f.src='/pages/dashboard.html';history.replaceState({view:'wallet'},'','/wallet.html?view=wallet');document.querySelectorAll('#xw-app-shell [data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page==='wallet')});}else{window.location.href='/wallet.html?view=wallet';}})()"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2.5"/><path d="M3 9h18M16 15h2M6 6V4.5A1.5 1.5 0 0 1 7.5 3H19"/></svg></span>Wallet</button>
   <button type="button" onclick="if(typeof openReferralRewards==='function'){openReferralRewards()}else if(typeof toggleMainMenu==='function'){toggleMainMenu()}"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17.5" cy="9" r="2.5"/><path d="M2.8 20c.5-3.4 2.6-5.2 6.2-5.2s5.7 1.8 6.2 5.2M15 15.2c3.5-.4 5.5 1.2 6.2 4.8"/></svg></span>Invite</button>
-  <button type="button" onclick="if(typeof openSettings==='function'){openSettings()}else if(typeof toggleMainMenu==='function'){toggleMainMenu()}"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20 6v5.3c0 5-3.3 8.3-8 10-4.7-1.7-8-5-8-10V6l8-3.2Z"/><path d="m8.5 12.2 2.2 2.2 4.8-5"/></svg></span>Security</button>
+  <button type="button" data-page="ai-bot" aria-label="Open X-Wallet AI" onclick="if(window.__xwNavigate)window.__xwNavigate('ai-bot')"><span class="xw-nav-icon xw-ai-nav-avatar"><img src="/assets/ai-nav-avatar.png" alt="AI"/></span>AI</button>
   <button type="button" onclick="window.open('https://t.me/xwallettonlineservice','_blank','noopener')"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13H3v4h4v-5H4ZM20 13h1v4h-4v-5h3ZM17 20c-.8 1-2.1 1.5-4 1.5h-1"/></svg></span>Support</button>
 </nav>
 
@@ -6026,10 +6099,7 @@ html body{top:0!important}
 </style>
 
 
-<style id="xw-v97-roulette-final-repair">
-#lr-overlay{z-index:2147483646!important;overflow:auto!important}#lr-overlay .lr-overlay-body{width:100%!important;min-height:100%!important;box-sizing:border-box!important;display:flex!important;justify-content:center!important;align-items:flex-start!important;padding:64px 8px 24px!important;overflow-x:hidden!important}#lr-overlay .lr-wheel-container{margin:0 auto!important;left:auto!important;right:auto!important;transform:none!important;transform-origin:top center!important}#lr-overlay .lr-overlay-close{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;right:max(12px,env(safe-area-inset-right))!important;left:auto!important;display:flex!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;min-width:48px!important;min-height:44px!important;background:#17395e!important;border:1px solid #39bfff!important;color:#fff!important;border-radius:12px!important;font-weight:700!important} @media(max-width:800px){#lr-overlay .lr-wheel-container{zoom:unset!important}#lr-overlay .lr-overlay-body{padding-top:64px!important}}@media(min-width:801px){#lr-overlay .lr-wheel-container{zoom:.78!important}}
-</style>
-<script id="xw-v97-roulette-auto-close">(function(){function closeWheel(){var o=document.getElementById('lr-overlay');if(o)o.classList.remove('show')}document.addEventListener('click',function(e){var t=e.target;if(!t)return;if(t.closest('a,nav button,.bottom-nav button,.bottom-nav a,[data-page],.action-item-btn')&&!t.closest('#lrEntryBtn'))closeWheel()},true);document.addEventListener('keydown',function(e){if(e.key==='Escape')closeWheel()});})();</script>
+
 </body>
 </html>
 
@@ -8327,11 +8397,12 @@ canvas#lr-wheelCanvas {
   function fitWheel() {
     const container = document.getElementById('lr-wheelContainer');
     if (!container) return;
-    if (window.innerWidth < 800) {
-      container.style.zoom = ((window.innerWidth / 800) * 0.82);
-    } else {
-      container.style.zoom = '';
-    }
+    const scale = window.innerWidth < 800 ? 0.50 : 0.60;
+    container.style.zoom = String(scale);
+    // The wheel center is at canvas y=340; align that point with viewport center.
+    container.style.marginTop = Math.max(58, (window.innerHeight / 2) - (340 * scale)) + 'px';
+    container.style.marginLeft = 'auto';
+    container.style.marginRight = 'auto';
   }
   window.addEventListener('resize', fitWheel);
   fitWheel();
@@ -8518,3 +8589,48 @@ canvas#lr-wheelCanvas {
 </script>
 
 
+
+<style id="xw-v97-ai-nav-avatar">
+@media(max-width:768px){#xw-mobile-bottom-nav .xw-ai-nav-avatar{width:34px!important;height:34px!important;border-radius:50%!important;overflow:hidden!important;box-shadow:0 0 12px rgba(25,145,255,.45)!important}#xw-mobile-bottom-nav .xw-ai-nav-avatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}#xw-mobile-bottom-nav button[data-page="ai-bot"]{color:#eaf4ff!important}}
+</style>
+
+<style id="xw-v97-roulette-centered-close-visible">
+#lr-overlay{overflow-x:hidden!important;overflow-y:auto!important;background:rgba(5,8,16,.97)!important}
+#lr-overlay .lr-overlay-close{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;right:max(12px,env(safe-area-inset-right))!important;left:auto!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;min-width:48px!important;min-height:44px!important;padding:8px 14px!important;background:#172a46!important;border:1px solid #39bfff!important;border-radius:10px!important;color:#fff!important;font-size:15px!important;font-weight:700!important;box-shadow:0 4px 18px #0009!important}
+#lr-overlay .lr-overlay-body{position:relative!important;width:100%!important;min-height:100dvh!important;padding:0 10px 30px!important;display:flex!important;align-items:flex-start!important;justify-content:center!important;box-sizing:border-box!important}
+#lr-overlay .lr-wheel-container{flex:0 0 800px!important;margin-left:auto!important;margin-right:auto!important}
+@media(max-width:799px){#lr-overlay .lr-overlay-close{top:max(10px,env(safe-area-inset-top))!important;right:10px!important;left:auto!important}#lr-overlay .lr-overlay-body{padding-left:0!important;padding-right:0!important}}
+</style>
+
+
+<style id="xw-v98-mobile-roulette-center">
+@media(max-width:768px){
+  #lr-overlay .lr-overlay-body{display:block!important;position:relative!important;width:100vw!important;min-height:100dvh!important;padding:62px 0 28px!important;overflow-x:hidden!important;box-sizing:border-box!important}
+  #lr-overlay .lr-wheel-container{position:relative!important;left:50%!important;top:0!important;width:800px!important;max-width:none!important;margin:0 0 0 -400px!important;zoom:.46!important;transform:none!important;transform-origin:top center!important;flex:none!important}
+}
+@media(max-width:380px){#lr-overlay .lr-wheel-container{zoom:.41!important}}
+</style>
+
+<style id="xw-v98-roulette-close-and-route-cleanup">
+#lr-overlay .lr-overlay-close{position:fixed!important;top:max(10px,env(safe-area-inset-top))!important;right:max(10px,env(safe-area-inset-right))!important;left:auto!important;z-index:2147483647!important;display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;padding:0!important;font-size:0!important;line-height:1!important;border-radius:10px!important}
+#lr-overlay .lr-overlay-close::after{content:"×";font-size:25px!important;font-weight:500!important;line-height:1!important}
+@media(max-width:768px){#lr-overlay .lr-overlay-close{top:max(8px,env(safe-area-inset-top))!important;right:max(8px,env(safe-area-inset-right))!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;border-radius:9px!important}#lr-overlay .lr-overlay-close::after{font-size:22px!important}}
+</style>
+<script id="xw-v98-roulette-auto-close">
+(function(){
+  function closeRoulette(){
+    var overlay=document.getElementById('lr-overlay');
+    if(overlay) overlay.classList.remove('show');
+  }
+  window.xwCloseRoulette=closeRoulette;
+  window.addEventListener('pagehide',closeRoulette);
+  window.addEventListener('beforeunload',closeRoulette);
+  window.addEventListener('popstate',closeRoulette);
+  var frame=document.getElementById('xw-app-frame');
+  if(frame) frame.addEventListener('load',closeRoulette);
+  document.addEventListener('click',function(e){
+    var link=e.target&&e.target.closest?e.target.closest('a[href]'):null;
+    if(link && link.target!=='_blank') closeRoulette();
+  },true);
+})();
+</script>

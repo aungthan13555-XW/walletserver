@@ -1352,10 +1352,32 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 .xw-promo-actions button{border:1px solid #168cff;border-radius:10px;padding:11px 16px;background:linear-gradient(110deg,#1677ef,#0ca8d5);color:#fff;font-weight:700;cursor:pointer}
 @media(max-width:700px){.xw-promo-row{width:calc(100% - 20px);gap:8px;margin:10px auto 14px}.xw-promo-row .welcome-bonus-banner{padding:9px 10px!important}.xw-promotion-trigger{flex-basis:116px;font-size:12px;padding:6px}.xw-promotion-trigger span{font-size:9px}.xw-promo-window{width:100%;max-height:92vh;padding:12px;border-radius:14px}.xw-promo-head h2{font-size:18px}.xw-promo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.xw-promo-card-body{padding:9px}.xw-promo-card h3{font-size:13px}.xw-promo-card p{font-size:11px}.xw-promo-open{font-size:11px;padding:9px 7px}.xw-vip-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}.xw-vip-level{flex:0 0 126px;scroll-snap-align:start}.xw-promo-copy{font-size:13px}.xw-promo-detail>img{max-height:none}}
 @media(max-width:380px){.xw-promo-grid{grid-template-columns:1fr}.xw-promotion-trigger{flex-basis:104px}}
+</style><style id="xw-v97-desktop-only-final-adjustments">
+@media (min-width: 701px){
+  .xw-promo-row{width:calc(100% - 48px)!important;max-width:1180px!important;margin:12px auto 18px!important;gap:10px!important;align-items:stretch!important}
+  .xw-promo-row .welcome-bonus-banner{flex:7 1 0!important;width:auto!important;max-width:none!important;min-width:0!important;margin:0!important}
+  .xw-promo-row .xw-promotion-trigger{flex:3 1 0!important;width:auto!important;max-width:none!important;min-width:0!important;min-height:100%!important}
+  .xw-promo-window{width:min(1660px,97vw)!important;max-height:94vh!important;padding:22px!important}
+  .xw-promo-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:12px!important;align-items:stretch!important}
+  .xw-promo-card{min-height:500px!important}
+  .xw-promo-card img{width:100%!important;height:245px!important;aspect-ratio:auto!important;object-fit:cover!important}
+  .xw-promo-card-body{padding:13px!important;gap:10px!important}
+  .xw-promo-card h3{font-size:15px!important}
+  .xw-promo-card p{font-size:12px!important;line-height:1.5!important}
+  .xw-promo-open{font-size:12px!important;padding:11px 8px!important}
+}
 </style>
-<style id="xw-v97-final-layout-repair">
-@media(min-width:701px){.xw-promo-row .welcome-bonus-banner{flex:0 0 70%!important;width:70%!important;max-width:70%!important}.xw-promo-row .xw-promotion-trigger{flex:0 0 30%!important;width:30%!important;max-width:30%!important}.xw-promo-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:stretch!important}.xw-promo-card img{aspect-ratio:1.55/1!important;min-height:190px!important;max-height:250px!important}.xw-promo-window{width:min(1680px,97vw)!important;max-height:94vh!important}.xw-promo-card-body{padding:12px!important}.xw-promo-card h3{font-size:15px!important}.xw-promo-card p{font-size:12px!important}}
-.xw-promo-row{align-items:stretch!important}.xw-promo-row .welcome-bonus-banner,.xw-promo-row .xw-promotion-trigger{min-height:56px!important;box-sizing:border-box!important}
+
+<style id="xw-v98-promotion-roulette-targeted-fix">
+@media(min-width:701px){
+  .xw-promo-row{width:calc(100% - 48px)!important;max-width:1180px!important;box-sizing:border-box!important}
+  .xw-promo-row .welcome-bonus-banner{flex:7 1 0!important;width:auto!important;min-width:0!important;max-width:none!important}
+  .xw-promo-row .xw-promotion-trigger{flex:3 1 0!important;width:auto!important;min-width:0!important;max-width:none!important}
+  #xw-promotion-overlay .xw-promo-window{width:98vw!important;max-width:1900px!important;height:96vh!important;max-height:96vh!important;overflow-y:auto!important;padding:22px!important}
+}
+@media(max-width:700px){
+  #xw-promotion-overlay .xw-promo-window{width:100%!important;max-height:92vh!important}
+}
 </style>
 </head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
@@ -3354,7 +3376,9 @@ function xwBackToPromotions(){document.getElementById('xw-promo-index').style.di
 function xwOpenPromoDetail(key){document.getElementById('xw-promo-index').style.display='none';document.querySelectorAll('.xw-promo-detail').forEach(function(e){e.classList.remove('active')});var p=document.getElementById('xw-promo-'+key);if(p)p.classList.add('active');var titles={vip:'VIP Levels & Rewards',referral:'Invite Friends',checkin:'Daily Check-in Rewards',roulette:'Lucky Roulette',events:'Special Events'};document.getElementById('xw-promo-title').textContent=titles[key]||'Promotion Details';if(key==='vip'){try{var badge=window.parent.document.getElementById('vip-badge-text');var level=badge?badge.textContent.trim():'VIP status unavailable';var el=document.getElementById('xw-vip-current-level');if(el)el.innerHTML='<b>Current VIP Level:</b> '+level;}catch(e){}}}
 function xwRunParentAction(action){try{var w=window.parent;if(action==='vip'&&typeof w.openVIPUpgrade==='function'){w.openVIPUpgrade();return;}if(action==='checkin'&&typeof w.openDailyCheckin==='function'){w.openDailyCheckin();return;}if(action==='referral'&&typeof w.openReferralRewards==='function'){w.openReferralRewards();return;}if(action==='invite'){if(typeof w.openReferralRewards==='function')w.openReferralRewards();if(typeof w.navigateToInviteFriends==='function')w.navigateToInviteFriends();else{var p=w.document.getElementById('invite-friends-panel');if(p)p.style.display='flex';}return;}if(action==='roulette'){var b=w.document.getElementById('lrEntryBtn');if(b)b.click();else{var o=w.document.getElementById('lr-overlay');if(o)o.classList.add('show');}return;}}catch(e){console.error('X-WALLET promotion action failed',e);}}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromotions()});
-</script></body></html>
+</script>
+
+</body></html>
 
 
 
@@ -3368,3 +3392,5 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
  #wrap .pool-card,.pool-card{flex:0 0 154px!important;width:154px!important;min-width:154px!important;max-width:154px!important;box-sizing:border-box!important}
 }
 </style>
+
+
