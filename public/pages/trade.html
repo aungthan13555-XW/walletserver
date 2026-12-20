@@ -1,29 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Trade</title><style>
 :root{color-scheme:dark}html,body{margin:0;min-height:100%;background:#080f20;color:#eef5ff;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}body{padding:14px 14px 92px;box-sizing:border-box}img{max-width:100%}button,a{touch-action:manipulation} .xw-page-title{max-width:1180px;margin:8px auto 16px;color:#dbeafe;font-weight:700;font-size:20px}
-/* X-WALLET mobile form controls: slightly larger touch targets; desktop untouched */
-@media (max-width: 480px) {
-  .trade-form-container input:not([type="checkbox"]):not([type="radio"]),
-  .trade-form-container select,
-  #currency {
-    min-height: 44px !important;
-    height: 44px !important;
-    padding-top: 10px !important;
-    padding-bottom: 10px !important;
-    font-size: 15px !important;
-    line-height: 22px !important;
-    box-sizing: border-box !important;
-  }
-  #currency { padding-left: 46px !important; }
-  .coin-select-wrap { min-height: 44px !important; }
-  .coin-select-wrap #coinIcon {
-    width: 24px !important;
-    height: 24px !important;
-    left: 12px !important;
-    z-index: 2 !important;
-    object-fit: contain !important;
-  }
-  .coin-select-wrap select { padding-left: 46px !important; }
-}</style><style>
+</style><style>
 
     /* ===== Global Mobile Reset ===== */
     * { box-sizing: border-box; }
@@ -1662,7 +1639,7 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 <hr class="section-divider"/>
 <div class="orderbook-container">
 <div class="header">
-<div class="coin-icon" id="marketCoinIconWrap"><img alt="" id="coinImg" src=""/></div>
+<div class="coin-icon" id="coinIcon"><img alt="" id="coinImg" src=""/></div>
 <span class="pair-name" id="pairName">BTC/USDT</span>
 <span class="header-price down" id="headerPrice">--</span>
 <span class="header-usd" id="headerUSD">--</span>
@@ -2141,57 +2118,43 @@ async function fetchPriceREST(sym) {
       if (!live[sym] || live[sym] === 0) startRestPoll(sym);
     }
   }
-let coinLogoRequestId = 0;
 async function updateCoinIcon(symbol) {
-  const icon = document.querySelector('.coin-select-wrap #coinIcon');
-  if (!icon) return;
-  const key = String(symbol || '').trim().toUpperCase();
-  const requestId = ++coinLogoRequestId;
-  const fallbackSlugs = {
-    BTC:'btc', ETH:'eth', BNB:'bnb', SOL:'sol', XRP:'xrp',
-    ADA:'ada', DOGE:'doge', TRX:'trx', DOT:'dot', MATIC:'matic',
-    AVAX:'avax', USDT:'usdt', USDC:'usdc', DAI:'dai'
-  };
-  const showSource = (url, alt) => {
-    if (requestId !== coinLogoRequestId) return;
-    icon.alt = alt || key;
-    icon.onload = () => { if (requestId === coinLogoRequestId) icon.style.visibility = 'visible'; };
-    icon.onerror = () => { if (requestId === coinLogoRequestId) icon.style.visibility = 'hidden'; };
-    icon.style.visibility = 'hidden';
-    icon.src = url;
-  };
-  if (!key) { icon.style.visibility = 'hidden'; icon.removeAttribute('src'); return; }
-  if (key === 'XAUUSD') {
-    showSource('https://cdn-icons-png.freepik.com/512/8107/8107835.png', 'Gold');
+
+  const icon = document.getElementById("coinIcon");
+
+  // 黄金特殊处理
+  if (symbol === "XAUUSD") {
+    icon.src =
+      "https://cdn-icons-png.freepik.com/512/8107/8107835.png";
     return;
   }
 
-  // Fetch the selected asset's own CoinGecko logo first; the dropdown selection
-  // must never inherit the previous coin's (or a hard-coded BTC) image.
   try {
-    const response = await fetch(`/market-data/coingecko/search?query=${encodeURIComponent(key)}`);
-    if (!response.ok) throw new Error('Logo lookup failed');
-    const data = await response.json();
-    if (requestId !== coinLogoRequestId) return;
-    const match = (data.coins || []).find(c => String(c.symbol || '').toUpperCase() === key);
-    if (match && match.large) {
-      showSource(match.large, key);
+
+    // 从 CoinGecko 搜索币种
+    const r = await fetch(
+      `/market-data/coingecko/search?query=${symbol}`
+    );
+
+    const j = await r.json();
+
+    // 找到最匹配币种
+    const coin = (j.coins || []).find(
+      c => c.symbol.toLowerCase() === symbol.toLowerCase()
+    );
+
+    if (coin && coin.large) {
+      icon.src = coin.large;
       return;
     }
-  } catch (e) {}
 
-  // Known-token fallback uses the selected token's own logo, never BTC for all coins.
-  const slug = fallbackSlugs[key];
-  if (slug) {
-    showSource(`https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/${slug}.svg`, key);
-    return;
-  }
-  if (requestId === coinLogoRequestId) {
-    icon.removeAttribute('src');
-    icon.style.visibility = 'hidden';
-  }
+  } catch(e) {}
+
+  // fallback
+  icon.src =
+    "https://cryptologos.cc/logos/bitcoin-btc-logo.png?v=040";
 }
-
+  
   /* ======= UI Setup ======= */
   document.addEventListener("DOMContentLoaded", () => {
     const curEl = document.getElementById("currency");
@@ -2211,9 +2174,6 @@ amtCurEl.value = "USDT";
       updateCoinIcon(savedCoin);
       ensureSymbolPrice(savedCoin);
       document.getElementById("coinQtyLabel").innerText = `Amount (${savedCoin})`;
-    }
-    else {
-      updateCoinIcon(curEl.value);
     }
 
     document.getElementById("buyBtn").onclick = () => setType("buy");
@@ -5175,12 +5135,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
-<style id="xw-trade-coin-selector-final-fix">
-.coin-select-wrap{position:relative!important;width:100%!important;display:block!important;min-width:0!important}
-.coin-select-wrap #currency{display:block!important;width:100%!important;box-sizing:border-box!important;padding-left:52px!important;text-indent:0!important;text-align:left!important}
-.coin-select-wrap #coinIcon{position:absolute!important;display:block!important;left:12px!important;top:50%!important;transform:translateY(-50%)!important;width:24px!important;height:24px!important;object-fit:contain!important;z-index:5!important;pointer-events:none!important}
-@media(max-width:620px){.coin-select-wrap #currency{padding-left:52px!important;font-size:15px!important}.coin-select-wrap #coinIcon{left:13px!important;width:25px!important;height:25px!important}}
-</style></body></html>
+</body></html>
 <style id="xw-v7-orderbook-responsive-alignment">
 html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
 .orderbook-container{display:block!important;width:100%!important;max-width:1600px!important;min-width:0!important;margin:0 auto 16px!important;padding:12px!important;box-sizing:border-box!important;transform:none!important;transform-origin:initial!important;}

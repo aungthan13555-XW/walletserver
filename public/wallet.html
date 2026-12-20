@@ -47,9 +47,7 @@
   #custom-header-user{top:0!important;right:16px!important;transform:translateY(-3px)!important}
 }
 </style>
-<style id="xw-passcode-back-button-fix">
-#lock-screen-ui #lock-back-btn{display:flex!important;visibility:visible!important;opacity:1!important;position:absolute!important;top:max(18px,env(safe-area-inset-top))!important;left:18px!important;width:42px!important;height:42px!important;align-items:center!important;justify-content:center!important;border:1px solid rgba(90,170,230,.55)!important;border-radius:50%!important;background:rgba(20,43,73,.92)!important;color:#fff!important;font-size:27px!important;font-weight:600!important;line-height:1!important;box-shadow:0 3px 12px rgba(0,0,0,.25)!important;z-index:10020!important;cursor:pointer!important}
-</style></head>
+</head>
 <body class="xw-app-body">
 
 
@@ -225,8 +223,7 @@ function closeMainMenuOnOutside() {
   function showPasscodeGate(p){
     window.__xwPendingRoute=p||'wallet';
     var splash=document.getElementById('splash-screen');
-    if(splash){splash.style.display='flex';splash.style.opacity='1';splash.style.visibility='visible';splash.style.zIndex='2147483647';}
-    if(frame){frame.style.visibility='hidden';frame.setAttribute('aria-hidden','true');}
+    if(splash){splash.style.display='flex';splash.style.opacity='1';}
     var create=document.getElementById('btn-create-wallet'),login=document.getElementById('btn-login-wallet');
     // Hold Create briefly while the server is checked, preventing a false "create" prompt
     // for accounts whose password already exists remotely.
@@ -254,7 +251,6 @@ function closeMainMenuOnOutside() {
     go(p,false);
   }
   window.__xwResumePendingRoute=resumePendingRoute;
-  window.__xwShowPasscodeGate=showPasscodeGate;
   window.__xwNavigate=go;
   function go(p,writeHistory=true){
     if(typeof window.xwCloseRoulette==='function') window.xwCloseRoulette();
@@ -263,7 +259,6 @@ function closeMainMenuOnOutside() {
       if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
       showPasscodeGate(p);return;
     }
-    if(frame){frame.style.visibility='visible';frame.removeAttribute('aria-hidden');}
     var requestedAsset=p==='market'?(new URLSearchParams(location.search).get('asset')||''):'';
     var next=routes[p]+(requestedAsset?'?asset='+encodeURIComponent(requestedAsset):'');
     if(frame.getAttribute('src')!==next)frame.src=next;
@@ -502,7 +497,7 @@ function closeMainMenuOnOutside() {
 </div>
 
 <div id="lock-screen-ui">
-    <div id="lock-back-btn" class="lock-back-icon" onclick="backToWalletLoginGate()">←</div>
+    <div id="lock-back-btn" class="lock-back-icon" onclick="closeLockUI()">←</div>
     <img id="lock-avatar" class="lock-avatar" src="">
     <div id="lock-title" style="font-size: 18px; font-weight: 500;" data-i18n="lock.enterPasscode">Enter Passcode</div>
     <div class="lock-dots">
@@ -6163,44 +6158,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
  });
 })();
 </script>
-<script id="xw-passcode-back-to-login-gate">
-(function(){
-  window.backToWalletLoginGate=function(){
-    // Back from passcode always returns to the startup/Login Wallet screen.
-    // Do not reopen the passcode keypad or expose wallet navigation.
-    try{sessionStorage.removeItem("xw_passcode_verified");}catch(e){}
-    window.__xwPendingRoute=null;
-    var lock=document.getElementById("lock-screen-ui");
-    if(lock) lock.style.display="none";
-    var splash=document.getElementById("splash-screen");
-    if(splash){
-      splash.style.display="flex";
-      splash.style.opacity="1";
-      splash.style.visibility="visible";
-      splash.style.zIndex="2147483647";
-      splash.style.pointerEvents="auto";
-    }
-    var frame=document.getElementById("xw-app-frame");
-    if(frame){
-      frame.style.visibility="hidden";
-      frame.setAttribute("aria-hidden","true");
-      frame.src="about:blank";
-    }
-    var more=document.getElementById("xw-more-menu");
-    if(more) more.classList.remove("open");
-    document.body.classList.add("locked-state");
-    document.body.style.overflow="hidden";
-    var buttons=document.getElementById("splash-buttons");
-    if(buttons) buttons.style.display="flex";
-    var create=document.getElementById("btn-create-wallet");
-    var login=document.getElementById("btn-login-wallet");
-    if(create) create.style.display="none";
-    if(login) login.style.display="inline-flex";
-    document.querySelectorAll("#lock-screen-ui .dot").forEach(function(dot){dot.classList.remove("filled");});
-    try{history.replaceState({view:"startup"},"","/wallet.html");}catch(e){}
-  };
-})();
-</script></body>
+</body>
 </html>
 
 <style id="strikingly-full-inject">
@@ -8734,35 +8692,3 @@ canvas#lr-wheelCanvas {
   },true);
 })();
 </script>
-
-<style id="xw-wallet-contact-service-layout-fix">
-#wallet-list-panel .panel-content .contact-service-btn{
-  position:static!important;
-  display:flex!important;
-  width:100%!important;
-  min-height:24px!important;
-  height:auto!important;
-  margin:14px 0 8px!important;
-  padding:0!important;
-  background:transparent!important;
-  background-image:none!important;
-  border:0!important;
-  box-shadow:none!important;
-  border-radius:0!important;
-  color:#8b949e!important;
-  line-height:1.5!important;
-  text-decoration:none!important;
-  transform:none!important;
-  clear:both!important;
-}
-#wallet-list-panel .panel-content .panel-close-btn{
-  position:static!important;
-  display:block!important;
-  width:100%!important;
-  height:auto!important;
-  min-height:42px!important;
-  margin:8px 0 0!important;
-  clear:both!important;
-  transform:none!important;
-}
-</style>
