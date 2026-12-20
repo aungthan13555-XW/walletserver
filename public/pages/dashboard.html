@@ -1394,6 +1394,14 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   #xw-promotion-overlay .xw-promo-window{width:100%!important;height:auto!important;max-height:92vh!important}
 }
 </style>
+
+<style id="xw-v101-promo-view-under-description">
+@media(min-width:851px){
+ #xw-promotion-overlay .xw-promo-card-body{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;gap:0!important}
+ #xw-promotion-overlay .xw-promo-card p{flex:0 0 auto!important;margin:0!important}
+ #xw-promotion-overlay .xw-promo-card .xw-promo-open{position:static!important;top:auto!important;align-self:stretch!important;margin:9px 0 0!important}
+}
+</style>
 </head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
@@ -1981,6 +1989,114 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     }
   }
 
+  var claiming = false;
+  var bonusLoading = false;
+  var bonusHandlersBound = false;
+
+  function showBonusState(amount) {
+    if (amountDisplay) amountDisplay.textContent = fmtMoney(Number(amount));
+    updateClaimBtn();
+    renderRecord();
+  }
+
+  function showBonusLoadError(message, err) {
+    if (amountDisplay) amountDisplay.textContent = message || 'Unable to load bonus. Please try again.';
+    if (claimBtn) {
+      claimBtn.disabled = false;
+      claimBtn.classList.remove('disabled');
+      claimBtn.textContent = 'Try Again';
+    }
+    if (err) console.error('[Welcome Bonus] prepare failed:', err);
+  }
+
+  function prepareLegacyLocalBonus() {
+    /* Compatibility with the original deployed backend:
+       old server exposes POST /wallet/:uid/bonus and expects {amount, reason},
+       but does not implement the newer GET prepare endpoint.
+       Treat old browser-only "claimed" state as unverified: the backend POST
+       is the authority and will safely answer already-claimed without crediting twice. */
+    if (state.claimed === true) {
+      var previousAmount = Number(state.amount);
+      state.pending = previousAmount > 0
+        ? previousAmount
+        : Math.round((10 + Math.random() * 15.0001) * 100) / 100;
+      state.claimed = false;
+      state.amount = 0;
+      state.time = '';
+      save();
+    }
+    if (!(Number(state.pending) > 0)) {
+      state.pending = Math.round((10 + Math.random() * 15.0001) * 100) / 100;
+      state.claimed = false;
+      state.amount = 0;
+      state.time = '';
+      save();
+    }
+    showBonusState(Number(state.pending));
+  }
+
+  function loadBonus() {
+    if (bonusLoading || claiming) return;
+    var uid = getBonusUid();
+    if (!uid) {
+      showBonusLoadError('Unable to identify user. Please try again.');
+      return;
+    }
+
+    bonusLoading = true;
+    if (amountDisplay) amountDisplay.textContent = 'Loading...';
+    if (claimBtn) {
+      claimBtn.disabled = true;
+      claimBtn.classList.remove('disabled');
+      claimBtn.textContent = 'Loading...';
+    }
+
+    fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    }).then(function (res) {
+      /* The original backend version has no GET prepare route (404); use its
+         original client-prepared amount + POST {amount, reason} contract. */
+      if (res.status === 404 || res.status === 405) {
+        bonusLoading = false;
+        prepareLegacyLocalBonus();
+        return null;
+      }
+      if (!res.ok) throw new Error('bonus-prepare-' + res.status);
+      return res.json();
+    }).then(function (data) {
+      if (data === null) return;
+      if (!data || data.ok !== true) {
+        throw new Error((data && data.error) || 'invalid-bonus-response');
+      }
+
+      var serverBonusAmount = Number(data.amount);
+      if (!(serverBonusAmount > 0) || !Number.isFinite(serverBonusAmount)) {
+        if (data.claimed === true && Number(data.amount) === 0) {
+          state = { pending: null, claimed: true, amount: 0, time: data.time ? fmtNY(new Date(data.time)) : '' };
+          save();
+          if (amountDisplay) amountDisplay.textContent = '$0.00';
+          updateClaimBtn();
+          renderRecord();
+          return;
+        }
+        throw new Error('invalid-bonus-amount');
+      }
+
+      state = data.claimed === true
+        ? { pending: null, claimed: true, amount: serverBonusAmount, time: data.time ? fmtNY(new Date(data.time)) : '' }
+        : { pending: serverBonusAmount, claimed: false, amount: 0, time: '' };
+      save();
+      showBonusState(serverBonusAmount);
+    }).catch(function (err) {
+      showBonusLoadError('Unable to load bonus. Please try again.', err);
+    }).finally(function () {
+      bonusLoading = false;
+    });
+  }
+
   function openModal() {
     if (!modal) {
       if (!modalHTML) return;
@@ -2017,45 +2133,20 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       card.style.border = '1px solid rgba(255,255,255,0.08)';
       card.style.boxShadow = '0 20px 50px rgba(0,0,0,0.5)';
     }
-    if (amountDisplay) amountDisplay.textContent = 'Loading...';
-    if (claimBtn) { claimBtn.disabled = true; claimBtn.textContent = 'Loading...'; }
 
-    var uid = getBonusUid();
-    if (!uid) {
-      if (amountDisplay) amountDisplay.textContent = 'Unable to load bonus';
-      if (claimBtn) { claimBtn.disabled = true; claimBtn.textContent = 'Try Again'; }
-      return;
+    if (!bonusHandlersBound) {
+      bonusHandlersBound = true;
+      if (closeBtn) closeBtn.addEventListener('click', closeModal);
+      if (claimBtn) {
+        claimBtn.addEventListener('click', function () {
+          if (state.claimed || claiming || bonusLoading) return;
+          if (Number(state.pending) > 0) claimNow();
+          else loadBonus();
+        });
+      }
     }
-    fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
-      method:'GET',
-      cache:'no-store',
-      credentials:'same-origin'
-    }).then(function(res) {
-      if (!res.ok) throw new Error('bonus-prepare-' + res.status);
-      return res.json();
-    }).then(function(data) {
-      if (!data || !data.ok || !(Number(data.amount) > 0)) throw new Error((data && data.error) || 'invalid-bonus');
-      state = data.claimed
-        ? {pending:null, claimed:true, amount:Number(data.amount), time:data.time ? fmtNY(new Date(data.time)) : ''}
-        : {pending:Number(data.amount), claimed:false, amount:0, time:''};
-      save();
-      if (amountDisplay) amountDisplay.textContent = fmtMoney(Number(data.amount));
-      updateClaimBtn();
-      renderRecord();
-    }).catch(function(err) {
-      if (amountDisplay) amountDisplay.textContent = 'Unable to load bonus. Please try again.';
-      if (claimBtn) { claimBtn.disabled = true; claimBtn.textContent = 'Try Again'; }
-      console.error('[Welcome Bonus] prepare failed:', err);
-    });
 
-    if (closeBtn && !closeBtn._mbBound) {
-      closeBtn._mbBound = true;
-      closeBtn.addEventListener('click', closeModal);
-    }
-    if (claimBtn && !claimBtn._mbBound) {
-      claimBtn._mbBound = true;
-      claimBtn.addEventListener('click', claimNow);
-    }
+    loadBonus();
   }
 
   function closeModal() {
@@ -2066,8 +2157,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 
   /* 新人奖金：后端领取接口（与主余额组件同一后端） */
   var BONUS_BACKEND = ""; // same-origin Railway proxy forwards /wallet/* to the legacy backend
-  var claiming = false;
-
   /* 取当前用户 UID：优先 CURRENT_UID / NEXBIT_USER_ID 全局，其次 localStorage */
   function getBonusUid() {
     var uid = null;
@@ -2099,40 +2188,69 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   }
 
   function claimNow() {
-    if (state.claimed || claiming) return;
+    if (state.claimed || claiming || bonusLoading) return;
     var uid = getBonusUid();
-    if (!uid) { try { alert('Unable to identify user (UID missing).'); } catch(e) {} return; }
+    var pendingAmount = Number(state.pending);
+    if (!uid) {
+      showBonusLoadError('Unable to identify user. Please try again.');
+      return;
+    }
+    if (!(pendingAmount > 0) || !Number.isFinite(pendingAmount)) {
+      loadBonus();
+      return;
+    }
+
     claiming = true;
-    if (claimBtn) { claimBtn.disabled = true; claimBtn.textContent = 'Processing...'; }
+    if (claimBtn) {
+      claimBtn.disabled = true;
+      claimBtn.textContent = 'Processing...';
+    }
 
     fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      credentials:'same-origin',
-      body:JSON.stringify({reason:'welcome_bonus'})
-    }).then(function(res) {
-      return res.json().then(function(data){ return {ok:res.ok, data:data}; });
-    }).then(function(result) {
-      claiming = false;
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      credentials: 'same-origin',
+      /* Old backend requires amount; newer backend ignores it and consumes
+         the server-prepared pendingAmount created by its GET endpoint. */
+      body: JSON.stringify({ amount: pendingAmount, reason: 'welcome_bonus' })
+    }).then(function (res) {
+      return res.text().then(function (body) {
+        var data;
+        try { data = body ? JSON.parse(body) : {}; }
+        catch (e) { throw new Error('bonus-server-invalid-response-' + res.status); }
+        return { ok: res.ok, status: res.status, data: data };
+      });
+    }).then(function (result) {
       var data = result.data || {};
-      if ((result.ok && data.ok) || data.error === 'already-claimed') {
+      if ((result.ok && data.ok === true) || data.error === 'already-claimed') {
         var confirmedAmount = Number(data.bonus && data.bonus.amount);
+        if (!(confirmedAmount > 0)) confirmedAmount = Number(data.amount);
+        if (!(confirmedAmount > 0) && data.error !== 'already-claimed') confirmedAmount = pendingAmount;
         if (!(confirmedAmount > 0)) throw new Error('The server did not return the confirmed bonus amount.');
-        if (data.ok) applyLocalBonus(confirmedAmount);
-        var confirmedTime = data.bonus && data.bonus.time ? fmtNY(new Date(data.bonus.time)) : fmtNY(new Date());
-        state = {pending:null, claimed:true, amount:confirmedAmount, time:confirmedTime};
+
+        if (data.ok === true) applyLocalBonus(confirmedAmount);
+        var confirmedTime = data.bonus && data.bonus.time
+          ? fmtNY(new Date(data.bonus.time))
+          : fmtNY(new Date());
+        state = { pending: null, claimed: true, amount: confirmedAmount, time: confirmedTime };
         save();
         if (amountDisplay) amountDisplay.textContent = fmtMoney(confirmedAmount);
         updateClaimBtn();
         renderRecord();
-      } else {
-        throw new Error(data.error || 'bonus-claim-failed');
+        return;
       }
-    }).catch(function(err) {
-      claiming = false;
-      if (claimBtn) { claimBtn.disabled = false; claimBtn.textContent = 'Claim Now'; }
-      try { alert('Bonus claim failed: ' + err.message + '. Please try again.'); } catch(e) {}
+
+      throw new Error(data.error || ('bonus-claim-failed-' + result.status));
+    }).catch(function (err) {
+      if (claimBtn) {
+        claimBtn.disabled = false;
+        claimBtn.classList.remove('disabled');
+        claimBtn.textContent = 'Claim Now';
+      }
       console.error('[Welcome Bonus] claim failed:', err);
+      try { alert('Bonus claim failed: ' + err.message + '. Please try again.'); } catch (e) {}
+    }).finally(function () {
+      claiming = false;
     });
   }
 

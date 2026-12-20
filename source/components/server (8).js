@@ -1411,71 +1411,118 @@ app.post('/wallet/:uid/credit', async (req, res) => {
 /* ---------------------------------------------------------
    Welcome Bonus claim (新人奖金 → 持久化累加到余额，防重复领取)
 --------------------------------------------------------- */
+app.get('/wallet/:uid/bonus', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
+    const uid = String(req.params.uid || '').trim();
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    await ensureUserExists(uid);
+    const userRef = db.ref(`users/${uid}`);
+    const tx = await userRef.transaction((current) => {
+      current = current && typeof current === 'object' ? current : {};
+      const bonus = current.bonus && typeof current.bonus === 'object' ? current.bonus : {};
+      if (bonus.claimed === true || Number(bonus.pendingAmount) > 0) return current;
+      const pendingAmount = Math.round((10 + Math.random() * 15.0001) * 100) / 100;
+      current.bonus = Object.assign({}, bonus, {
+        claimed: false,
+        pendingAmount,
+        type: 'welcome',
+        preparedAt: now()
+      });
+      return current;
+    }, undefined, false);
+    if (!tx.committed || !tx.snapshot || !tx.snapshot.exists()) {
+      return res.status(503).json({ ok:false, error:'bonus-prepare-failed' });
+    }
+    const user = tx.snapshot.val() || {};
+    const bonus = user.bonus || {};
+    return res.json({
+      ok:true,
+      claimed: bonus.claimed === true,
+      amount: Number(bonus.claimed ? bonus.amount : bonus.pendingAmount) || 0,
+      time: bonus.time || null
+    });
+  } catch (e) {
+    console.error('GET /wallet/:uid/bonus error', e);
+    return res.status(500).json({ ok:false, error:e.message });
+  }
+});
+
 app.post('/wallet/:uid/bonus', async (req, res) => {
   try {
-    if (!db) return res.json({ ok:false, error:'no-db' });
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
 
     const uid = String(req.params.uid || '').trim();
-    const amount = Number(req.body.amount || 0);
+    const requestedAmount = Number(req.body.amount || 0);
     const reason = String(req.body.reason || 'welcome_bonus');
 
     if (!isSafeUid(uid))
       return res.status(400).json({ ok:false, error:'invalid uid' });
 
-    if (!isFinite(amount) || amount <= 0)
-      return res.status(400).json({ ok:false, error:'invalid amount' });
-
     await ensureUserExists(uid);
-
     const userRef = db.ref(`users/${uid}`);
-    const snap = await userRef.once('value');
 
-    // 防重复领取：bonus.claimed === true 时直接返回当前余额，不再累加
-    const existingBonus = snap.exists() ? (snap.val().bonus || null) : null;
-    if (existingBonus && existingBonus.claimed === true) {
-      const curBal = snap.exists() ? safeNumber(snap.val().balance, 0) : 0;
-      return res.json({
-        ok: false,
-        error: 'already-claimed',
-        balance: curBal,
-        bonus: existingBonus
-      });
+    /* Atomic claim: use the server-prepared amount when present; otherwise
+       accept the original client amount for compatibility with older clients. */
+    const tx = await userRef.transaction((current) => {
+      current = current && typeof current === 'object' ? current : {};
+      const bonus = current.bonus && typeof current.bonus === 'object' ? current.bonus : {};
+      if (bonus.claimed === true) return;
+
+      const preparedAmount = Number(bonus.pendingAmount) || 0;
+      const amount = preparedAmount > 0 ? preparedAmount : requestedAmount;
+      if (!Number.isFinite(amount) || amount <= 0) return;
+
+      const finalAmount = Math.round(amount * 100) / 100;
+      const claimTime = now();
+      current.balance = Number(safeNumber(current.balance, 0)) + finalAmount;
+      current.lastUpdate = claimTime;
+      current.boost_last = claimTime;
+      current.bonus = {
+        claimed: true,
+        amount: finalAmount,
+        time: claimTime,
+        type: 'welcome'
+      };
+      return current;
+    }, undefined, false);
+
+    if (!tx.committed || !tx.snapshot || !tx.snapshot.exists()) {
+      const latestSnap = await userRef.once('value');
+      const latestUser = latestSnap.exists() ? (latestSnap.val() || {}) : {};
+      const latestBonus = latestUser.bonus || {};
+      if (latestBonus.claimed === true) {
+        return res.json({
+          ok:false,
+          error:'already-claimed',
+          balance:safeNumber(latestUser.balance, 0),
+          bonus:latestBonus
+        });
+      }
+      return res.status(409).json({ ok:false, error:'invalid amount or bonus not prepared' });
     }
 
-    const curBal = snap.exists()
-      ? safeNumber(snap.val().balance, 0)
-      : 0;
+    const user = tx.snapshot.val() || {};
+    const bonus = user.bonus || {};
+    const amount = Number(bonus.amount) || 0;
+    if (bonus.claimed !== true || !(amount > 0)) {
+      return res.status(409).json({ ok:false, error:'bonus-claim-failed' });
+    }
 
-    const newBal = curBal + amount;
-
-    await userRef.update({
-      balance: newBal,
-      lastUpdate: now(),
-      boost_last: now(),
-      bonus: {
-        claimed: true,
-        amount: amount,
-        time: now(),
-        type: 'welcome'
-      }
-    });
-
-    // 🔔 关键：推送 SSE，前端钱包立即同步
     try {
       broadcastSSE({
         type: 'balance',
         userId: uid,
-        balance: newBal,
+        balance: safeNumber(user.balance, 0),
         source: reason
       });
-    } catch(e){}
+    } catch (e) {}
 
     return res.json({
       ok: true,
-      balance: newBal,
-      bonus: { claimed: true, amount: amount, time: now() }
+      balance: safeNumber(user.balance, 0),
+      bonus: { claimed: true, amount, time: bonus.time || now() }
     });
-
   } catch (e) {
     console.error('/wallet/:uid/bonus error', e);
     return res.status(500).json({ ok:false, error: e.message });

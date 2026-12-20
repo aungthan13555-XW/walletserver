@@ -388,6 +388,18 @@ html,body{width:100%!important;height:100%!important;min-height:100%!important;o
   #ai-bot-chat .chat-send-btn{height:48px!important}
 }
 </style>
+
+<style id="xw-v101-ai-iframe-viewport-fix">
+html,body{width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important}
+body{position:relative!important;margin:0!important;padding:0!important}
+#ai-bot-chat{position:absolute!important;inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+#ai-bot-chat .chat-header{flex:0 0 66px!important;min-height:66px!important;max-height:66px!important}
+#ai-bot-chat .chat-body{flex:1 1 0!important;min-height:0!important;height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important}
+#ai-bot-chat .chat-footer{position:relative!important;flex:0 0 auto!important;flex-shrink:0!important;width:100%!important;min-height:72px!important;max-height:none!important;margin:0!important;padding:8px 12px calc(8px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important;border-top:1px solid #29466e!important}
+#ai-bot-chat .chat-input-row{display:flex!important;width:100%!important;min-width:0!important;align-items:center!important}
+#ai-bot-chat .chat-input-row input{display:block!important;min-width:0!important;width:0!important;flex:1 1 0!important;height:48px!important;box-sizing:border-box!important}
+#ai-bot-chat .chat-send-btn{flex:0 0 54px!important;height:48px!important}
+</style>
 </head><body><button aria-label="Open AI Chat" class="idle" id="ai-bot-trigger" title="AI Assistant">
 <svg viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -513,6 +525,12 @@ html,body{width:100%!important;height:100%!important;min-height:100%!important;o
   }
 
   function closeChat() {
+    try {
+      if (new URLSearchParams(window.location.search).get('embedded') === '1' && window.parent && window.parent !== window) {
+        window.parent.postMessage({type:'XW_AI_CLOSE'}, window.location.origin);
+        return;
+      }
+    } catch(e) {}
     try { if (window.parent && window.parent !== window && typeof window.parent.__xwNavigate === 'function') { window.parent.__xwNavigate('wallet'); return; } } catch(e) {}
     chat.classList.remove('open');
     trigger.classList.add('idle');
