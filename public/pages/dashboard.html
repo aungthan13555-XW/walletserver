@@ -1942,6 +1942,29 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
   }
 
+  function claimLockKey(uid) {
+    return 'xwallet_welcome_bonus_claimed:' + String(uid || '');
+  }
+
+  function readClaimLock(uid) {
+    try {
+      var raw = localStorage.getItem(claimLockKey(uid));
+      if (!raw) return null;
+      var saved = JSON.parse(raw);
+      return saved && Number(saved.amount) > 0 ? saved : null;
+    } catch (e) { return null; }
+  }
+
+  function saveClaimLock(uid, amount, time) {
+    try {
+      localStorage.setItem(claimLockKey(uid), JSON.stringify({
+        claimed: true,
+        amount: Number(amount) || 0,
+        time: String(time || '')
+      }));
+    } catch (e) {}
+  }
+
   function fmtMoney(n) {
     return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
@@ -1991,6 +2014,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 
   var claiming = false;
   var bonusLoading = false;
+  var bonusServerReady = false;
   var bonusHandlersBound = false;
 
   function showBonusState(amount) {
@@ -2009,32 +2033,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     if (err) console.error('[Welcome Bonus] prepare failed:', err);
   }
 
-  function prepareLegacyLocalBonus() {
-    /* Compatibility with the original deployed backend:
-       old server exposes POST /wallet/:uid/bonus and expects {amount, reason},
-       but does not implement the newer GET prepare endpoint.
-       Treat old browser-only "claimed" state as unverified: the backend POST
-       is the authority and will safely answer already-claimed without crediting twice. */
-    if (state.claimed === true) {
-      var previousAmount = Number(state.amount);
-      state.pending = previousAmount > 0
-        ? previousAmount
-        : Math.round((10 + Math.random() * 15.0001) * 100) / 100;
-      state.claimed = false;
-      state.amount = 0;
-      state.time = '';
-      save();
-    }
-    if (!(Number(state.pending) > 0)) {
-      state.pending = Math.round((10 + Math.random() * 15.0001) * 100) / 100;
-      state.claimed = false;
-      state.amount = 0;
-      state.time = '';
-      save();
-    }
-    showBonusState(Number(state.pending));
-  }
-
   function loadBonus() {
     if (bonusLoading || claiming) return;
     var uid = getBonusUid();
@@ -2044,6 +2042,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     }
 
     bonusLoading = true;
+    bonusServerReady = false;
     if (amountDisplay) amountDisplay.textContent = 'Loading...';
     if (claimBtn) {
       claimBtn.disabled = true;
@@ -2057,21 +2056,21 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       credentials: 'same-origin',
       headers: { 'Accept': 'application/json' }
     }).then(function (res) {
-      /* The original backend version has no GET prepare route (404); use its
-         original client-prepared amount + POST {amount, reason} contract. */
-      if (res.status === 404 || res.status === 405) {
-        bonusLoading = false;
-        prepareLegacyLocalBonus();
-        return null;
-      }
       if (!res.ok) throw new Error('bonus-prepare-' + res.status);
       return res.json();
     }).then(function (data) {
-      if (data === null) return;
       if (!data || data.ok !== true) {
         throw new Error((data && data.error) || 'invalid-bonus-response');
       }
 
+      bonusServerReady = true;
+      var localClaimLock = readClaimLock(uid);
+      if (localClaimLock && data.claimed !== true) {
+        state = { pending: null, claimed: true, amount: Number(localClaimLock.amount), time: localClaimLock.time || '' };
+        save();
+        showBonusState(state.amount);
+        return;
+      }
       var serverBonusAmount = Number(data.amount);
       if (!(serverBonusAmount > 0) || !Number.isFinite(serverBonusAmount)) {
         if (data.claimed === true && Number(data.amount) === 0) {
@@ -2088,9 +2087,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       state = data.claimed === true
         ? { pending: null, claimed: true, amount: serverBonusAmount, time: data.time ? fmtNY(new Date(data.time)) : '' }
         : { pending: serverBonusAmount, claimed: false, amount: 0, time: '' };
+      if (state.claimed) saveClaimLock(uid, state.amount, state.time);
       save();
       showBonusState(serverBonusAmount);
     }).catch(function (err) {
+      bonusServerReady = false;
       showBonusLoadError('Unable to load bonus. Please try again.', err);
     }).finally(function () {
       bonusLoading = false;
@@ -2140,7 +2141,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       if (claimBtn) {
         claimBtn.addEventListener('click', function () {
           if (state.claimed || claiming || bonusLoading) return;
-          if (Number(state.pending) > 0) claimNow();
+          if (bonusServerReady && Number(state.pending) > 0) claimNow();
           else loadBonus();
         });
       }
@@ -2189,6 +2190,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 
   function claimNow() {
     if (state.claimed || claiming || bonusLoading) return;
+    if (!bonusServerReady) { loadBonus(); return; }
     var uid = getBonusUid();
     var pendingAmount = Number(state.pending);
     if (!uid) {
@@ -2232,7 +2234,9 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
         var confirmedTime = data.bonus && data.bonus.time
           ? fmtNY(new Date(data.bonus.time))
           : fmtNY(new Date());
+        bonusServerReady = true;
         state = { pending: null, claimed: true, amount: confirmedAmount, time: confirmedTime };
+        saveClaimLock(uid, confirmedAmount, confirmedTime);
         save();
         if (amountDisplay) amountDisplay.textContent = fmtMoney(confirmedAmount);
         updateClaimBtn();
@@ -2242,10 +2246,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 
       throw new Error(data.error || ('bonus-claim-failed-' + result.status));
     }).catch(function (err) {
+      bonusServerReady = false;
       if (claimBtn) {
         claimBtn.disabled = false;
         claimBtn.classList.remove('disabled');
-        claimBtn.textContent = 'Claim Now';
+        claimBtn.textContent = 'Try Again';
       }
       console.error('[Welcome Bonus] claim failed:', err);
       try { alert('Bonus claim failed: ' + err.message + '. Please try again.'); } catch (e) {}

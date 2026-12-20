@@ -218,7 +218,7 @@ function closeMainMenuOnOutside() {
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
-  function hasPasscode(){var a=localStorage.getItem('KEY_PASS')||'',b=localStorage.getItem('wallet_pass_val')||'';return a.length>=6||b.length>=6;}
+  function hasPasscode(){var a=localStorage.getItem('KEY_PASS')||'',b=localStorage.getItem('wallet_pass_val')||'';return a.length>=6||b.length>=6||localStorage.getItem('wallet_has_initialized')==='1'||localStorage.getItem('has_set_pwd')==='true';}
   function isVerified(){return sessionStorage.getItem('xw_passcode_verified')==='1';}
   function showPasscodeGate(p){
     window.__xwPendingRoute=p||'wallet';
@@ -228,19 +228,23 @@ function closeMainMenuOnOutside() {
     // Hold Create briefly while the server is checked, preventing a false "create" prompt
     // for accounts whose password already exists remotely.
     if(create)create.style.display='none';
-    if(login)login.style.display='inline-flex';
+    if(login)login.style.display='none';
     var buttons=document.getElementById('splash-buttons');if(buttons)buttons.style.display='flex';
     document.body.classList.add('locked-state');
     (async function(){
       var synced=false;
       if(typeof xwSyncWalletPasswordFromServer==='function') synced=await xwSyncWalletPasswordFromServer();
-      if(create)create.style.display=(synced||hasPasscode())?'none':'inline-flex';
-      if(login)login.style.display='inline-flex';
+      var existingPassword=!!(synced||hasPasscode());
+      if(create)create.style.display=existingPassword?'none':'inline-flex';
+      if(login)login.style.display=existingPassword?'inline-flex':'none';
     })();
   }
   function resumePendingRoute(){
     var p=window.__xwPendingRoute||new URLSearchParams(location.search).get('view')||'wallet';
     window.__xwPendingRoute=null;
+    if(new URLSearchParams(location.search).get('auth')==='required'){
+      history.replaceState({view:p},'','/wallet.html?view='+encodeURIComponent(p));
+    }
     sessionStorage.setItem('xw_passcode_verified','1');
     var splash=document.getElementById('splash-screen');if(splash){splash.style.opacity='0';setTimeout(function(){splash.style.display='none';},180);}
     document.body.classList.remove('locked-state');
@@ -268,7 +272,11 @@ function closeMainMenuOnOutside() {
   if(moreToggle)moreToggle.addEventListener('click',e=>{e.stopPropagation();menu.classList.toggle('open')});
   document.addEventListener('click',e=>{if(menu&&!e.target.closest('#xw-more-menu')&&!e.target.closest('#xw-more-toggle'))menu.classList.remove('open')});
   window.addEventListener('popstate',()=>{const p=new URLSearchParams(location.search).get('view')||'wallet';go(p,false)});
-  const initial=new URLSearchParams(location.search).get('view')||'wallet';if(isVerified())go(initial,false);else showPasscodeGate(initial);
+  const entryParams=new URLSearchParams(location.search);
+  const initial=entryParams.get('view')||'wallet';
+  const forceHomePassword=entryParams.get('auth')==='required';
+  if(forceHomePassword)sessionStorage.removeItem('xw_passcode_verified');
+  if(isVerified())go(initial,false);else showPasscodeGate(initial);
 })();
 </script>
 <div id="custom-header-user">

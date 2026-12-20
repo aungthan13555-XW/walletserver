@@ -1455,7 +1455,7 @@ app.get('/wallet/:uid/bonus', async (req, res) => {
     const tx = await userRef.transaction((current) => {
       current = current && typeof current === 'object' ? current : {};
       const bonus = current.bonus && typeof current.bonus === 'object' ? current.bonus : {};
-      if (bonus.claimed === true) return current;
+      if (bonus.claimed === true || current.welcomeBonusClaimed === true) return current;
       if (Number(bonus.pendingAmount) > 0) return current;
       const pendingAmount = Math.round((10 + Math.random() * 15) * 100) / 100;
       current.bonus = Object.assign({}, bonus, {
@@ -1466,16 +1466,18 @@ app.get('/wallet/:uid/bonus', async (req, res) => {
       });
       return current;
     }, undefined, false);
-    if (!tx.committed || !tx.snapshot || !tx.snapshot.exists()) {
+    const snap = await userRef.once('value');
+    if (!snap.exists()) {
       return res.status(503).json({ ok:false, error:'bonus-prepare-failed' });
     }
-    const user = tx.snapshot.val() || {};
+    const user = snap.val() || {};
     const bonus = user.bonus || {};
+    const claimed = bonus.claimed === true || user.welcomeBonusClaimed === true;
     return res.json({
       ok:true,
-      claimed: bonus.claimed === true,
-      amount: Number(bonus.claimed ? bonus.amount : bonus.pendingAmount) || 0,
-      time: bonus.time || null
+      claimed,
+      amount: Number(claimed ? (bonus.amount || user.welcomeBonusAmount) : bonus.pendingAmount) || 0,
+      time: bonus.time || user.welcomeBonusTime || null
     });
   } catch (e) {
     console.error('GET /wallet/:uid/bonus error', e);
@@ -1498,7 +1500,7 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
     const tx = await userRef.transaction((current) => {
       current = current && typeof current === 'object' ? current : {};
       const bonus = current.bonus && typeof current.bonus === 'object' ? current.bonus : {};
-      if (bonus.claimed === true) {
+      if (bonus.claimed === true || current.welcomeBonusClaimed === true) {
         alreadyClaimed = true;
         resultAmount = Number(bonus.amount) || 0;
         resultTime = Number(bonus.time) || 0;
@@ -1517,15 +1519,33 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
         time:resultTime,
         type:'welcome'
       };
+      current.welcomeBonusClaimed = true;
+      current.welcomeBonusAmount = resultAmount;
+      current.welcomeBonusTime = resultTime;
       return current;
     }, undefined, false);
     if (!tx.committed || !tx.snapshot || !tx.snapshot.exists()) {
+      const latestSnap = await userRef.once('value');
+      const latestUser = latestSnap.exists() ? (latestSnap.val() || {}) : {};
+      const latestBonus = latestUser.bonus || {};
+      if (latestBonus.claimed === true || latestUser.welcomeBonusClaimed === true) {
+        return res.json({
+          ok:false,
+          error:'already-claimed',
+          balance:safeNumber(latestUser.balance, 0),
+          bonus:{
+            claimed:true,
+            amount:Number(latestBonus.amount || latestUser.welcomeBonusAmount) || 0,
+            time:latestBonus.time || latestUser.welcomeBonusTime || now()
+          }
+        });
+      }
       return res.status(409).json({ ok:false, error:'bonus-not-prepared' });
     }
     const user = tx.snapshot.val() || {};
     const bonus = user.bonus || {};
-    const amount = Number(bonus.amount || bonus.pendingAmount || resultAmount) || 0;
-    if (bonus.claimed !== true) {
+    const amount = Number(bonus.amount || user.welcomeBonusAmount || bonus.pendingAmount || resultAmount) || 0;
+    if (bonus.claimed !== true && user.welcomeBonusClaimed !== true) {
       return res.status(409).json({ ok:false, error:'bonus-not-prepared' });
     }
     if (alreadyClaimed) {
@@ -1533,7 +1553,7 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
         ok:false,
         error:'already-claimed',
         balance:safeNumber(user.balance, 0),
-        bonus:{claimed:true, amount, time:bonus.time || resultTime}
+        bonus:{claimed:true, amount, time:bonus.time || user.welcomeBonusTime || resultTime}
       });
     }
     try {

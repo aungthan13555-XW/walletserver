@@ -145,7 +145,7 @@ function buildCards(coinList) {
     card.id = 'card-' + coin.id;
     card.onclick = (e) => {
       if (e.target.classList.contains('buy-btn')) return;
-      window.open('/wallet.html?view=trade', '_blank');
+      window.open('/wallet.html?view=trade&auth=required', '_blank');
     };
     card.innerHTML = `
       <div class="card-top">
@@ -165,7 +165,7 @@ function buildCards(coinList) {
           <span class="price-unit">USD</span>
           <span class="change" id="change-${coin.id}">--</span>
         </div>
-        <button class="buy-btn" onclick="event.stopPropagation();window.open('/wallet.html?view=trade','_blank')">Buy</button>
+        <button class="buy-btn" onclick="event.stopPropagation();window.open('/wallet.html?view=trade&auth=required','_blank')">Buy</button>
       </div>
     `;
     container.appendChild(card);
