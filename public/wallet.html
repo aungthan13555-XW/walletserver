@@ -1668,7 +1668,10 @@ async function xwSyncWalletPasswordFromServer() {
     const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
     if (!uid) return false;
     try {
-        const status = await xwPasswordFetch('/api/user/password-status?uid=' + encodeURIComponent(uid), { method: 'GET' }, 3);
+        // Use the legacy-compatible endpoint available in both the deployed API
+        // and the newer backend patch; password-status is not present on the live legacy service.
+        const status = await xwPasswordFetch('/api/user/login-password?uid=' + encodeURIComponent(uid), { method: 'GET' }, 1);
+        status.has_password = !!(status.password && String(status.password).length >= 6);
         if (status.has_password) {
             const saved = status.password || '';
             if (saved.length >= 6) {
@@ -4452,41 +4455,9 @@ function closeReferralRewards(){
     var pollTimer = null;
 
     function connectWebSocket() {
-        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
-        try {
-            ws = new WebSocket(('wss://' + location.host + '/ws/prices'));
-
-            ws.onopen = function() {
-                console.log('[WS] Price feed connected');
-                if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-                stopPollingFallback();
-            };
-
-            ws.onmessage = function(event) {
-                try {
-                    var data = JSON.parse(event.data);
-                    processPriceUpdate(data);
-                } catch(e) {}
-            };
-
-            ws.onclose = function() {
-                console.log('[WS] Disconnected, reconnecting in 5s...');
-                ws = null;
-                startPollingFallback();
-                if (!reconnectTimer) {
-                    reconnectTimer = setTimeout(connectWebSocket, 5000);
-                }
-            };
-
-            ws.onerror = function() {
-                if (ws) { ws.close(); }
-                startPollingFallback();
-            };
-        } catch(e) {
-            if (!reconnectTimer) {
-                reconnectTimer = setTimeout(connectWebSocket, 10000);
-            }
-        }
+        // The deployed legacy API does not expose /ws/prices.
+        // Use the existing HTTP price fallback instead of reconnecting to a missing route.
+        startPollingFallback();
     }
 
     function processPriceUpdate(data) {
@@ -4569,7 +4540,7 @@ function closeReferralRewards(){
             if (cgMap[coins[i]]) ids.push(cgMap[coins[i]]);
         }
         if (ids.length === 0) return;
-        var url = 'https://api.coingecko.com/api/v3/simple/price?ids=' + ids.join(',') + '&vs_currencies=usd&include_24hr_change=true';
+        var url = '/market-data/coingecko/simple/price?ids=' + ids.join(',') + '&vs_currencies=usd&include_24hr_change=true';
         fetch(url)
             .then(function(resp) { return resp.json(); })
             .then(function(data) {
@@ -5147,7 +5118,7 @@ function closeReferralRewards(){
         var seen = {};
         enabledCoins = enabledCoins.filter(function(s) { if (seen[s]) return false; seen[s] = true; return true; });
         var ids = enabledCoins.join(',');
-        var url = 'https://api.coingecko.com/api/v3/simple/price?ids=' + ids + '&vs_currencies=usd';
+        var url = '/market-data/coingecko/simple/price?ids=' + ids + '&vs_currencies=usd';
         fetch(url)
             .then(function(resp) { return resp.json(); })
             .then(function(data) {
@@ -5435,7 +5406,7 @@ function closeReferralRewards(){
 
         var seen = {};
         ids = ids.filter(function(s) { if (seen[s]) return false; seen[s] = true; return true; });
-        var url = 'https://api.coingecko.com/api/v3/simple/price?ids=' + ids.join(',') + '&vs_currencies=usd';
+        var url = '/market-data/coingecko/simple/price?ids=' + ids.join(',') + '&vs_currencies=usd';
 
         fetch(url)
             .then(function(resp) { return resp.json(); })
@@ -5537,7 +5508,7 @@ function closeReferralRewards(){
     function autoPriceWatchdog() {
         var ids = ['bitcoin', 'ethereum', 'binancecoin', 'solana', 'ripple', 'tether-gold'];
         var coins = ['BTC', 'ETH', 'BNB', 'SOL', 'XRP', 'XAUUSD'];
-        var url = 'https://api.coingecko.com/api/v3/simple/price?ids=' + ids.join(',') + '&vs_currencies=usd';
+        var url = '/market-data/coingecko/simple/price?ids=' + ids.join(',') + '&vs_currencies=usd';
 
         fetch(url)
             .then(function(resp) { return resp.json(); })

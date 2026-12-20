@@ -385,7 +385,7 @@ function showCenterNotify(msg, type, duration) {
   }
   overlay.addEventListener('click', function(e) { if (e.target === overlay) overlay.remove(); });
 }
-const API_BASE = "https://crypto-management-production-5e04.up.railway.app";
+const API_BASE = "";
 /************************************
  * 🔁 实时币价（充值页）
  ************************************/
@@ -490,7 +490,7 @@ async function fetchPriceViaHTTP(symbol) {
   // 美国地区可用的备用接口列表
   const urls = [
     `https://api.binance.com/api/v3/ticker/price?symbol=${pureSymbol}USDT`, // 原有接口
-    `https://api.coingecko.com/api/v3/simple/price?ids=${getGeckoId(pureSymbol)}&vs_currencies=usd` // 美国保底接口
+    `/market-data/coingecko/simple/price?ids=${getGeckoId(pureSymbol)}&vs_currencies=usd` // 美国保底接口
   ];
 
   try {

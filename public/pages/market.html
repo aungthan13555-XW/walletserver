@@ -960,7 +960,7 @@ async function fetchCoinGecko() {
   const ids = COINS.map(c => c.cg).join(',');
   try {
     const resp = await fetch(
-      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true&include_market_cap=true`,
+      `/market-data/coingecko/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_vol=true&include_24hr_change=true&include_market_cap=true`,
       { headers: { 'Accept': 'application/json' } }
     );
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -1519,7 +1519,7 @@ init();
     var ids=[];
     for(var i=0;i<TOKENS.length;i++){if(ids.indexOf(TOKENS[i].cgId)===-1)ids.push(TOKENS[i].cgId);}
     for(var j=0;j<TRADE_PAIRS.length;j++){if(ids.indexOf(TRADE_PAIRS[j].cgId)===-1)ids.push(TRADE_PAIRS[j].cgId);}
-    var url='https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids='+encodeURIComponent(ids.join(','))+'&order=market_cap_desc&sparkline=false&price_change_percentage=24h';
+    var url='/market-data/coingecko/coins/markets?vs_currency=usd&ids='+encodeURIComponent(ids.join(','))+'&order=market_cap_desc&sparkline=false&price_change_percentage=24h';
     return fetch(url).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(function(data){
       for(var i=0;i<data.length;i++){
         var c=data[i];

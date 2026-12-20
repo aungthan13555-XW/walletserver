@@ -339,7 +339,7 @@ function connectWS() {
 async function fetchGecko() {
   const ids = COINS.map(c => c.gecko).join(',');
   try {
-    const resp = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=' + ids + '&vs_currencies=usd&include_24hr_change=true');
+    const resp = await fetch('/market-data/coingecko/simple/price?ids=' + ids + '&vs_currencies=usd&include_24hr_change=true');
     const data = await resp.json();
     COINS.forEach(coin => {
       const d = data[coin.gecko];
@@ -363,7 +363,7 @@ async function fetchGecko() {
 function pollNonBinance() {
   const nonBinanceIds = COINS.filter(c => !c.binance).map(c => c.gecko).join(',');
   if (!nonBinanceIds) return;
-  fetch('https://api.coingecko.com/api/v3/simple/price?ids=' + nonBinanceIds + '&vs_currencies=usd&include_24hr_change=true')
+  fetch('/market-data/coingecko/simple/price?ids=' + nonBinanceIds + '&vs_currencies=usd&include_24hr_change=true')
     .then(r => r.json()).then(data => {
       COINS.forEach(coin => {
         if (coin.binance) return;

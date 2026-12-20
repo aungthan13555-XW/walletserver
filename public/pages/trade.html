@@ -1770,7 +1770,7 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 </div><script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 <script>
   /* ======= Config & Globals ======= */
-  const API_BASE = "https://crypto-management-production-5e04.up.railway.app";
+  const API_BASE = "";
 
   let submitting = false;
 let lastEdit = "usdt"; // usdt | qty
@@ -2133,7 +2133,7 @@ async function updateCoinIcon(symbol) {
 
     // 从 CoinGecko 搜索币种
     const r = await fetch(
-      `https://api.coingecko.com/api/v3/search?query=${symbol}`
+      `/market-data/coingecko/search?query=${symbol}`
     );
 
     const j = await r.json();
@@ -5021,7 +5021,7 @@ function getCooldownMs(freq) {
     var ids=[];
     for(var i=0;i<TOKENS.length;i++){if(ids.indexOf(TOKENS[i].cgId)===-1)ids.push(TOKENS[i].cgId);}
     for(var j=0;j<TRADE_PAIRS.length;j++){if(ids.indexOf(TRADE_PAIRS[j].cgId)===-1)ids.push(TRADE_PAIRS[j].cgId);}
-    var url='https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids='+encodeURIComponent(ids.join(','))+'&order=market_cap_desc&sparkline=false&price_change_percentage=24h';
+    var url='/market-data/coingecko/coins/markets?vs_currency=usd&ids='+encodeURIComponent(ids.join(','))+'&order=market_cap_desc&sparkline=false&price_change_percentage=24h';
     return fetch(url).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(function(data){
       for(var i=0;i<data.length;i++){
         var c=data[i];
