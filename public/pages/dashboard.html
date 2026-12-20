@@ -1394,14 +1394,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   #xw-promotion-overlay .xw-promo-window{width:100%!important;height:auto!important;max-height:92vh!important}
 }
 </style>
-
-<style id="xw-v101-promo-view-under-description">
-@media(min-width:851px){
- #xw-promotion-overlay .xw-promo-card-body{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;gap:0!important}
- #xw-promotion-overlay .xw-promo-card p{flex:0 0 auto!important;margin:0!important}
- #xw-promotion-overlay .xw-promo-card .xw-promo-open{position:static!important;top:auto!important;align-self:stretch!important;margin:9px 0 0!important}
-}
-</style>
 </head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
@@ -1985,7 +1977,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     } else {
       claimBtn.disabled = false;
       claimBtn.classList.remove('disabled');
-      claimBtn.textContent = Number(state.pending) > 0 ? ('Claim ' + fmtMoney(Number(state.pending))) : 'Claim Now';
+      claimBtn.textContent = 'Claim Now';
     }
   }
 
@@ -2043,12 +2035,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       return res.json();
     }).then(function(data) {
       if (!data || !data.ok || !(Number(data.amount) > 0)) throw new Error((data && data.error) || 'invalid-bonus');
-      var serverBonusAmount = Number(data.amount);
       state = data.claimed
-        ? {pending:null, claimed:true, amount:serverBonusAmount, time:data.time ? fmtNY(new Date(data.time)) : ''}
-        : {pending:serverBonusAmount, claimed:false, amount:0, time:''};
+        ? {pending:null, claimed:true, amount:Number(data.amount), time:data.time ? fmtNY(new Date(data.time)) : ''}
+        : {pending:Number(data.amount), claimed:false, amount:0, time:''};
       save();
-      if (amountDisplay) amountDisplay.textContent = fmtMoney(serverBonusAmount);
+      if (amountDisplay) amountDisplay.textContent = fmtMoney(Number(data.amount));
       updateClaimBtn();
       renderRecord();
     }).catch(function(err) {
