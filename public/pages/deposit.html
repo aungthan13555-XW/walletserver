@@ -330,8 +330,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 <!-- 插入以下这行 -->
 <div id="calcLoadingHint">🤖 Please wait 2-3 seconds, calculating currency amount...</div>
 <input id="currencyInput" min="0" placeholder="0.000000" readonly="" step="0.00000001" type="number"/>
-<div id="usdtDisplay">USDT: 0.00</div>
-<div id="totalDisplay">Total: 0.00 USDT</div>
 <label for="walletAddressInput">Wallet Address</label>
 <input id="walletAddressInput" placeholder="Enter your wallet address" type="text"/>
 <label for="uploadFile" id="uploadLabel">Upload Screenshot</label>
@@ -841,17 +839,10 @@ document.addEventListener('click',(e)=>{ const cd=document.getElementById('coinD
 
 const amountInput = document.getElementById('amountInput');   // USDT
 const currencyInput = document.getElementById('currencyInput'); // 币数量
-const usdtDisplay = document.getElementById('usdtDisplay');
-const totalDisplay=document.getElementById('totalDisplay');
-
 function updateUSDT(){
-  const usdt = parseFloat(amountInput.value) || 0;
-
-  usdtDisplay.textContent = `USDT: ${usdt.toFixed(6)}`;
-
-  // ✅ 不再有任何奖励逻辑
-  totalDisplay.textContent =
-    `Total: ${usdt.toFixed(6)} USDT`;
+  // Amount values remain available to the existing conversion and order logic.
+  // The redundant USDT/Total display rows are intentionally removed from the UI.
+  return parseFloat(amountInput.value) || 0;
 }
 
 // ===== 双向同步（新增，不影响原逻辑）=====
@@ -998,37 +989,15 @@ const payload = {
 };
 
 /* 📜 保存充值记录（只存一条，也支持多条） */
-const totalUSDT = document
-  .getElementById("totalDisplay")
-  .textContent
-  .replace("Total:", "")
-  .replace("USDT", "")
-  .trim();
-
 let rechargeHistory = JSON.parse(
   localStorage.getItem("recharge_history") || "[]"
 );
 
-// ✅ 和提款一样：先算好，再存
+// Use the actual input values; do not depend on the removed display rows.
 const currencyEl = document.getElementById('currencyInput');
 const amountValue = parseFloat(currencyEl?.value || 0);
-
-// ✅ 从 updateUSDT 已显示的 USDT 里读取
-const estimateValue = parseFloat(
-  document.getElementById('usdtDisplay')
-    .textContent
-    .replace('USDT:', '')
-    .trim()
-) || 0;
-
-// ✅ 从 updateUSDT 已显示的 Total 里读取
-const totalValue = parseFloat(
-  document.getElementById('totalDisplay')
-    .textContent
-    .replace('Total:', '')
-    .replace('USDT', '')
-    .trim()
-) || estimateValue;
+const estimateValue = Number(usdtAmount) || 0;
+const totalValue = estimateValue;
 
 rechargeHistory.unshift({
   orderId,
@@ -1278,3 +1247,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </body></html>
+<style id="xw-deposit-dark-field-surface-final">
+.app-container>.container{background:transparent!important}
+.app-container>.container .select-box,
+.app-container>.container input:not([type="file"]),
+.app-container>.container select{background:#080f20!important;color:#eef5ff!important}
+#uploadedImage{background:#080f20!important}
+</style>

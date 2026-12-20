@@ -225,7 +225,8 @@ function closeMainMenuOnOutside() {
   function showPasscodeGate(p){
     window.__xwPendingRoute=p||'wallet';
     var splash=document.getElementById('splash-screen');
-    if(splash){splash.style.display='flex';splash.style.opacity='1';}
+    if(splash){splash.style.display='flex';splash.style.opacity='1';splash.style.visibility='visible';splash.style.zIndex='2147483647';}
+    if(frame){frame.style.visibility='hidden';frame.setAttribute('aria-hidden','true');}
     var create=document.getElementById('btn-create-wallet'),login=document.getElementById('btn-login-wallet');
     // Hold Create briefly while the server is checked, preventing a false "create" prompt
     // for accounts whose password already exists remotely.
@@ -253,6 +254,7 @@ function closeMainMenuOnOutside() {
     go(p,false);
   }
   window.__xwResumePendingRoute=resumePendingRoute;
+  window.__xwShowPasscodeGate=showPasscodeGate;
   window.__xwNavigate=go;
   function go(p,writeHistory=true){
     if(typeof window.xwCloseRoulette==='function') window.xwCloseRoulette();
@@ -261,6 +263,7 @@ function closeMainMenuOnOutside() {
       if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
       showPasscodeGate(p);return;
     }
+    if(frame){frame.style.visibility='visible';frame.removeAttribute('aria-hidden');}
     var requestedAsset=p==='market'?(new URLSearchParams(location.search).get('asset')||''):'';
     var next=routes[p]+(requestedAsset?'?asset='+encodeURIComponent(requestedAsset):'');
     if(frame.getAttribute('src')!==next)frame.src=next;
@@ -6164,23 +6167,34 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
 (function(){
   window.backToWalletLoginGate=function(){
     if(typeof lockUntil!=="undefined" && Date.now()<lockUntil) return;
+    try{sessionStorage.removeItem("xw_passcode_verified");}catch(e){}
     var lock=document.getElementById("lock-screen-ui");
-    var splash=document.getElementById("splash-screen");
-    var buttons=document.getElementById("splash-buttons");
     if(lock) lock.style.display="none";
+    var splash=document.getElementById("splash-screen");
     if(splash){
       splash.style.display="flex";
       splash.style.opacity="1";
       splash.style.visibility="visible";
-      splash.style.zIndex="2147483000";
+      splash.style.zIndex="2147483647";
+      splash.style.pointerEvents="auto";
     }
-    if(buttons) buttons.style.display="flex";
+    var frame=document.getElementById("xw-app-frame");
+    if(frame){frame.style.visibility="hidden";frame.setAttribute("aria-hidden","true");}
     document.body.classList.add("locked-state");
     document.body.style.overflow="hidden";
     if(typeof hideGlobalUI==="function") hideGlobalUI();
-    var input=document.querySelectorAll("#lock-screen-ui .dot");
-    input.forEach(function(dot){dot.classList.remove("filled");});
-    try{sessionStorage.removeItem("xw_passcode_verified");}catch(e){}
+    var buttons=document.getElementById("splash-buttons");
+    if(buttons) buttons.style.display="flex";
+    document.querySelectorAll("#lock-screen-ui .dot").forEach(function(dot){dot.classList.remove("filled");});
+    var current=new URLSearchParams(location.search).get("view")||"wallet";
+    if(typeof window.__xwShowPasscodeGate==="function"){
+      window.__xwShowPasscodeGate(current);
+    }else{
+      var create=document.getElementById("btn-create-wallet"),login=document.getElementById("btn-login-wallet");
+      if(create)create.style.display="none";
+      if(login)login.style.display="inline-flex";
+    }
+    if(history.replaceState) history.replaceState({view:current}, "", "/wallet.html?view="+encodeURIComponent(current));
   };
 })();
 </script></body>

@@ -1662,7 +1662,7 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 <hr class="section-divider"/>
 <div class="orderbook-container">
 <div class="header">
-<div class="coin-icon" id="coinIcon"><img alt="" id="coinImg" src=""/></div>
+<div class="coin-icon" id="marketCoinIconWrap"><img alt="" id="coinImg" src=""/></div>
 <span class="pair-name" id="pairName">BTC/USDT</span>
 <span class="header-price down" id="headerPrice">--</span>
 <span class="header-usd" id="headerUSD">--</span>
@@ -2141,35 +2141,55 @@ async function fetchPriceREST(sym) {
       if (!live[sym] || live[sym] === 0) startRestPoll(sym);
     }
   }
+let coinLogoRequestId = 0;
 async function updateCoinIcon(symbol) {
-  const icon = document.getElementById("coinIcon");
+  const icon = document.querySelector('.coin-select-wrap #coinIcon');
   if (!icon) return;
-  const key = String(symbol || "").toUpperCase();
-  const logoMap = {
-    BTC:"btc", ETH:"eth", BNB:"bnb", SOL:"sol", XRP:"xrp",
-    ADA:"ada", DOGE:"doge", TRX:"trx", DOT:"dot", MATIC:"matic",
-    AVAX:"avax", USDT:"usdt", USDC:"usdc", DAI:"dai"
+  const key = String(symbol || '').trim().toUpperCase();
+  const requestId = ++coinLogoRequestId;
+  const fallbackSlugs = {
+    BTC:'btc', ETH:'eth', BNB:'bnb', SOL:'sol', XRP:'xrp',
+    ADA:'ada', DOGE:'doge', TRX:'trx', DOT:'dot', MATIC:'matic',
+    AVAX:'avax', USDT:'usdt', USDC:'usdc', DAI:'dai'
   };
-  if (key === "XAUUSD") {
-    icon.src = "https://cdn-icons-png.freepik.com/512/8107/8107835.png";
-    icon.alt = "Gold";
+  const showSource = (url, alt) => {
+    if (requestId !== coinLogoRequestId) return;
+    icon.alt = alt || key;
+    icon.onload = () => { if (requestId === coinLogoRequestId) icon.style.visibility = 'visible'; };
+    icon.onerror = () => { if (requestId === coinLogoRequestId) icon.style.visibility = 'hidden'; };
+    icon.style.visibility = 'hidden';
+    icon.src = url;
+  };
+  if (!key) { icon.style.visibility = 'hidden'; icon.removeAttribute('src'); return; }
+  if (key === 'XAUUSD') {
+    showSource('https://cdn-icons-png.freepik.com/512/8107/8107835.png', 'Gold');
     return;
   }
-  const logo = logoMap[key];
-  if (logo) {
-    icon.alt = key;
-    icon.src = `https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/${logo}.svg`;
-    return;
-  }
-  // Unknown symbols: ask CoinGecko, but never display the Bitcoin logo as a misleading fallback.
-  icon.alt = key;
+
+  // Fetch the selected asset's own CoinGecko logo first; the dropdown selection
+  // must never inherit the previous coin's (or a hard-coded BTC) image.
   try {
-    const r = await fetch(`/market-data/coingecko/search?query=${encodeURIComponent(key)}`);
-    const j = await r.json();
-    const coin = (j.coins || []).find(c => String(c.symbol || "").toLowerCase() === key.toLowerCase());
-    if (coin && coin.large) { icon.src = coin.large; return; }
-  } catch(e) {}
-  icon.removeAttribute("src");
+    const response = await fetch(`/market-data/coingecko/search?query=${encodeURIComponent(key)}`);
+    if (!response.ok) throw new Error('Logo lookup failed');
+    const data = await response.json();
+    if (requestId !== coinLogoRequestId) return;
+    const match = (data.coins || []).find(c => String(c.symbol || '').toUpperCase() === key);
+    if (match && match.large) {
+      showSource(match.large, key);
+      return;
+    }
+  } catch (e) {}
+
+  // Known-token fallback uses the selected token's own logo, never BTC for all coins.
+  const slug = fallbackSlugs[key];
+  if (slug) {
+    showSource(`https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/${slug}.svg`, key);
+    return;
+  }
+  if (requestId === coinLogoRequestId) {
+    icon.removeAttribute('src');
+    icon.style.visibility = 'hidden';
+  }
 }
 
   /* ======= UI Setup ======= */
@@ -2191,6 +2211,9 @@ amtCurEl.value = "USDT";
       updateCoinIcon(savedCoin);
       ensureSymbolPrice(savedCoin);
       document.getElementById("coinQtyLabel").innerText = `Amount (${savedCoin})`;
+    }
+    else {
+      updateCoinIcon(curEl.value);
     }
 
     document.getElementById("buyBtn").onclick = () => setType("buy");

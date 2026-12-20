@@ -1040,6 +1040,14 @@ function showWithdrawHistory(){
 }
 function renderWithdrawHistoryPage(){
   const box=document.getElementById("historyBox");
+  if(box){
+    box.style.setProperty("display","block","important");
+    box.style.setProperty("box-sizing","border-box","important");
+    box.style.setProperty("width","min(100%, 760px)","important");
+    box.style.setProperty("max-width","760px","important");
+    box.style.setProperty("margin-left","auto","important");
+    box.style.setProperty("margin-right","auto","important");
+  }
   const list=JSON.parse(localStorage.getItem("withdraw_history")||"[]");
   const sorted=list.slice().sort((a,b)=>new Date(b.createdAt||b.time||b.time_us||0).getTime()-new Date(a.createdAt||a.time||a.time_us||0).getTime());
   const pages=Math.max(1,Math.ceil(sorted.length/5));
@@ -1290,7 +1298,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 <style id="xw-withdraw-record-width-match-deposit">
-#historyBox{display:none;box-sizing:border-box;width:100%!important;max-width:760px!important;margin:10px auto 0!important;padding:10px 0!important}
+#historyBox{display:none;position:relative!important;box-sizing:border-box!important;width:min(100%,760px)!important;max-width:760px!important;margin:10px auto 0!important;padding:10px 0!important;left:auto!important;right:auto!important}
 #historyBox .xw-order-card{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:8px 0!important}
-#historyBox .xw-pagination{width:100%!important;max-width:100%!important}
+#historyBox .xw-pagination{display:flex!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;justify-content:center!important;gap:12px!important}
+@media(max-width:780px){#historyBox{width:100%!important;max-width:100%!important}}
 </style></body></html>
