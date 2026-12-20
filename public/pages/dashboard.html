@@ -2139,13 +2139,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     return uid;
   }
 
-  /* 本地叠加余额：宿主 + 全部同源 iframe 内的余额元素（兜底 & 组件内同步） */
-  function applyLocalBonus(amount) {
+  /* 余额以服务器返回值为准，避免 SSE 与前端本地叠加造成显示重复 */
+  function syncServerBalance(balance) {
+    var value = Number(balance);
+    if (!Number.isFinite(value)) return;
     var list = findBalanceEls();
     for (var i = 0; i < list.length; i++) {
-      var el = list[i];
-      var cur = parseFloat((el.textContent || '').replace(/[^0-9.]/g, '')) || 0;
-      el.textContent = fmtMoney(cur + amount);
+      list[i].textContent = fmtMoney(value);
     }
   }
 
@@ -2176,7 +2176,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       claimBtn.disabled = true;
       claimBtn.classList.add('disabled');
       claimBtn.textContent = 'Processing...';
-      claimBtn.setAttribute('aria-busy', 'true');
     }
 
     fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
@@ -2201,7 +2200,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
         if (!(confirmedAmount > 0) && data.error !== 'already-claimed') confirmedAmount = pendingAmount;
         if (!(confirmedAmount > 0)) throw new Error('The server did not return the confirmed bonus amount.');
 
-        if (data.ok === true) applyLocalBonus(confirmedAmount);
+        if (data.ok === true && data.balance !== undefined) syncServerBalance(data.balance);
         var confirmedTime = data.bonus && data.bonus.time
           ? fmtNY(new Date(data.bonus.time))
           : fmtNY(new Date());
@@ -2226,7 +2225,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       try { alert('Bonus claim failed: ' + err.message + '. Please try again.'); } catch (e) {}
     }).finally(function () {
       claiming = false;
-      if (claimBtn) claimBtn.removeAttribute('aria-busy');
     });
   }
 
