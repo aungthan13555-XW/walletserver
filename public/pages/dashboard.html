@@ -1942,28 +1942,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
   }
 
-  function claimLockKey(uid) {
-    return 'xwallet_welcome_bonus_claimed:' + String(uid || '');
-  }
-
-  function readClaimLock(uid) {
-    try {
-      var raw = localStorage.getItem(claimLockKey(uid));
-      if (!raw) return null;
-      var saved = JSON.parse(raw);
-      return saved && Number(saved.amount) > 0 ? saved : null;
-    } catch (e) { return null; }
-  }
-
-  function saveClaimLock(uid, amount, time) {
-    try {
-      localStorage.setItem(claimLockKey(uid), JSON.stringify({
-        claimed: true,
-        amount: Number(amount) || 0,
-        time: String(time || '')
-      }));
-    } catch (e) {}
-  }
 
   function fmtMoney(n) {
     return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2064,13 +2042,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       }
 
       bonusServerReady = true;
-      var localClaimLock = readClaimLock(uid);
-      if (localClaimLock && data.claimed !== true) {
-        state = { pending: null, claimed: true, amount: Number(localClaimLock.amount), time: localClaimLock.time || '' };
-        save();
-        showBonusState(state.amount);
-        return;
-      }
       var serverBonusAmount = Number(data.amount);
       if (!(serverBonusAmount > 0) || !Number.isFinite(serverBonusAmount)) {
         if (data.claimed === true && Number(data.amount) === 0) {
@@ -2087,7 +2058,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       state = data.claimed === true
         ? { pending: null, claimed: true, amount: serverBonusAmount, time: data.time ? fmtNY(new Date(data.time)) : '' }
         : { pending: serverBonusAmount, claimed: false, amount: 0, time: '' };
-      if (state.claimed) saveClaimLock(uid, state.amount, state.time);
       save();
       showBonusState(serverBonusAmount);
     }).catch(function (err) {
@@ -2236,7 +2206,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
           : fmtNY(new Date());
         bonusServerReady = true;
         state = { pending: null, claimed: true, amount: confirmedAmount, time: confirmedTime };
-        saveClaimLock(uid, confirmedAmount, confirmedTime);
         save();
         if (amountDisplay) amountDisplay.textContent = fmtMoney(confirmedAmount);
         updateClaimBtn();
