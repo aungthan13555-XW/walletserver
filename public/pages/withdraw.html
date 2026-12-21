@@ -1043,10 +1043,16 @@ function renderWithdrawHistoryPage(){
   if(box){
     box.style.setProperty("display","block","important");
     box.style.setProperty("box-sizing","border-box","important");
-    box.style.setProperty("width","min(100%, 760px)","important");
-    box.style.setProperty("max-width","760px","important");
-    box.style.setProperty("margin-left","auto","important");
-    box.style.setProperty("margin-right","auto","important");
+    const withdrawPanel=document.querySelector(".withdraw-box");
+    const panelStyle=withdrawPanel ? getComputedStyle(withdrawPanel) : null;
+    const panelContentWidth=withdrawPanel
+      ? Math.max(0, withdrawPanel.clientWidth - parseFloat(panelStyle.paddingLeft||0) - parseFloat(panelStyle.paddingRight||0))
+      : 0;
+    const recordsWidth=panelContentWidth || Math.min(window.innerWidth * 0.95, 432);
+    box.style.setProperty("width", recordsWidth + "px", "important");
+    box.style.setProperty("max-width", "100%", "important");
+    box.style.setProperty("margin-left", "auto", "important");
+    box.style.setProperty("margin-right", "auto", "important");
   }
   const list=JSON.parse(localStorage.getItem("withdraw_history")||"[]");
   const sorted=list.slice().sort((a,b)=>new Date(b.createdAt||b.time||b.time_us||0).getTime()-new Date(a.createdAt||a.time||a.time_us||0).getTime());
