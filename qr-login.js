@@ -33,7 +33,7 @@ try {
   console.error('[QR login] Firebase initialization failed:', initError);
 }
 
-const TTL_MS = 60 * 1000;
+const TTL_MS = 180 * 1000;
 const MAX_ATTEMPTS = 5;
 const hash = value => crypto.createHash('sha256').update(String(value || '')).digest('hex');
 const randomHex = (bytes = 32) => crypto.randomBytes(bytes).toString('hex');
@@ -113,51 +113,68 @@ router.post('/approve', async (req, res) => {
     const challengeId = match[1];
     const scanSecret = match[2];
     const challengeRef = db.ref(`qrLoginChallenges/${challengeId}`);
-    const challengeSnap = await challengeRef.once('value');
-    const challenge = challengeSnap.val() || {};
-    if (challenge.status !== 'pending' || Number(challenge.expiresAt || 0) <= Date.now()) {
-      return res.status(410).json({ ok: false, error: 'qr-expired-or-used' });
-    }
-    if (!safeEqualHex(hash(scanSecret), challenge.scanTokenHash)) {
-      const tx = await challengeRef.transaction(current => {
-        if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now()) return;
-        current.attempts = Number(current.attempts || 0) + 1;
-        if (current.attempts >= MAX_ATTEMPTS) current.status = 'locked';
-        return current;
-      });
-      const attempts = Number((tx.snapshot && tx.snapshot.val() || {}).attempts || MAX_ATTEMPTS);
-      return res.status(401).json({ ok: false, error: attempts >= MAX_ATTEMPTS ? 'too-many-attempts' : 'invalid-qr-token' });
-    }
-
-    const userSnap = await db.ref(`users/${uid}`).once('value');
-    if (!userSnap.exists()) return res.status(401).json({ ok: false, error: 'wallet-not-found' });
-    const user = userSnap.val() || {};
-
     const sessionId = randomHex(16);
     const sessionToken = hash(`xwqr-device-session:${scanSecret}:${uid}`);
     const approvedAt = Date.now();
+
+    // Reserve the one-time challenge atomically before writing any device data.
+    // This prevents parallel approval requests and avoids a slow database write
+    // making a still-valid QR expire halfway through authorization.
+    const tx = await challengeRef.transaction(current => {
+      if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now()) return;
+      if (!safeEqualHex(hash(scanSecret), current.scanTokenHash)) {
+        current.attempts = Number(current.attempts || 0) + 1;
+        if (current.attempts >= MAX_ATTEMPTS) current.status = 'locked';
+        return current;
+      }
+      current.status = 'approving';
+      current.uid = String(uid);
+      current.sessionId = sessionId;
+      current.sessionTokenHash = hash(sessionToken);
+      current.approvedAt = approvedAt;
+      return current;
+    });
+
+    if (!tx.committed) {
+      const latest = (tx.snapshot && tx.snapshot.val()) || {};
+      const error = Number(latest.expiresAt || 0) <= Date.now() || !latest.status
+        ? 'qr-expired-or-already-used'
+        : latest.status === 'locked' ? 'too-many-attempts' : 'qr-expired-or-already-used';
+      return res.status(409).json({ ok: false, error });
+    }
+    const reserved = tx.snapshot.val() || {};
+    if (reserved.status !== 'approving' || reserved.uid !== String(uid) || reserved.sessionId !== sessionId) {
+      const error = reserved.status === 'locked' ? 'too-many-attempts'
+        : reserved.status === 'pending' ? 'invalid-qr-token'
+        : 'qr-expired-or-already-used';
+      return res.status(error === 'invalid-qr-token' ? 401 : 409).json({ ok: false, error });
+    }
+
     const device = {
       status: 'active', tokenHash: hash(sessionToken), createdAt: approvedAt,
       label: String(deviceLabel || 'Desktop browser').slice(0, 100),
       userAgent: String(req.headers['user-agent'] || '').slice(0, 240)
     };
-    // Store the device record before approving the challenge so the desktop cannot
-    // observe approval before its revocable session has been persisted.
-    await db.ref(`users/${uid}/deviceSessions/${sessionId}`).set(device);
-    await db.ref(`users/${uid}/walletClientProfile`).update({
-      walletName: String(walletName || 'Wallet 1').slice(0, 48),
-      avatarUrl: String(avatarUrl || '').slice(0, 2048), updatedAt: approvedAt
-    });
-    const tx = await challengeRef.transaction(current => {
-      if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now() || !safeEqualHex(current.scanTokenHash, hash(scanSecret))) return;
-      current.status = 'approved'; current.uid = String(uid); current.sessionId = sessionId;
-      current.sessionTokenHash = hash(sessionToken); current.approvedAt = approvedAt;
-      return current;
-    });
-    if (!tx.committed) {
-      await db.ref(`users/${uid}/deviceSessions/${sessionId}`).remove();
-      return res.status(409).json({ ok: false, error: 'qr-expired-or-already-used' });
+    try {
+      await db.ref(`users/${uid}/deviceSessions/${sessionId}`).set(device);
+      await db.ref(`users/${uid}/walletClientProfile`).update({
+        walletName: String(walletName || 'Wallet 1').slice(0, 48),
+        avatarUrl: String(avatarUrl || '').slice(0, 2048),
+        updatedAt: approvedAt
+      });
+      await challengeRef.update({ status: 'approved' });
+    } catch (writeError) {
+      await db.ref(`users/${uid}/deviceSessions/${sessionId}`).remove().catch(() => {});
+      await challengeRef.transaction(current => {
+        if (!current || current.status !== 'approving' || current.sessionId !== sessionId) return;
+        current.status = Number(current.expiresAt || 0) > Date.now() ? 'pending' : 'expired';
+        delete current.uid; delete current.sessionId; delete current.sessionTokenHash; delete current.approvedAt;
+        return current;
+      }).catch(() => {});
+      throw writeError;
     }
+
+    res.set('Cache-Control', 'no-store');
     return res.json({ ok: true, approved: true, message: 'desktop-authorized' });
   } catch (e) {
     console.error('[QR login] approve failed:', e.message);

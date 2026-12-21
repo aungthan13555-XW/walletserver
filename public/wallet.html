@@ -365,7 +365,7 @@ function closeMainMenuOnOutside() {
     <div id="xw-qr-desktop-view" class="xw-qr-desktop-view">
       <div id="xw-qr-code" class="xw-qr-code"></div>
       <div id="xw-qr-status" class="xw-qr-status">Scan with your logged-in X-WALLET phone</div>
-      <div class="xw-qr-expiry" id="xw-qr-expiry">QR code expires in 60 seconds</div>
+      <div class="xw-qr-expiry" id="xw-qr-expiry">QR code expires in 180 seconds</div>
       <button type="button" class="xw-qr-secondary" onclick="window.xwRefreshQr&&window.xwRefreshQr()">Refresh QR Code</button>
     </div>
     <div id="xw-qr-mobile-view" class="xw-qr-mobile-view" style="display:none">
@@ -380,7 +380,7 @@ function closeMainMenuOnOutside() {
         <div id="xw-qr-device-list" class="xw-qr-device-list" style="display:none"></div>
       </div>
     </div>
-    <div class="xw-qr-security-note">One-time QR · 60-second expiry · Phone approval · Device revocation</div>
+    <div class="xw-qr-security-note">One-time QR · 180-second expiry · Phone approval · Device revocation</div>
   </div>
 </div>
 
@@ -6300,8 +6300,10 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       if(!window.QRCode)throw new Error('QR renderer is unavailable. Please reload and try again.');
       qrInstance=new QRCode($('xw-qr-code'),{text:d.qrPayload,width:204,height:204,colorDark:'#071326',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
       setStatus('xw-qr-status','Scan with your logged-in X-WALLET phone, then approve this computer on your phone.');
-      var remaining=60;setStatus('xw-qr-expiry','QR code expires in '+remaining+' seconds');
-      expiryTimer=setInterval(function(){remaining--;if(remaining<=0){stopPolling();setStatus('xw-qr-expiry','QR code expired. Refresh to create a new code.');setStatus('xw-qr-status','This QR code can no longer be used.');}else setStatus('xw-qr-expiry','QR code expires in '+remaining+' seconds');},1000);
+      var expiresAt=Number(d.expiresAt||0), ttl=Number(d.ttl||180000);
+      if(!expiresAt)expiresAt=Date.now()+ttl;
+      function updateExpiry(){var remaining=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));if(remaining<=0){stopPolling();setStatus('xw-qr-expiry','QR code expired. Refresh to create a new code.');setStatus('xw-qr-status','This QR code can no longer be used.');}else setStatus('xw-qr-expiry','QR code expires in '+remaining+' seconds');}
+      updateExpiry();expiryTimer=setInterval(updateExpiry,1000);
       pollTimer=setInterval(pollQr,1400);
     }).catch(function(e){setStatus('xw-qr-status',e.message||'Unable to create QR code.');});
   }
@@ -6368,7 +6370,17 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       $('xw-qr-approval-prompt').style.display='none';
       setStatus('xw-qr-camera-status','Computer authorized successfully. Your wallet data is syncing.');
       setTimeout(close,1800);
-    }catch(e){setStatus('xw-qr-camera-status',e.message||'Authorization failed. Please refresh the computer QR code.');}
+    }catch(e){
+      var reason=e.message||'Authorization failed.';
+      if(reason==='qr-expired-or-already-used'||reason==='qr-expired-or-used'){
+        scanToken=null;
+        $('xw-qr-password-step').style.display='none';
+        $('xw-qr-approval-prompt').style.display='none';
+        $('xw-qr-approve-btn').style.display='none';
+        setStatus('xw-qr-camera-status','This QR code has expired or was already used. Refresh the QR code on the computer, then scan again.');
+        setTimeout(function(){if(modal.style.display!=='none')startCamera();},900);
+      }else setStatus('xw-qr-camera-status',reason);
+    }
     finally{btn.disabled=false;btn.textContent='Authorize This Computer';}
   };
   window.xwShowDeviceManager=function(){
