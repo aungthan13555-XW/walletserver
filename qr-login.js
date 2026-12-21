@@ -48,12 +48,20 @@ function safeUid(uid) {
   return typeof uid === 'string' && uid.length >= 2 && uid.length <= 512 && !/[.#$\[\]]/.test(uid) && !uid.includes('{{') && !uid.includes('}}');
 }
 async function verifyPassword(user, password) {
-  if (user.passwordHash) return bcrypt.compare(String(password), String(user.passwordHash));
-  const legacy = user.settings && user.settings.loginPassword;
-  if (legacy === undefined || legacy === null || legacy === '') return false;
-  const a = Buffer.from(String(password));
-  const b = Buffer.from(String(legacy));
-  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+  // The wallet's current login password is stored at settings.loginPassword.
+  // Use this single source of truth for QR approval and device management;
+  // do not fall back to passwordHash, which may be stale after legacy updates.
+  const currentLoginPassword = user && user.settings
+    ? user.settings.loginPassword
+    : null;
+  if (currentLoginPassword === undefined || currentLoginPassword === null || currentLoginPassword === '') {
+    return false;
+  }
+  const supplied = Buffer.from(String(password));
+  const stored = Buffer.from(String(currentLoginPassword));
+  return supplied.length > 0 &&
+    supplied.length === stored.length &&
+    crypto.timingSafeEqual(supplied, stored);
 }
 function requireDb(res) {
   if (db) return true;
