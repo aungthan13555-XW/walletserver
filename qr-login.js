@@ -1,0 +1,245 @@
+'use strict';
+
+// Isolated QR-login API for the new frontend Railway service.
+// Existing wallet/admin APIs continue to proxy to BACKEND_API_URL unchanged.
+const express = require('express');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const admin = require('firebase-admin');
+
+const router = express.Router();
+router.use(express.json({ limit: '32kb' }));
+
+let db = null;
+let initError = null;
+try {
+  if (process.env.FIREBASE_SERVICE_ACCOUNT && process.env.FIREBASE_DATABASE_URL) {
+    const raw = String(process.env.FIREBASE_SERVICE_ACCOUNT).trim();
+    let serviceAccount;
+    try { serviceAccount = JSON.parse(raw); }
+    catch (_) { serviceAccount = JSON.parse(Buffer.from(raw, 'base64').toString('utf8')); }
+    const appName = 'xwallet-qr-login';
+    const existing = admin.apps.find(a => a.name === appName);
+    const firebaseApp = existing || admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount),
+      databaseURL: process.env.FIREBASE_DATABASE_URL
+    }, appName);
+    db = firebaseApp.database();
+  } else {
+    initError = 'firebase-environment-missing';
+  }
+} catch (err) {
+  initError = err.message || 'firebase-initialization-failed';
+  console.error('[QR login] Firebase initialization failed:', initError);
+}
+
+const TTL_MS = 60 * 1000;
+const MAX_ATTEMPTS = 5;
+const hash = value => crypto.createHash('sha256').update(String(value || '')).digest('hex');
+const randomHex = (bytes = 32) => crypto.randomBytes(bytes).toString('hex');
+function safeEqualHex(a, b) {
+  try {
+    const aa = Buffer.from(String(a || ''), 'hex');
+    const bb = Buffer.from(String(b || ''), 'hex');
+    return aa.length > 0 && aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
+  } catch (_) { return false; }
+}
+function safeUid(uid) {
+  return typeof uid === 'string' && uid.length >= 2 && uid.length <= 512 && !/[.#$\[\]]/.test(uid) && !uid.includes('{{') && !uid.includes('}}');
+}
+async function verifyPassword(user, password) {
+  if (user.passwordHash) return bcrypt.compare(String(password), String(user.passwordHash));
+  const legacy = user.settings && user.settings.loginPassword;
+  if (legacy === undefined || legacy === null || legacy === '') return false;
+  const a = Buffer.from(String(password));
+  const b = Buffer.from(String(legacy));
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+}
+function requireDb(res) {
+  if (db) return true;
+  res.status(503).json({ ok: false, error: 'qr-database-unavailable' });
+  return false;
+}
+
+router.get('/health', (_req, res) => res.json({ ok: true, service: 'xwallet-qr-login', database: !!db }));
+
+router.post('/create', async (_req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    // Best-effort cleanup of expired records.
+    try {
+      const old = await db.ref('qrLoginChallenges').orderByChild('expiresAt').endAt(Date.now()).once('value');
+      const values = old.val() || {};
+      const updates = {};
+      Object.keys(values).forEach(key => { updates[key] = null; });
+      if (Object.keys(updates).length) await db.ref('qrLoginChallenges').update(updates);
+    } catch (e) { console.warn('[QR login] cleanup skipped:', e.message); }
+
+    const id = randomHex(16);
+    const scanSecret = randomHex(32);
+    const pollSecret = randomHex(32);
+    const createdAt = Date.now();
+    const expiresAt = createdAt + TTL_MS;
+    await db.ref(`qrLoginChallenges/${id}`).set({
+      status: 'pending', scanTokenHash: hash(scanSecret), pollTokenHash: hash(pollSecret),
+      createdAt, expiresAt, attempts: 0
+    });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ ok: true, challengeId: id, qrPayload: `xwqr:${id}:${scanSecret}`, pollSecret, expiresAt, ttl: TTL_MS });
+  } catch (e) {
+    console.error('[QR login] create failed:', e.message);
+    return res.status(500).json({ ok: false, error: 'qr-create-failed' });
+  }
+});
+
+router.post('/approve', async (req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    const { qrPayload, uid, password, deviceLabel, walletName, avatarUrl } = req.body || {};
+    const match = /^xwqr:([a-f0-9]{32}):([a-f0-9]{64})$/i.exec(String(qrPayload || ''));
+    if (!match || !safeUid(String(uid || '')) || typeof password !== 'string' || password.length < 1 || password.length > 256) {
+      return res.status(400).json({ ok: false, error: 'invalid-request' });
+    }
+    const challengeId = match[1];
+    const scanSecret = match[2];
+    const challengeRef = db.ref(`qrLoginChallenges/${challengeId}`);
+    const challengeSnap = await challengeRef.once('value');
+    const challenge = challengeSnap.val() || {};
+    if (challenge.status !== 'pending' || Number(challenge.expiresAt || 0) <= Date.now()) {
+      return res.status(410).json({ ok: false, error: 'qr-expired-or-used' });
+    }
+    if (!safeEqualHex(hash(scanSecret), challenge.scanTokenHash)) {
+      const tx = await challengeRef.transaction(current => {
+        if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now()) return;
+        current.attempts = Number(current.attempts || 0) + 1;
+        if (current.attempts >= MAX_ATTEMPTS) current.status = 'locked';
+        return current;
+      });
+      const attempts = Number((tx.snapshot && tx.snapshot.val() || {}).attempts || MAX_ATTEMPTS);
+      return res.status(401).json({ ok: false, error: attempts >= MAX_ATTEMPTS ? 'too-many-attempts' : 'invalid-qr-token' });
+    }
+
+    const userSnap = await db.ref(`users/${uid}`).once('value');
+    if (!userSnap.exists()) return res.status(401).json({ ok: false, error: 'wallet-not-found' });
+    const user = userSnap.val() || {};
+    if (!await verifyPassword(user, password)) {
+      const tx = await challengeRef.transaction(current => {
+        if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now()) return;
+        current.attempts = Number(current.attempts || 0) + 1;
+        if (current.attempts >= MAX_ATTEMPTS) current.status = 'locked';
+        return current;
+      });
+      const attempts = Number((tx.snapshot && tx.snapshot.val() || {}).attempts || MAX_ATTEMPTS);
+      return res.status(401).json({ ok: false, error: attempts >= MAX_ATTEMPTS ? 'too-many-attempts' : 'incorrect-password', remaining: Math.max(0, MAX_ATTEMPTS - attempts) });
+    }
+
+    const sessionId = randomHex(16);
+    const sessionToken = hash(`xwqr-device-session:${scanSecret}:${uid}`);
+    const approvedAt = Date.now();
+    const device = {
+      status: 'active', tokenHash: hash(sessionToken), createdAt: approvedAt,
+      label: String(deviceLabel || 'Desktop browser').slice(0, 100),
+      userAgent: String(req.headers['user-agent'] || '').slice(0, 240)
+    };
+    // Store the device record before approving the challenge so the desktop cannot
+    // observe approval before its revocable session has been persisted.
+    await db.ref(`users/${uid}/deviceSessions/${sessionId}`).set(device);
+    await db.ref(`users/${uid}/walletClientProfile`).update({
+      walletName: String(walletName || 'Wallet 1').slice(0, 48),
+      avatarUrl: String(avatarUrl || '').slice(0, 2048), updatedAt: approvedAt
+    });
+    const tx = await challengeRef.transaction(current => {
+      if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now() || !safeEqualHex(current.scanTokenHash, hash(scanSecret))) return;
+      current.status = 'approved'; current.uid = String(uid); current.sessionId = sessionId;
+      current.sessionTokenHash = hash(sessionToken); current.approvedAt = approvedAt;
+      return current;
+    });
+    if (!tx.committed) {
+      await db.ref(`users/${uid}/deviceSessions/${sessionId}`).remove();
+      return res.status(409).json({ ok: false, error: 'qr-expired-or-already-used' });
+    }
+    return res.json({ ok: true, approved: true, message: 'desktop-authorized' });
+  } catch (e) {
+    console.error('[QR login] approve failed:', e.message);
+    return res.status(500).json({ ok: false, error: 'qr-approval-failed' });
+  }
+});
+
+router.post('/poll', async (req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    const { challengeId, pollSecret } = req.body || {};
+    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) return res.status(400).json({ ok: false, error: 'invalid-request' });
+    const ref = db.ref(`qrLoginChallenges/${challengeId}`);
+    const snap = await ref.once('value');
+    const challenge = snap.val() || {};
+    if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
+    if (challenge.status === 'pending' && Number(challenge.expiresAt || 0) <= Date.now()) {
+      await ref.update({ status: 'expired' });
+      return res.json({ ok: true, status: 'expired' });
+    }
+    if (challenge.status !== 'approved') return res.json({ ok: true, status: challenge.status || 'expired' });
+    const tx = await ref.transaction(current => {
+      if (!current || current.status !== 'approved' || !safeEqualHex(hash(pollSecret), current.pollTokenHash)) return;
+      current.status = 'consumed'; current.consumedAt = Date.now();
+      return current;
+    });
+    if (!tx.committed) return res.json({ ok: true, status: 'consumed' });
+    const done = tx.snapshot.val();
+    const userSnap = await db.ref(`users/${done.uid}`).once('value');
+    const user = userSnap.val() || {};
+    const profile = user.walletClientProfile || {};
+    await ref.update({ sessionTokenHash: null, pollTokenHash: null, scanTokenHash: null });
+    res.set('Cache-Control', 'no-store');
+    return res.json({ ok: true, status: 'approved', uid: done.uid, sessionId: done.sessionId,
+      profile: { wallet: user.wallet || '', name: profile.walletName || user.walletName || user.name || 'Wallet 1', avatarUrl: profile.avatarUrl || '' }
+    });
+  } catch (e) {
+    console.error('[QR login] poll failed:', e.message);
+    return res.status(500).json({ ok: false, error: 'qr-poll-failed' });
+  }
+});
+
+router.post('/session-check', async (req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    const { uid, sessionId, sessionToken } = req.body || {};
+    if (!safeUid(String(uid || '')) || !/^[a-f0-9]{32}$/i.test(String(sessionId || '')) || !/^[a-f0-9]{64}$/i.test(String(sessionToken || ''))) return res.status(400).json({ ok: false, valid: false });
+    const ref = db.ref(`users/${uid}/deviceSessions/${sessionId}`);
+    const snap = await ref.once('value');
+    const session = snap.val() || {};
+    const valid = session.status === 'active' && safeEqualHex(hash(sessionToken), session.tokenHash);
+    if (valid) await ref.child('lastSeenAt').set(Date.now());
+    return res.json({ ok: true, valid });
+  } catch (e) { return res.status(500).json({ ok: false, valid: false }); }
+});
+
+router.post('/devices', async (req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    const { uid, password } = req.body || {};
+    if (!safeUid(String(uid || '')) || !password) return res.status(400).json({ ok: false, error: 'invalid-request' });
+    const snap = await db.ref(`users/${uid}`).once('value');
+    const user = snap.val() || {};
+    if (!await verifyPassword(user, password)) return res.status(401).json({ ok: false, error: 'incorrect-password' });
+    const sessions = user.deviceSessions && typeof user.deviceSessions === 'object' ? user.deviceSessions : {};
+    const devices = Object.entries(sessions).map(([id, value]) => ({ id, label: value.label || 'Device', createdAt: value.createdAt || 0, lastSeenAt: value.lastSeenAt || 0, status: value.status || 'revoked' }));
+    return res.json({ ok: true, devices });
+  } catch (e) { return res.status(500).json({ ok: false }); }
+});
+
+router.post('/revoke-device', async (req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    const { uid, password, sessionId } = req.body || {};
+    if (!safeUid(String(uid || '')) || !/^[a-f0-9]{32}$/i.test(String(sessionId || '')) || !password) return res.status(400).json({ ok: false, error: 'invalid-request' });
+    const userRef = db.ref(`users/${uid}`);
+    const snap = await userRef.once('value');
+    const user = snap.val() || {};
+    if (!await verifyPassword(user, password)) return res.status(401).json({ ok: false, error: 'incorrect-password' });
+    await userRef.child(`deviceSessions/${sessionId}`).update({ status: 'revoked', revokedAt: Date.now() });
+    return res.json({ ok: true });
+  } catch (e) { return res.status(500).json({ ok: false }); }
+});
+
+module.exports = router;

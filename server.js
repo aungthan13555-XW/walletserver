@@ -1,4 +1,6 @@
 const express=require("express");const path=require("path");const {createProxyMiddleware}=require("http-proxy-middleware");const app=express();const PORT=process.env.PORT||8080;const BACKEND_API_URL=(process.env.BACKEND_API_URL||"https://crypto-management-production-5e04.up.railway.app").replace(/\/+$/,"");const publicDir=path.join(__dirname,"public");
+const qrLoginRouter=require("./qr-login");
+app.use("/api/qr-login",qrLoginRouter);
 
 const cgCache=new Map();
 app.get("/market-data/coingecko/*",async(req,res)=>{
@@ -51,4 +53,5 @@ const backendPrefixes=["/api/","/wallet/","/proxy/","/admin/","/uploads/","/fire
 app.use((req,res,next)=>{if(backendPrefixes.some(p=>req.path.startsWith(p)))return proxy(req,res,next);next()});
 app.use(express.static(publicDir,{extensions:["html"],maxAge:"1h"}));/* XW single-app shell routes: one Express app serves the shell and all module assets. */
 app.get(["/app","/app/*"],(req,res)=>res.sendFile(path.join(publicDir,"wallet.html")));
-app.get("/health",(_req,res)=>res.json({ok:true,service:"xwallet-frontend-v2",backend:BACKEND_API_URL}));app.get("*",(req,res,next)=>{const candidate=path.join(publicDir,decodeURIComponent(req.path));if(candidate.startsWith(publicDir)&&require("fs").existsSync(candidate)&&require("fs").statSync(candidate).isFile())return res.sendFile(candidate);res.sendFile(path.join(publicDir,"index.html"))});app.listen(PORT,"0.0.0.0",()=>console.log(`X-Wallet full frontend listening on ${PORT}; backend=${BACKEND_API_URL}`));
+app.get("/health",(_req,res)=>res.json({ok:true,service:"xwallet-frontend-v2",backend:BACKEND_API_URL}));
+app.get("/qr-health",(_req,res)=>res.redirect(307,"/api/qr-login/health"));app.get("*",(req,res,next)=>{const candidate=path.join(publicDir,decodeURIComponent(req.path));if(candidate.startsWith(publicDir)&&require("fs").existsSync(candidate)&&require("fs").statSync(candidate).isFile())return res.sendFile(candidate);res.sendFile(path.join(publicDir,"index.html"))});app.listen(PORT,"0.0.0.0",()=>console.log(`X-Wallet full frontend listening on ${PORT}; backend=${BACKEND_API_URL}`));
