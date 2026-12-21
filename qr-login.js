@@ -103,10 +103,12 @@ router.post('/create', async (_req, res) => {
 router.post('/approve', async (req, res) => {
   if (!requireDb(res)) return;
   try {
-    const { qrPayload, uid, password, deviceLabel, walletName, avatarUrl } = req.body || {};
+    const { qrPayload, uid, deviceLabel, walletName, avatarUrl, phoneApproval } = req.body || {};
     const match = /^xwqr:([a-f0-9]{32}):([a-f0-9]{64})$/i.exec(String(qrPayload || ''));
-    if (!match || !safeUid(String(uid || '')) || typeof password !== 'string' || password.length < 1 || password.length > 256) {
-      return res.status(400).json({ ok: false, error: 'invalid-request' });
+    // Approval is granted only after the already-logged-in phone explicitly
+    // presses the authorization button. No wallet password is requested here.
+    if (!match || !safeUid(String(uid || '')) || phoneApproval !== true) {
+      return res.status(400).json({ ok: false, error: 'invalid-approval-request' });
     }
     const challengeId = match[1];
     const scanSecret = match[2];
@@ -130,16 +132,6 @@ router.post('/approve', async (req, res) => {
     const userSnap = await db.ref(`users/${uid}`).once('value');
     if (!userSnap.exists()) return res.status(401).json({ ok: false, error: 'wallet-not-found' });
     const user = userSnap.val() || {};
-    if (!await verifyPassword(user, password)) {
-      const tx = await challengeRef.transaction(current => {
-        if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now()) return;
-        current.attempts = Number(current.attempts || 0) + 1;
-        if (current.attempts >= MAX_ATTEMPTS) current.status = 'locked';
-        return current;
-      });
-      const attempts = Number((tx.snapshot && tx.snapshot.val() || {}).attempts || MAX_ATTEMPTS);
-      return res.status(401).json({ ok: false, error: attempts >= MAX_ATTEMPTS ? 'too-many-attempts' : 'incorrect-password', remaining: Math.max(0, MAX_ATTEMPTS - attempts) });
-    }
 
     const sessionId = randomHex(16);
     const sessionToken = hash(`xwqr-device-session:${scanSecret}:${uid}`);

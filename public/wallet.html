@@ -373,13 +373,14 @@ function closeMainMenuOnOutside() {
       <div id="xw-qr-camera-status" class="xw-qr-status">Align the computer QR code inside the frame</div>
       <button type="button" class="xw-qr-secondary" id="xw-qr-manage-devices" onclick="window.xwShowDeviceManager&&window.xwShowDeviceManager()">Manage Authorized Computers</button>
       <div id="xw-qr-password-step" class="xw-qr-password-step" style="display:none">
-        <label for="xw-qr-password" id="xw-qr-password-label">Confirm your wallet login password</label>
-        <input id="xw-qr-password" type="password" autocomplete="current-password" placeholder="Enter wallet login password">
-        <button type="button" class="xw-qr-primary" id="xw-qr-approve-btn" onclick="window.xwApproveQr&&window.xwApproveQr()">Confirm &amp; Authorize Computer</button>
+        <label for="xw-qr-password" id="xw-qr-password-label" style="display:none">Confirm your wallet login password</label>
+        <input id="xw-qr-password" type="password" autocomplete="current-password" placeholder="Enter wallet login password" style="display:none">
+        <div id="xw-qr-approval-prompt" class="xw-qr-status" style="display:none">Authorize this computer to access your X-WALLET account?</div>
+        <button type="button" class="xw-qr-primary" id="xw-qr-approve-btn" onclick="window.xwApproveQr&&window.xwApproveQr()">Authorize This Computer</button>
         <div id="xw-qr-device-list" class="xw-qr-device-list" style="display:none"></div>
       </div>
     </div>
-    <div class="xw-qr-security-note">One-time QR · 60-second expiry · Password confirmation · Device revocation</div>
+    <div class="xw-qr-security-note">One-time QR · 60-second expiry · Phone approval · Device revocation</div>
   </div>
 </div>
 
@@ -6290,7 +6291,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   window.xwOpenQrLogin=function(){
     modal.style.display='flex';modal.setAttribute('aria-hidden','false');
     $('xw-qr-desktop-view').style.display=isMobile?'none':'block';$('xw-qr-mobile-view').style.display=isMobile?'block':'none';
-    if(isMobile){$('xw-qr-password-step').style.display='none';$('xw-qr-device-list').style.display='none';$('xw-qr-approve-btn').style.display='block';var dm=$('xw-qr-device-manager-btn');if(dm)dm.style.display='none';$('xw-qr-manage-devices').style.display='block';startCamera();}else createQr();
+    if(isMobile){$('xw-qr-password-step').style.display='none';$('xw-qr-device-list').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='block';$('xw-qr-manage-devices').style.display='block';var dm=$('xw-qr-device-manager-btn');if(dm)dm.style.display='none';$('xw-qr-manage-devices').style.display='block';startCamera();}else createQr();
   };
   function createQr(){
     stopPolling();setStatus('xw-qr-status','Generating secure one-time QR code…');$('xw-qr-code').innerHTML='';
@@ -6298,7 +6299,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       challenge=d;
       if(!window.QRCode)throw new Error('QR renderer is unavailable. Please reload and try again.');
       qrInstance=new QRCode($('xw-qr-code'),{text:d.qrPayload,width:204,height:204,colorDark:'#071326',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
-      setStatus('xw-qr-status','Scan with your logged-in X-WALLET phone, then confirm your wallet password.');
+      setStatus('xw-qr-status','Scan with your logged-in X-WALLET phone, then approve this computer on your phone.');
       var remaining=60;setStatus('xw-qr-expiry','QR code expires in '+remaining+' seconds');
       expiryTimer=setInterval(function(){remaining--;if(remaining<=0){stopPolling();setStatus('xw-qr-expiry','QR code expired. Refresh to create a new code.');setStatus('xw-qr-status','This QR code can no longer be used.');}else setStatus('xw-qr-expiry','QR code expires in '+remaining+' seconds');},1000);
       pollTimer=setInterval(pollQr,1400);
@@ -6338,26 +6339,32 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     function tick(){
       if(!cameraStream||video.readyState<2){scanFrame=requestAnimationFrame(tick);return;}
       canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.drawImage(video,0,0,canvas.width,canvas.height);
-      if(window.jsQR){var data=ctx.getImageData(0,0,canvas.width,canvas.height);var code=window.jsQR(data.data,data.width,data.height,{inversionAttempts:'attemptBoth'});if(code&&/^xwqr:[a-f0-9]{32}:[a-f0-9]{64}$/i.test(code.data)){scanToken=code.data;stopCamera();$('xw-qr-password-step').style.display='block';setStatus('xw-qr-camera-status','QR code detected. Confirm your wallet password to authorize this computer.');$('xw-qr-password').focus();return;}}
+      if(window.jsQR){var data=ctx.getImageData(0,0,canvas.width,canvas.height);var code=window.jsQR(data.data,data.width,data.height,{inversionAttempts:'attemptBoth'});if(code&&/^xwqr:[a-f0-9]{32}:[a-f0-9]{64}$/i.test(code.data)){scanToken=code.data;stopCamera();$('xw-qr-password-step').style.display='block';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='block';$('xw-qr-approve-btn').style.display='block';$('xw-qr-approve-btn').textContent='Authorize This Computer';$('xw-qr-manage-devices').style.display='none';setStatus('xw-qr-camera-status','Computer QR detected. Review and approve the login below.');return;}}
       scanFrame=requestAnimationFrame(tick);
     }
     scanFrame=requestAnimationFrame(tick);
   }
   window.xwApproveQr=async function(){
-    var password=$('xw-qr-password').value||'';
     if(!scanToken){setStatus('xw-qr-camera-status','Please scan a valid computer QR code first.');return;}
-    if(password.length<6){setStatus('xw-qr-camera-status','Enter your wallet login password (at least 6 characters).');return;}
-    var currentUid=uid();if(!currentUid){setStatus('xw-qr-camera-status','This phone is not logged into a wallet. Log in first.');return;}
-    var btn=$('xw-qr-approve-btn');btn.disabled=true;btn.textContent='Verifying…';
+    var currentUid=uid();
+    if(!currentUid || !(localStorage.getItem('wallet_has_initialized')==='1'||localStorage.getItem('has_set_pwd')==='true')){
+      setStatus('xw-qr-camera-status','Please log in to your X-WALLET account on this phone before authorizing.');
+      return;
+    }
+    var btn=$('xw-qr-approve-btn');btn.disabled=true;btn.textContent='Authorizing…';
     try{
-      await api('/api/qr-login/approve',{qrPayload:scanToken,uid:currentUid,password:password,deviceLabel:(/Android|iPhone|iPad/i.test(navigator.userAgent)?'Mobile device':'Phone browser'),walletName:localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'Wallet 1',avatarUrl:localStorage.getItem('KEY_AVATAR')||localStorage.getItem('user_avatar_url')||''});
-      $('xw-qr-password').value='';$('xw-qr-password-step').style.display='none';setStatus('xw-qr-camera-status','Computer authorized successfully. Your wallet data is syncing.');
+      await api('/api/qr-login/approve',{qrPayload:scanToken,uid:currentUid,phoneApproval:true,deviceLabel:(/Android|iPhone|iPad/i.test(navigator.userAgent)?'Mobile device':'Phone browser'),walletName:localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'Wallet 1',avatarUrl:localStorage.getItem('KEY_AVATAR')||localStorage.getItem('user_avatar_url')||''});
+      $('xw-qr-password').value='';
+      $('xw-qr-password-step').style.display='none';
+      $('xw-qr-approval-prompt').style.display='none';
+      setStatus('xw-qr-camera-status','Computer authorized successfully. Your wallet data is syncing.');
       setTimeout(close,1800);
-    }catch(e){setStatus('xw-qr-camera-status',e.message==='incorrect-password'?'Incorrect wallet password. Please try again.':e.message||'Authorization failed.');}
-    finally{btn.disabled=false;btn.textContent='Confirm & Authorize Computer';}
+    }catch(e){setStatus('xw-qr-camera-status',e.message||'Authorization failed. Please refresh the computer QR code.');}
+    finally{btn.disabled=false;btn.textContent='Authorize This Computer';}
   };
   window.xwShowDeviceManager=function(){
     stopCamera();$('xw-qr-password-step').style.display='block';$('xw-qr-device-list').style.display='none';
+    $('xw-qr-approval-prompt').style.display='none';$('xw-qr-password-label').style.display='block';$('xw-qr-password').style.display='block';
     $('xw-qr-password-label').textContent='Enter your wallet login password to manage authorized computers';
     $('xw-qr-approve-btn').style.display='none';setStatus('xw-qr-camera-status','Password confirmation is required to view or revoke computers.');
     var old=$('xw-qr-device-manager-btn');if(!old){old=document.createElement('button');old.id='xw-qr-device-manager-btn';old.className='xw-qr-primary';old.type='button';old.textContent='View Authorized Computers';old.onclick=window.xwLoadQrDevices;$('xw-qr-password-step').appendChild(old);}
