@@ -174,33 +174,35 @@ Connect Wallet Now
 <img src="/assets/xwallet-wallet-art.jpg" alt="X-Wallet silver wallet logo">
 </div>
 <div class="connector">
-<svg viewBox="0 0 120 44" width="96" height="40" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two-way wallet connection">
+<svg viewBox="0 0 120 44" width="120" height="44" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two-way wallet connection">
   <defs>
-    <linearGradient id="xwTopArrowFade" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.04"/>
-      <stop offset="22%" stop-color="#22d3ee" stop-opacity="0.22"/>
-      <stop offset="58%" stop-color="#22d3ee" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#38bdf8" stop-opacity="1"/>
+    <linearGradient id="xwArrowTopLine" x1="0" y1="0" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.06"/>
+      <stop offset="0.28" stop-color="#22d3ee" stop-opacity="0.28"/>
+      <stop offset="0.68" stop-color="#22d3ee" stop-opacity="0.78"/>
+      <stop offset="1" stop-color="#67e8f9" stop-opacity="1"/>
     </linearGradient>
-    <linearGradient id="xwBottomArrowFade" x1="100%" y1="0%" x2="0%" y2="0%">
-      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.04"/>
-      <stop offset="22%" stop-color="#22d3ee" stop-opacity="0.22"/>
-      <stop offset="58%" stop-color="#22d3ee" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#38bdf8" stop-opacity="1"/>
+    <linearGradient id="xwArrowBottomLine" x1="1" y1="0" x2="0" y2="0" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.06"/>
+      <stop offset="0.28" stop-color="#22d3ee" stop-opacity="0.28"/>
+      <stop offset="0.68" stop-color="#22d3ee" stop-opacity="0.78"/>
+      <stop offset="1" stop-color="#67e8f9" stop-opacity="1"/>
     </linearGradient>
-    <filter id="xwConnectionGlow" x="-25%" y="-80%" width="150%" height="260%">
-      <feGaussianBlur stdDeviation="1.6" result="glow"/>
+    <filter id="xwArrowGlow" x="-30%" y="-100%" width="160%" height="300%">
+      <feGaussianBlur stdDeviation="2.1" result="blur"/>
       <feMerge>
-        <feMergeNode in="glow"/>
+        <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
   </defs>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwConnectionGlow)">
-    <path d="M7 13 H101" stroke="url(#xwTopArrowFade)" stroke-width="3.4"/>
-    <path d="M91 5 L102 13 L91 21" stroke="#38bdf8" stroke-width="3.4"/>
-    <path d="M113 31 H19" stroke="url(#xwBottomArrowFade)" stroke-width="3.4"/>
-    <path d="M29 23 L18 31 L29 39" stroke="#38bdf8" stroke-width="3.4"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwArrowGlow)">
+    <!-- Upper arrow: wallet to Bitcoin -->
+    <path d="M5 12 H104" stroke="url(#xwArrowTopLine)" stroke-width="3.2"/>
+    <path d="M94 4 L105 12 L94 20" stroke="#67e8f9" stroke-width="3.2"/>
+    <!-- Lower arrow: Bitcoin to wallet -->
+    <path d="M115 32 H16" stroke="url(#xwArrowBottomLine)" stroke-width="3.2"/>
+    <path d="M26 24 L15 32 L26 40" stroke="#67e8f9" stroke-width="3.2"/>
   </g>
 </svg>
 </div>
