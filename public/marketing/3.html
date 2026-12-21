@@ -165,7 +165,7 @@ function buildCards(coinList) {
           <span class="price-unit">USD</span>
           <span class="change" id="change-${coin.id}">--</span>
         </div>
-        <button class="buy-btn" onclick="event.stopPropagation();window.open('/wallet.html?view=trade&auth=required','_blank')">Buy</button>
+        <button class="buy-btn" onclick="event.stopPropagation();window.top.location.href='/wallet.html?view=trade&auth=required'">Buy</button>
       </div>
     `;
     container.appendChild(card);

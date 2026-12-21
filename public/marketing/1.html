@@ -96,7 +96,7 @@ z-index:3;flex-shrink:0;
 animation:pulse 2s ease-in-out infinite;
 }
 @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
-.connector svg{display:block}
+.connector svg{display:block;overflow:visible;flex-shrink:0}
 
 @media(max-width:860px){
 .hero{flex-direction:column;gap:48px;padding:60px 24px;text-align:center}
@@ -117,7 +117,7 @@ body{display:block}
 .btns{gap:6px}
 .card-l,.card-r{width:56px;height:56px;border-radius:12px}
 .card-r{margin-left:0}
-.connector svg{width:44px;height:12px}
+.connector svg{width:72px;height:26px}
 .wallet-row{transform:none;filter:none}
 }
 @media(max-width:480px){
@@ -128,7 +128,7 @@ body{display:block}
 .btn-primary{padding:5px 12px;font-size:10px;border-radius:6px}
 .card-l,.card-r{width:44px;height:44px;border-radius:10px}
 .card-r{margin-left:0}
-.connector svg{width:32px;height:9px}
+.connector svg{width:58px;height:22px}
 }
 </style>
 <style id="xw-marketing-mobile-compact-v5">
@@ -175,35 +175,28 @@ Connect Wallet Now
 </div>
 <div class="connector">
 <svg viewBox="0 0 120 44" width="120" height="44" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two-way wallet connection">
-  <defs>
-    <linearGradient id="xwArrowTopLine" x1="0" y1="0" x2="1" y2="0" gradientUnits="objectBoundingBox">
-      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.06"/>
-      <stop offset="0.28" stop-color="#22d3ee" stop-opacity="0.28"/>
-      <stop offset="0.68" stop-color="#22d3ee" stop-opacity="0.78"/>
-      <stop offset="1" stop-color="#67e8f9" stop-opacity="1"/>
-    </linearGradient>
-    <linearGradient id="xwArrowBottomLine" x1="1" y1="0" x2="0" y2="0" gradientUnits="objectBoundingBox">
-      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.06"/>
-      <stop offset="0.28" stop-color="#22d3ee" stop-opacity="0.28"/>
-      <stop offset="0.68" stop-color="#22d3ee" stop-opacity="0.78"/>
-      <stop offset="1" stop-color="#67e8f9" stop-opacity="1"/>
-    </linearGradient>
-    <filter id="xwArrowGlow" x="-30%" y="-100%" width="160%" height="300%">
-      <feGaussianBlur stdDeviation="2.1" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwArrowGlow)">
-    <!-- Upper arrow: wallet to Bitcoin -->
-    <path d="M5 12 H104" stroke="url(#xwArrowTopLine)" stroke-width="3.2"/>
-    <path d="M94 4 L105 12 L94 20" stroke="#67e8f9" stroke-width="3.2"/>
-    <!-- Lower arrow: Bitcoin to wallet -->
-    <path d="M115 32 H16" stroke="url(#xwArrowBottomLine)" stroke-width="3.2"/>
-    <path d="M26 24 L15 32 L26 40" stroke="#67e8f9" stroke-width="3.2"/>
-  </g>
+<defs>
+  <linearGradient id="xwArrowTopFade" x1="20" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/>
+    <stop offset="0.38" stop-color="#38bdf8" stop-opacity="0.38"/>
+    <stop offset="1" stop-color="#67e8f9" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="xwArrowBottomFade" x1="100" y1="0" x2="20" y2="0" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/>
+    <stop offset="0.38" stop-color="#38bdf8" stop-opacity="0.38"/>
+    <stop offset="1" stop-color="#67e8f9" stop-opacity="1"/>
+  </linearGradient>
+  <filter id="xwArrowBlueGlow" x="-30%" y="-80%" width="160%" height="260%">
+    <feGaussianBlur stdDeviation="2.2" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+<g filter="url(#xwArrowBlueGlow)">
+  <path d="M20 12 H100" fill="none" stroke="url(#xwArrowTopFade)" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M89 4 L101 12 L89 20" fill="none" stroke="#67e8f9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M100 32 H20" fill="none" stroke="url(#xwArrowBottomFade)" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M31 24 L19 32 L31 40" fill="none" stroke="#67e8f9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
 </svg>
 </div>
 <div class="card-r">
