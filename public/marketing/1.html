@@ -175,34 +175,33 @@ Connect Wallet Now
 </div>
 <div class="connector">
 <svg viewBox="0 0 120 44" width="96" height="40" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two-way wallet connection">
-<defs>
-  <linearGradient id="xwArrowTop" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0" stop-color="#22d3ee" stop-opacity="0.08"/>
-    <stop offset="0.48" stop-color="#22d3ee" stop-opacity="0.62"/>
-    <stop offset="1" stop-color="#38bdf8" stop-opacity="1"/>
-  </linearGradient>
-  <linearGradient id="xwArrowBottom" x1="1" y1="0" x2="0" y2="0">
-    <stop offset="0" stop-color="#22d3ee" stop-opacity="0.08"/>
-    <stop offset="0.48" stop-color="#22d3ee" stop-opacity="0.62"/>
-    <stop offset="1" stop-color="#38bdf8" stop-opacity="1"/>
-  </linearGradient>
-  <filter id="xwArrowGlow" x="-30%" y="-80%" width="160%" height="260%">
-    <feGaussianBlur stdDeviation="2.2" result="blur"/>
-    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-  </filter>
-</defs>
-<g filter="url(#xwArrowGlow)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M8 13 H100" stroke="url(#xwArrowTop)" stroke-width="3.6" stroke-dasharray="5 3">
-    <animate attributeName="stroke-dashoffset" values="18;0" dur="1.8s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values=".68;1;.68" dur="2.2s" repeatCount="indefinite"/>
-  </path>
-  <path d="M92 5 L102 13 L92 21" stroke="#38bdf8" stroke-width="3.6"/>
-  <path d="M112 31 H20" stroke="url(#xwArrowBottom)" stroke-width="3.6" stroke-dasharray="5 3">
-    <animate attributeName="stroke-dashoffset" values="0;18" dur="1.8s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values=".68;1;.68" dur="2.2s" repeatCount="indefinite"/>
-  </path>
-  <path d="M28 23 L18 31 L28 39" stroke="#38bdf8" stroke-width="3.6"/>
-</g>
+  <defs>
+    <linearGradient id="xwTopArrowFade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.04"/>
+      <stop offset="22%" stop-color="#22d3ee" stop-opacity="0.22"/>
+      <stop offset="58%" stop-color="#22d3ee" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="xwBottomArrowFade" x1="100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.04"/>
+      <stop offset="22%" stop-color="#22d3ee" stop-opacity="0.22"/>
+      <stop offset="58%" stop-color="#22d3ee" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="1"/>
+    </linearGradient>
+    <filter id="xwConnectionGlow" x="-25%" y="-80%" width="150%" height="260%">
+      <feGaussianBlur stdDeviation="1.6" result="glow"/>
+      <feMerge>
+        <feMergeNode in="glow"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#xwConnectionGlow)">
+    <path d="M7 13 H101" stroke="url(#xwTopArrowFade)" stroke-width="3.4"/>
+    <path d="M91 5 L102 13 L91 21" stroke="#38bdf8" stroke-width="3.4"/>
+    <path d="M113 31 H19" stroke="url(#xwBottomArrowFade)" stroke-width="3.4"/>
+    <path d="M29 23 L18 31 L29 39" stroke="#38bdf8" stroke-width="3.4"/>
+  </g>
 </svg>
 </div>
 <div class="card-r">
