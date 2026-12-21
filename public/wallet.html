@@ -6347,8 +6347,17 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   window.xwApproveQr=async function(){
     if(!scanToken){setStatus('xw-qr-camera-status','Please scan a valid computer QR code first.');return;}
     var currentUid=uid();
-    if(!currentUid || !(localStorage.getItem('wallet_has_initialized')==='1'||localStorage.getItem('has_set_pwd')==='true')){
-      setStatus('xw-qr-camera-status','Please log in to your X-WALLET account on this phone before authorizing.');
+    // Reuse the phone's existing unlocked wallet session. Do not ask the user
+    // to log in again or enter the wallet password during QR approval.
+    var phoneWalletSession =
+      sessionStorage.getItem('xw_passcode_verified') === '1' ||
+      !!localStorage.getItem('xw_qr_session_token') ||
+      localStorage.getItem('wallet_has_initialized') === '1' ||
+      localStorage.getItem('has_set_pwd') === 'true' ||
+      ((localStorage.getItem('KEY_PASS') || '').length >= 6) ||
+      ((localStorage.getItem('wallet_pass_val') || '').length >= 6);
+    if(!currentUid || !phoneWalletSession){
+      setStatus('xw-qr-camera-status','Please unlock your existing X-WALLET session on this phone, then approve again.');
       return;
     }
     var btn=$('xw-qr-approve-btn');btn.disabled=true;btn.textContent='Authorizing…';
