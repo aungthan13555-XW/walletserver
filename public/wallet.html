@@ -6291,7 +6291,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   window.xwOpenQrLogin=function(){
     modal.style.display='flex';modal.setAttribute('aria-hidden','false');
     $('xw-qr-desktop-view').style.display=isMobile?'none':'block';$('xw-qr-mobile-view').style.display=isMobile?'block':'none';
-    if(isMobile){$('xw-qr-password-step').style.display='none';$('xw-qr-device-list').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='block';$('xw-qr-manage-devices').style.display='block';var dm=$('xw-qr-device-manager-btn');if(dm)dm.style.display='none';$('xw-qr-manage-devices').style.display='block';startCamera();}else createQr();
+    if(isMobile){$('xw-qr-password-step').style.display='none';$('xw-qr-device-list').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='none';$('xw-qr-manage-devices').style.display='block';var dm=$('xw-qr-device-manager-btn');if(dm)dm.style.display='none';$('xw-qr-manage-devices').style.display='block';startCamera();}else createQr();
   };
   function createQr(){
     stopPolling();setStatus('xw-qr-status','Generating secure one-time QR code…');$('xw-qr-code').innerHTML='';
@@ -6299,7 +6299,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       challenge=d;
       if(!window.QRCode)throw new Error('QR renderer is unavailable. Please reload and try again.');
       qrInstance=new QRCode($('xw-qr-code'),{text:d.qrPayload,width:204,height:204,colorDark:'#071326',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
-      setStatus('xw-qr-status','Scan with your logged-in X-WALLET phone, then approve this computer on your phone.');
+      setStatus('xw-qr-status','Scan with your already logged-in X-WALLET phone. Login will sync automatically.');
       var expiresAt=Number(d.expiresAt||0), ttl=Number(d.ttl||180000);
       if(!expiresAt)expiresAt=Date.now()+ttl;
       function updateExpiry(){var remaining=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));if(remaining<=0){stopPolling();setStatus('xw-qr-expiry','QR code expired. Refresh to create a new code.');setStatus('xw-qr-status','This QR code can no longer be used.');}else setStatus('xw-qr-expiry','QR code expires in '+remaining+' seconds');}
@@ -6341,7 +6341,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     function tick(){
       if(!cameraStream||video.readyState<2){scanFrame=requestAnimationFrame(tick);return;}
       canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.drawImage(video,0,0,canvas.width,canvas.height);
-      if(window.jsQR){var data=ctx.getImageData(0,0,canvas.width,canvas.height);var code=window.jsQR(data.data,data.width,data.height,{inversionAttempts:'attemptBoth'});if(code&&/^xwqr:[a-f0-9]{32}:[a-f0-9]{64}$/i.test(code.data)){scanToken=code.data;stopCamera();$('xw-qr-password-step').style.display='block';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='block';$('xw-qr-approve-btn').style.display='block';$('xw-qr-approve-btn').textContent='Authorize This Computer';$('xw-qr-manage-devices').style.display='none';setStatus('xw-qr-camera-status','Computer QR detected. Review and approve the login below.');return;}}
+      if(window.jsQR){var data=ctx.getImageData(0,0,canvas.width,canvas.height);var code=window.jsQR(data.data,data.width,data.height,{inversionAttempts:'attemptBoth'});if(code&&/^xwqr:[a-f0-9]{32}:[a-f0-9]{64}$/i.test(code.data)){scanToken=code.data;stopCamera();$('xw-qr-password-step').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='none';$('xw-qr-manage-devices').style.display='none';setStatus('xw-qr-camera-status','Computer QR detected. Signing in and syncing your wallet…');window.xwApproveQr();return;}}
       scanFrame=requestAnimationFrame(tick);
     }
     scanFrame=requestAnimationFrame(tick);
@@ -6359,7 +6359,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       ((localStorage.getItem('KEY_PASS') || '').length >= 6) ||
       ((localStorage.getItem('wallet_pass_val') || '').length >= 6);
     if(!currentUid || !phoneWalletSession){
-      setStatus('xw-qr-camera-status','Please unlock your existing X-WALLET session on this phone, then approve again.');
+      setStatus('xw-qr-camera-status','Please open X-WALLET on this phone and sign in before scanning the computer QR code.');
       return;
     }
     var btn=$('xw-qr-approve-btn');btn.disabled=true;btn.textContent='Authorizing…';
@@ -6381,7 +6381,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
         setTimeout(function(){if(modal.style.display!=='none')startCamera();},900);
       }else setStatus('xw-qr-camera-status',reason);
     }
-    finally{btn.disabled=false;btn.textContent='Authorize This Computer';}
+    finally{btn.disabled=false;btn.textContent='';}
   };
   window.xwShowDeviceManager=function(){
     stopCamera();$('xw-qr-password-step').style.display='block';$('xw-qr-device-list').style.display='none';
