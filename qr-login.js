@@ -103,23 +103,34 @@ router.post('/create', async (_req, res) => {
 router.post('/approve', async (req, res) => {
   if (!requireDb(res)) return;
   try {
-    const { qrPayload, uid, deviceLabel, walletName, avatarUrl, phoneApproval } = req.body || {};
+    const { qrPayload, uid, deviceLabel, walletName, avatarUrl } = req.body || {};
     const match = /^xwqr:([a-f0-9]{32}):([a-f0-9]{64})$/i.exec(String(qrPayload || ''));
-    // Approval is granted only after the already-logged-in phone explicitly
-    // presses the authorization button. No wallet password is requested here.
-    if (!match || !safeUid(String(uid || '')) || phoneApproval !== true) {
+    // Possession of the short-lived, one-time QR secret from the already-open
+    // wallet scanner is the approval. No second button or password is needed.
+    if (!match || !safeUid(String(uid || ''))) {
       return res.status(400).json({ ok: false, error: 'invalid-approval-request' });
     }
     const challengeId = match[1];
     const scanSecret = match[2];
     const challengeRef = db.ref(`qrLoginChallenges/${challengeId}`);
+    const existingSnap = await challengeRef.once('value');
+    const existing = existingSnap.val() || {};
+    if (!safeEqualHex(hash(scanSecret), existing.scanTokenHash)) {
+      return res.status(401).json({ ok: false, error: 'invalid-qr-token' });
+    }
+    // Make retries safe: a phone may retry after a slow/mobile network response.
+    if ((existing.status === 'approved' || existing.status === 'consumed') && existing.uid === String(uid)) {
+      res.set('Cache-Control', 'no-store');
+      return res.json({ ok: true, approved: true, message: 'desktop-authorized' });
+    }
+    if (existing.status === 'approving' && existing.uid === String(uid)) {
+      res.set('Cache-Control', 'no-store');
+      return res.json({ ok: true, approved: true, pending: true, message: 'desktop-authorization-processing' });
+    }
+
     const sessionId = randomHex(16);
     const sessionToken = hash(`xwqr-device-session:${scanSecret}:${uid}`);
     const approvedAt = Date.now();
-
-    // Reserve the one-time challenge atomically before writing any device data.
-    // This prevents parallel approval requests and avoids a slow database write
-    // making a still-valid QR expire halfway through authorization.
     const tx = await challengeRef.transaction(current => {
       if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now()) return;
       if (!safeEqualHex(hash(scanSecret), current.scanTokenHash)) {
@@ -137,17 +148,18 @@ router.post('/approve', async (req, res) => {
 
     if (!tx.committed) {
       const latest = (tx.snapshot && tx.snapshot.val()) || {};
-      const error = Number(latest.expiresAt || 0) <= Date.now() || !latest.status
-        ? 'qr-expired-or-already-used'
-        : latest.status === 'locked' ? 'too-many-attempts' : 'qr-expired-or-already-used';
-      return res.status(409).json({ ok: false, error });
+      if ((latest.status === 'approved' || latest.status === 'consumed' || latest.status === 'approving') && latest.uid === String(uid)) {
+        res.set('Cache-Control', 'no-store');
+        return res.json({ ok: true, approved: true, pending: latest.status === 'approving', message: 'desktop-authorized' });
+      }
+      const error = latest.status === 'locked' ? 'too-many-attempts'
+        : Number(latest.expiresAt || 0) <= Date.now() || !latest.status ? 'qr-expired-or-already-used'
+        : latest.status === 'pending' ? 'invalid-qr-token' : 'qr-expired-or-already-used';
+      return res.status(error === 'invalid-qr-token' ? 401 : 409).json({ ok: false, error });
     }
     const reserved = tx.snapshot.val() || {};
     if (reserved.status !== 'approving' || reserved.uid !== String(uid) || reserved.sessionId !== sessionId) {
-      const error = reserved.status === 'locked' ? 'too-many-attempts'
-        : reserved.status === 'pending' ? 'invalid-qr-token'
-        : 'qr-expired-or-already-used';
-      return res.status(error === 'invalid-qr-token' ? 401 : 409).json({ ok: false, error });
+      return res.status(409).json({ ok: false, error: 'qr-expired-or-already-used' });
     }
 
     const device = {
@@ -195,20 +207,39 @@ router.post('/poll', async (req, res) => {
       await ref.update({ status: 'expired' });
       return res.json({ ok: true, status: 'expired' });
     }
-    if (challenge.status !== 'approved') return res.json({ ok: true, status: challenge.status || 'expired' });
-    const tx = await ref.transaction(current => {
-      if (!current || current.status !== 'approved' || !safeEqualHex(hash(pollSecret), current.pollTokenHash)) return;
-      current.status = 'consumed'; current.consumedAt = Date.now();
-      return current;
-    });
-    if (!tx.committed) return res.json({ ok: true, status: 'consumed' });
-    const done = tx.snapshot.val();
-    const userSnap = await db.ref(`users/${done.uid}`).once('value');
+    if (challenge.status !== 'approved' && challenge.status !== 'consumed') {
+      return res.json({ ok: true, status: challenge.status || 'expired' });
+    }
+
+    // Read the account before consuming the one-time challenge. If Firebase
+    // has a transient read failure, the desktop can safely poll again.
+    const userSnap = await db.ref(`users/${challenge.uid}`).once('value');
     const user = userSnap.val() || {};
     const profile = user.walletClientProfile || {};
-    await ref.update({ sessionTokenHash: null, pollTokenHash: null, scanTokenHash: null });
+    if (!challenge.sessionId || !challenge.uid) return res.status(409).json({ ok: false, error: 'qr-session-incomplete' });
+
+    if (challenge.status === 'approved') {
+      const tx = await ref.transaction(current => {
+        if (!current || !safeEqualHex(hash(pollSecret), current.pollTokenHash)) return;
+        if (current.status === 'approved') {
+          current.status = 'consumed';
+          current.consumedAt = Date.now();
+          return current;
+        }
+        if (current.status === 'consumed') return current;
+        return;
+      });
+      if (!tx.committed) {
+        const latest = (tx.snapshot && tx.snapshot.val()) || {};
+        if (latest.status !== 'consumed' || !safeEqualHex(hash(pollSecret), latest.pollTokenHash)) {
+          return res.json({ ok: true, status: latest.status || 'expired' });
+        }
+      }
+    }
+    // Keep the poll hash until normal TTL cleanup so a lost HTTP response can
+    // be retried idempotently by the same desktop without re-scanning.
     res.set('Cache-Control', 'no-store');
-    return res.json({ ok: true, status: 'approved', uid: done.uid, sessionId: done.sessionId,
+    return res.json({ ok: true, status: 'approved', uid: challenge.uid, sessionId: challenge.sessionId,
       profile: { wallet: user.wallet || '', name: profile.walletName || user.walletName || user.name || 'Wallet 1', avatarUrl: profile.avatarUrl || '' }
     });
   } catch (e) {

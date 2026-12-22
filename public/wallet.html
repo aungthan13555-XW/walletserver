@@ -6351,24 +6351,20 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     var currentUid=uid();
     // Reuse the phone's existing unlocked wallet session. Do not ask the user
     // to log in again or enter the wallet password during QR approval.
-    var phoneWalletSession =
-      sessionStorage.getItem('xw_passcode_verified') === '1' ||
-      !!localStorage.getItem('xw_qr_session_token') ||
-      localStorage.getItem('wallet_has_initialized') === '1' ||
-      localStorage.getItem('has_set_pwd') === 'true' ||
-      ((localStorage.getItem('KEY_PASS') || '').length >= 6) ||
-      ((localStorage.getItem('wallet_pass_val') || '').length >= 6);
-    if(!currentUid || !phoneWalletSession){
-      setStatus('xw-qr-camera-status','Please open X-WALLET on this phone and sign in before scanning the computer QR code.');
+    // The wallet account ID is taken from the already-open mobile wallet.
+    // The one-time QR secret is the scan approval; no extra password or
+    // confirmation step is shown after a successful camera scan.
+    if(!currentUid){
+      setStatus('xw-qr-camera-status','Please sign in to X-WALLET on this phone before scanning.');
       return;
     }
     var btn=$('xw-qr-approve-btn');btn.disabled=true;btn.textContent='Authorizing…';
     try{
-      await api('/api/qr-login/approve',{qrPayload:scanToken,uid:currentUid,phoneApproval:true,deviceLabel:(/Android|iPhone|iPad/i.test(navigator.userAgent)?'Mobile device':'Phone browser'),walletName:localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'Wallet 1',avatarUrl:localStorage.getItem('KEY_AVATAR')||localStorage.getItem('user_avatar_url')||''});
+      await api('/api/qr-login/approve',{qrPayload:scanToken,uid:currentUid,deviceLabel:(/Android|iPhone|iPad/i.test(navigator.userAgent)?'Mobile device':'Phone browser'),walletName:localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'Wallet 1',avatarUrl:localStorage.getItem('KEY_AVATAR')||localStorage.getItem('user_avatar_url')||''});
       $('xw-qr-password').value='';
       $('xw-qr-password-step').style.display='none';
       $('xw-qr-approval-prompt').style.display='none';
-      setStatus('xw-qr-camera-status','Computer authorized successfully. Your wallet data is syncing.');
+      setStatus('xw-qr-camera-status','QR scan successful. Your computer is connecting and syncing wallet data.');
       setTimeout(close,1800);
     }catch(e){
       var reason=e.message||'Authorization failed.';
