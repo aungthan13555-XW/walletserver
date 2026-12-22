@@ -6279,13 +6279,13 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   var modal=document.getElementById('xw-qr-login-modal');
   if(!modal) return;
   var isMobile=!!(window.matchMedia&&window.matchMedia('(max-width:850px)').matches);
-  var challenge=null, pollTimer=null, expiryTimer=null, cameraStream=null, scanFrame=null, scanToken=null, qrInstance=null;
+  var challenge=null, pollTimer=null, expiryTimer=null, cameraStream=null, scanFrame=null, scanToken=null, qrInstance=null, pollInFlight=false, approveInFlight=false;
   var $=function(id){return document.getElementById(id);};
   function uid(){return localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';}
   function setStatus(id,msg){var el=$(id);if(el)el.textContent=msg;}
   function api(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(async function(r){var d=await r.json().catch(function(){return {}});if(!r.ok||d.ok===false)throw new Error(d.error||d.message||'Request failed');return d;});}
   function stopCamera(){if(scanFrame){cancelAnimationFrame(scanFrame);scanFrame=null;}if(cameraStream){cameraStream.getTracks().forEach(function(t){t.stop();});cameraStream=null;}var v=$('xw-qr-video');if(v){v.pause();v.srcObject=null;}}
-  function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}if(expiryTimer){clearInterval(expiryTimer);expiryTimer=null;}}
+  function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}if(expiryTimer){clearInterval(expiryTimer);expiryTimer=null;}pollInFlight=false;}
   function close(){stopCamera();stopPolling();modal.style.display='none';modal.setAttribute('aria-hidden','true');if($('xw-qr-password'))$('xw-qr-password').value='';challenge=null;scanToken=null;}
   window.xwCloseQrLogin=close;
   window.xwOpenQrLogin=function(){
@@ -6314,7 +6314,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     var digest=await window.crypto.subtle.digest('SHA-256',bytes);
     return Array.from(new Uint8Array(digest)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
   }
-  async function pollQr(){if(!challenge)return;try{var d=await api('/api/qr-login/poll',{challengeId:challenge.challengeId,pollSecret:challenge.pollSecret});
+  async function pollQr(){if(!challenge||pollInFlight)return;pollInFlight=true;try{var d=await api('/api/qr-login/poll',{challengeId:challenge.challengeId,pollSecret:challenge.pollSecret});
     if(d.status==='approved'&&d.uid){stopPolling();
       var scanSecret=String(challenge.qrPayload||'').split(':')[2]||'';
       var sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);
@@ -6326,7 +6326,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       setStatus('xw-qr-status','Login approved. Syncing your wallet data…');
       setTimeout(function(){close();window.location.reload();},650);
     }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');}
-  }catch(e){console.warn('[XW QR poll]',e.message);}}
+  }catch(e){console.warn('[XW QR poll]',e.message);}finally{pollInFlight=false;}}
   async function startCamera(){
     setStatus('xw-qr-camera-status','Requesting camera access…');
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setStatus('xw-qr-camera-status','Camera access requires HTTPS and a supported browser.');return;}
@@ -6347,6 +6347,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     scanFrame=requestAnimationFrame(tick);
   }
   window.xwApproveQr=async function(){
+    if(approveInFlight)return;
     if(!scanToken){setStatus('xw-qr-camera-status','Please scan a valid computer QR code first.');return;}
     var currentUid=uid();
     // Reuse the phone's existing unlocked wallet session. Do not ask the user
@@ -6358,7 +6359,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       setStatus('xw-qr-camera-status','Please sign in to X-WALLET on this phone before scanning.');
       return;
     }
-    var btn=$('xw-qr-approve-btn');btn.disabled=true;btn.textContent='Authorizing…';
+    var btn=$('xw-qr-approve-btn');approveInFlight=true;if(btn){btn.disabled=true;btn.textContent='Signing in…';}
     try{
       await api('/api/qr-login/approve',{qrPayload:scanToken,uid:currentUid,deviceLabel:(/Android|iPhone|iPad/i.test(navigator.userAgent)?'Mobile device':'Phone browser'),walletName:localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'Wallet 1',avatarUrl:localStorage.getItem('KEY_AVATAR')||localStorage.getItem('user_avatar_url')||''});
       $('xw-qr-password').value='';
@@ -6377,7 +6378,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
         setTimeout(function(){if(modal.style.display!=='none')startCamera();},900);
       }else setStatus('xw-qr-camera-status',reason);
     }
-    finally{btn.disabled=false;btn.textContent='';}
+    finally{approveInFlight=false;if(btn){btn.disabled=false;btn.textContent='';}}
   };
   window.xwShowDeviceManager=function(){
     stopCamera();$('xw-qr-password-step').style.display='block';$('xw-qr-device-list').style.display='none';

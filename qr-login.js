@@ -196,51 +196,53 @@ router.post('/approve', async (req, res) => {
 
 router.post('/poll', async (req, res) => {
   if (!requireDb(res)) return;
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   try {
     const { challengeId, pollSecret } = req.body || {};
-    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) return res.status(400).json({ ok: false, error: 'invalid-request' });
+    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) {
+      return res.status(400).json({ ok: false, error: 'invalid-request' });
+    }
     const ref = db.ref(`qrLoginChallenges/${challengeId}`);
     const snap = await ref.once('value');
     const challenge = snap.val() || {};
-    if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
+    if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) {
+      return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
+    }
     if (challenge.status === 'pending' && Number(challenge.expiresAt || 0) <= Date.now()) {
       await ref.update({ status: 'expired' });
       return res.json({ ok: true, status: 'expired' });
     }
+    if (challenge.status === 'approving') return res.json({ ok: true, status: 'approving' });
     if (challenge.status !== 'approved' && challenge.status !== 'consumed') {
       return res.json({ ok: true, status: challenge.status || 'expired' });
     }
+    if (!challenge.uid || !challenge.sessionId) {
+      console.error('[QR login] approved challenge is missing uid/sessionId:', challengeId);
+      return res.status(409).json({ ok: false, error: 'qr-session-incomplete' });
+    }
 
-    // Read the account before consuming the one-time challenge. If Firebase
-    // has a transient read failure, the desktop can safely poll again.
-    const userSnap = await db.ref(`users/${challenge.uid}`).once('value');
+    // Polling is deliberately idempotent. Do not consume the challenge on the
+    // first desktop poll: overlapping/slow requests must all receive the same
+    // approved session instead of racing and making the desktop think it expired.
+    const [userSnap, sessionSnap] = await Promise.all([
+      db.ref(`users/${challenge.uid}`).once('value'),
+      db.ref(`users/${challenge.uid}/deviceSessions/${challenge.sessionId}`).once('value')
+    ]);
+    if (!sessionSnap.exists() || (sessionSnap.val() || {}).status !== 'active') {
+      return res.status(409).json({ ok: false, error: 'qr-session-inactive' });
+    }
     const user = userSnap.val() || {};
     const profile = user.walletClientProfile || {};
-    if (!challenge.sessionId || !challenge.uid) return res.status(409).json({ ok: false, error: 'qr-session-incomplete' });
-
-    if (challenge.status === 'approved') {
-      const tx = await ref.transaction(current => {
-        if (!current || !safeEqualHex(hash(pollSecret), current.pollTokenHash)) return;
-        if (current.status === 'approved') {
-          current.status = 'consumed';
-          current.consumedAt = Date.now();
-          return current;
-        }
-        if (current.status === 'consumed') return current;
-        return;
-      });
-      if (!tx.committed) {
-        const latest = (tx.snapshot && tx.snapshot.val()) || {};
-        if (latest.status !== 'consumed' || !safeEqualHex(hash(pollSecret), latest.pollTokenHash)) {
-          return res.json({ ok: true, status: latest.status || 'expired' });
-        }
+    return res.json({
+      ok: true,
+      status: 'approved',
+      uid: challenge.uid,
+      sessionId: challenge.sessionId,
+      profile: {
+        wallet: user.wallet || '',
+        name: profile.walletName || user.walletName || user.name || 'Wallet 1',
+        avatarUrl: profile.avatarUrl || ''
       }
-    }
-    // Keep the poll hash until normal TTL cleanup so a lost HTTP response can
-    // be retried idempotently by the same desktop without re-scanning.
-    res.set('Cache-Control', 'no-store');
-    return res.json({ ok: true, status: 'approved', uid: challenge.uid, sessionId: challenge.sessionId,
-      profile: { wallet: user.wallet || '', name: profile.walletName || user.walletName || user.name || 'Wallet 1', avatarUrl: profile.avatarUrl || '' }
     });
   } catch (e) {
     console.error('[QR login] poll failed:', e.message);
