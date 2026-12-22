@@ -71,6 +71,51 @@ function requireDb(res) {
 
 router.get('/health', (_req, res) => res.json({ ok: true, service: 'xwallet-qr-login', database: !!db }));
 
+// Resolve legacy browser UID aliases against the real Firebase user records.
+// If two different IDs both exist, fail closed rather than silently choosing the wrong wallet.
+router.post('/resolve-uid', async (req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    const supplied = Array.isArray(req.body && req.body.uids) ? req.body.uids : [];
+    const candidates = [...new Set(supplied.map(v => String(v || '').trim()).filter(safeUid))].slice(0, 3);
+    if (!candidates.length) return res.status(400).json({ ok: false, error: 'wallet-uid-missing' });
+    const matches = [];
+    for (const candidate of candidates) {
+      const snap = await db.ref(`users/${candidate}`).once('value');
+      if (snap.exists()) matches.push({ uid: candidate, user: snap.val() || {} });
+    }
+    if (!matches.length) return res.status(404).json({ ok: false, error: 'wallet-not-found' });
+    let selected = matches[0];
+    if (matches.length > 1) {
+      // Older builds may already have created a blank placeholder for a generated UID.
+      // Prefer the account carrying real wallet credentials and persisted wallet state.
+      const score = user => {
+        let n = 0;
+        if (user.passwordHash) n += 12;
+        if (user.settings && user.settings.loginPassword) n += 12;
+        if (user.wallet) n += 4;
+        if (Number(user.balance || 0) !== 0) n += 3;
+        if (user.bonus && (user.bonus.claimed === true || Number(user.bonus.pendingAmount || 0) > 0)) n += 3;
+        if (user.vipState && typeof user.vipState === 'object') n += 3;
+        if (user.deviceSessions && Object.keys(user.deviceSessions).length) n += 2;
+        if (user.walletClientProfile && typeof user.walletClientProfile === 'object') n += 1;
+        if (user.withdrawPassword || (user.settings && user.settings.withdrawPassword)) n += 2;
+        return n;
+      };
+      const ranked = matches.map(item => ({ ...item, score: score(item.user) })).sort((a, b) => b.score - a.score);
+      if (ranked.length > 1 && ranked[0].score === ranked[1].score) {
+        return res.status(409).json({ ok: false, error: 'wallet-uid-conflict' });
+      }
+      selected = ranked[0];
+    }
+    res.set('Cache-Control', 'no-store');
+    return res.json({ ok: true, uid: selected.uid });
+  } catch (e) {
+    console.error('[QR login] UID resolution failed:', e.message);
+    return res.status(500).json({ ok: false, error: 'wallet-uid-resolution-failed' });
+  }
+});
+
 router.post('/create', async (_req, res) => {
   if (!requireDb(res)) return;
   try {
@@ -112,6 +157,14 @@ router.post('/approve', async (req, res) => {
     }
     const challengeId = match[1];
     const scanSecret = match[2];
+    // Never authorize a generated/stale UID that does not belong to an existing wallet.
+    // This prevents a successful-looking QR login from binding the desktop to an empty account.
+    const userRef = db.ref(`users/${uid}`);
+    const userCheck = await userRef.once('value');
+    if (!userCheck.exists()) {
+      return res.status(404).json({ ok: false, error: 'wallet-not-found' });
+    }
+
     const challengeRef = db.ref(`qrLoginChallenges/${challengeId}`);
     const existingSnap = await challengeRef.once('value');
     const existing = existingSnap.val() || {};
@@ -196,53 +249,52 @@ router.post('/approve', async (req, res) => {
 
 router.post('/poll', async (req, res) => {
   if (!requireDb(res)) return;
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   try {
     const { challengeId, pollSecret } = req.body || {};
-    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) {
-      return res.status(400).json({ ok: false, error: 'invalid-request' });
-    }
+    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) return res.status(400).json({ ok: false, error: 'invalid-request' });
     const ref = db.ref(`qrLoginChallenges/${challengeId}`);
     const snap = await ref.once('value');
     const challenge = snap.val() || {};
-    if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) {
-      return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
-    }
+    if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
     if (challenge.status === 'pending' && Number(challenge.expiresAt || 0) <= Date.now()) {
       await ref.update({ status: 'expired' });
       return res.json({ ok: true, status: 'expired' });
     }
-    if (challenge.status === 'approving') return res.json({ ok: true, status: 'approving' });
     if (challenge.status !== 'approved' && challenge.status !== 'consumed') {
       return res.json({ ok: true, status: challenge.status || 'expired' });
     }
-    if (!challenge.uid || !challenge.sessionId) {
-      console.error('[QR login] approved challenge is missing uid/sessionId:', challengeId);
-      return res.status(409).json({ ok: false, error: 'qr-session-incomplete' });
-    }
 
-    // Polling is deliberately idempotent. Do not consume the challenge on the
-    // first desktop poll: overlapping/slow requests must all receive the same
-    // approved session instead of racing and making the desktop think it expired.
-    const [userSnap, sessionSnap] = await Promise.all([
-      db.ref(`users/${challenge.uid}`).once('value'),
-      db.ref(`users/${challenge.uid}/deviceSessions/${challenge.sessionId}`).once('value')
-    ]);
-    if (!sessionSnap.exists() || (sessionSnap.val() || {}).status !== 'active') {
-      return res.status(409).json({ ok: false, error: 'qr-session-inactive' });
-    }
+    // Read the account before consuming the one-time challenge. If Firebase
+    // has a transient read failure, the desktop can safely poll again.
+    if (!challenge.sessionId || !challenge.uid) return res.status(409).json({ ok: false, error: 'qr-session-incomplete' });
+    const userSnap = await db.ref(`users/${challenge.uid}`).once('value');
+    if (!userSnap.exists()) return res.status(404).json({ ok: false, error: 'wallet-not-found' });
     const user = userSnap.val() || {};
     const profile = user.walletClientProfile || {};
-    return res.json({
-      ok: true,
-      status: 'approved',
-      uid: challenge.uid,
-      sessionId: challenge.sessionId,
-      profile: {
-        wallet: user.wallet || '',
-        name: profile.walletName || user.walletName || user.name || 'Wallet 1',
-        avatarUrl: profile.avatarUrl || ''
+
+    if (challenge.status === 'approved') {
+      const tx = await ref.transaction(current => {
+        if (!current || !safeEqualHex(hash(pollSecret), current.pollTokenHash)) return;
+        if (current.status === 'approved') {
+          current.status = 'consumed';
+          current.consumedAt = Date.now();
+          return current;
+        }
+        if (current.status === 'consumed') return current;
+        return;
+      });
+      if (!tx.committed) {
+        const latest = (tx.snapshot && tx.snapshot.val()) || {};
+        if (latest.status !== 'consumed' || !safeEqualHex(hash(pollSecret), latest.pollTokenHash)) {
+          return res.json({ ok: true, status: latest.status || 'expired' });
+        }
       }
+    }
+    // Keep the poll hash until normal TTL cleanup so a lost HTTP response can
+    // be retried idempotently by the same desktop without re-scanning.
+    res.set('Cache-Control', 'no-store');
+    return res.json({ ok: true, status: 'approved', uid: challenge.uid, sessionId: challenge.sessionId,
+      profile: { wallet: user.wallet || '', name: profile.walletName || user.walletName || user.name || 'Wallet 1', avatarUrl: profile.avatarUrl || '' }
     });
   } catch (e) {
     console.error('[QR login] poll failed:', e.message);

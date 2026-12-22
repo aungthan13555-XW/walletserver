@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Built for wealth, made for America</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background-color: transparent;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+
+  .main-title {
+    font-size: 32px;
+    font-weight: 700;
+    color: #FFFFFF;
+    text-align: center;
+    margin-bottom: 16px;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle-row {
+    display: flex;
+    justify-content: center;
+    gap: 120px;
+    margin-bottom: 48px;
+  }
+
+  .subtitle-item {
+    font-size: 14px;
+    font-weight: 400;
+    color: #9CA3AF;
+    letter-spacing: 0.01em;
+  }
+
+  .cards-container {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .card {
+    width: 280px;
+    height: 180px;
+    background-color: #111827;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: linear-gradient(180deg, rgba(59, 130, 246, 0.1) 0%, rgba(59, 130, 246, 0) 100%);
+    pointer-events: none;
+  }
+
+  .card-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #FFFFFF;
+    line-height: 1.3;
+    position: relative;
+    z-index: 1;
+  }
+
+  .card-subtitle {
+    font-size: 12px;
+    font-weight: 400;
+    color: #6B7280;
+    margin-top: auto;
+    position: relative;
+    z-index: 1;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 940px) {
+    .cards-container {
+      flex-direction: column;
+      align-items: center;
+    }
+  }
+
+  @media (max-width: 768px) {
+    body {
+      padding: 8px 8px 8px;
+      justify-content: flex-start;
+      min-height: 0;
+    }
+    .main-title {
+      font-size: 18px;
+      margin-bottom: 4px;
+      line-height: 1.2;
+    }
+    .subtitle-row {
+      gap: 32px;
+      margin-bottom: 12px;
+    }
+    .cards-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      width: 100%;
+      max-width: 600px;
+      padding: 0;
+    }
+    .card {
+      width: 100%;
+      height: auto;
+      min-height: 80px;
+      padding: 10px 10px;
+      border-radius: 8px;
+      overflow: visible;
+    }
+    .card::before {
+      height: 30px;
+    }
+    .card:last-child {
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: calc(50% - 3px);
+      max-width: 280px;
+    }
+    .card-title {
+      font-size: 13px;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+    .card-subtitle {
+      font-size: 9px;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+  }
+
+  @media (max-width: 480px) {
+    body {
+      padding: 4px 4px 4px;
+    }
+    .main-title {
+      font-size: 15px;
+      margin-bottom: 2px;
+    }
+    .subtitle-row {
+      flex-direction: column;
+      gap: 2px;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 10px;
+    }
+    .cards-container {
+      gap: 4px;
+    }
+    .card {
+      min-height: 70px;
+      padding: 8px 8px;
+      border-radius: 6px;
+      overflow: visible;
+    }
+    .card::before {
+      height: 20px;
+    }
+    .card-title {
+      font-size: 12px;
+    }
+    .card-subtitle {
+      font-size: 8px;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <h1 class="main-title">Built for wealth, made for America</h1>
+
+  <div class="subtitle-row">
+    <span class="subtitle-item">App Store Rating</span>
+    <span class="subtitle-item">Google Play Rating</span>
+  </div>
+
+  <div class="cards-container">
+    <div class="card">
+      <p class="card-title">150m+ users globally</p>
+      <p class="card-subtitle">Trusted by investors around the world since 2016</p>
+    </div>
+    <div class="card">
+      <p class="card-title">CFTC and SEC regulated</p>
+      <p class="card-subtitle">Trade crypto options, derivatives, and stocks</p>
+    </div>
+    <div class="card">
+      <p class="card-title">Instant, Zero-fee USD deposit</p>
+      <p class="card-subtitle">Start trading in minutes</p>
+    </div>
+  </div>
+
+</body>
+</html>
