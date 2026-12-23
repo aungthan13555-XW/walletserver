@@ -84,8 +84,8 @@ function validKey(value) { return /^[a-f0-9]{32,64}$/i.test(String(value || ''))
 function browserTabRef(browserKey, clientKey) {
   return db.ref(`qrLoginDesktopBrowsers/${browserKey}/tabs/${clientKey}`);
 }
-function browserCurrentRef(browserKey) {
-  return db.ref(`qrLoginDesktopBrowsers/${browserKey}/currentChallenge`);
+function browserCurrentRef(browserKey, clientKey) {
+  return db.ref(`qrLoginDesktopBrowsers/${browserKey}/currentChallenges/${clientKey}`);
 }
 async function revokeSession(uid, sessionId, reason) {
   if (!uid || !sessionId) return;
@@ -106,7 +106,7 @@ async function supersedeChallenge(challengeId, reason) {
     if (before.uid && before.sessionId) await revokeSession(before.uid, before.sessionId, 'qr-challenge-superseded');
     if (validKey(before.browserKey) && validKey(before.clientKey)) {
       await browserTabRef(before.browserKey, before.clientKey).transaction(current => current && current.challengeId === challengeId ? null : current);
-      await browserCurrentRef(before.browserKey).transaction(current => current && current.challengeId === challengeId ? null : current);
+      await browserCurrentRef(before.browserKey, before.clientKey).transaction(current => current && current.challengeId === challengeId ? null : current);
     }
     return false;
   }
@@ -123,7 +123,7 @@ async function supersedeChallenge(challengeId, reason) {
         if (current && current.challengeId === challengeId) return null;
         return current;
       });
-      await browserCurrentRef(before.browserKey).transaction(current => {
+      await browserCurrentRef(before.browserKey, before.clientKey).transaction(current => {
         if (current && current.challengeId === challengeId) return null;
         return current;
       });
@@ -142,13 +142,19 @@ async function supersedeChallenge(challengeId, reason) {
   });
   const after = (tx.snapshot && tx.snapshot.val()) || {};
   if (after.status === 'superseded') {
+    qrLog('QR_CHALLENGE_SUPERSEDED', {
+      challengeId: String(challengeId).slice(0, 8),
+      browserTag: validKey(after.browserKey) ? hash(after.browserKey).slice(0, 8) : '',
+      clientTag: validKey(after.clientKey) ? hash(after.clientKey).slice(0, 8) : '',
+      reason: String(after.supersededReason || reason || 'replaced').slice(0, 100)
+    });
     if (after.uid && after.sessionId) await revokeSession(after.uid, after.sessionId, 'qr-challenge-superseded');
     if (validKey(after.browserKey) && validKey(after.clientKey)) {
       await browserTabRef(after.browserKey, after.clientKey).transaction(current => {
         if (current && current.challengeId === challengeId) return null;
         return current;
       });
-      await browserCurrentRef(after.browserKey).transaction(current => {
+      await browserCurrentRef(after.browserKey, after.clientKey).transaction(current => {
         if (current && current.challengeId === challengeId) return null;
         return current;
       });
@@ -156,8 +162,8 @@ async function supersedeChallenge(challengeId, reason) {
   }
   return after.status === 'superseded';
 }
-async function activateBrowserSession(browserKey, uid, sessionId, challengeId) {
-  const activeRef = db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSession`);
+async function activateBrowserSession(browserKey, clientKey, uid, sessionId, challengeId) {
+  const activeRef = db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSessions/${clientKey}`);
   let previous = null;
   const tx = await activeRef.transaction(current => {
     previous = current && typeof current === 'object' ? current : null;
@@ -177,26 +183,43 @@ async function activateBrowserSession(browserKey, uid, sessionId, challengeId) {
   }
   return true;
 }
-async function isActiveBrowserSession(browserKey, uid, sessionId) {
-  const snap = await db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSession`).once('value');
+async function isActiveBrowserSession(browserKey, clientKey, uid, sessionId) {
+  const activeRef = db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSessions/${clientKey}`);
+  const snap = await activeRef.once('value');
   const active = snap.val() || {};
-  return active.uid === uid && active.sessionId === sessionId;
+  if (active.uid === uid && active.sessionId === sessionId) return true;
+
+  // Backward compatibility for device sessions created before active-session
+  // pointers became tab-scoped. A valid session token is still required by
+  // /session-check; migrate only when the legacy pointer matches this exact
+  // UID/session pair and does not name a different tab.
+  const legacySnap = await db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSession`).once('value');
+  const legacy = legacySnap.val() || {};
+  if (legacy.uid !== uid || legacy.sessionId !== sessionId ||
+      (legacy.clientKey && legacy.clientKey !== clientKey)) return false;
+  const migrated = await activeRef.transaction(current => {
+    if (current && (current.uid !== uid || current.sessionId !== sessionId)) return;
+    return { uid, sessionId, challengeId: legacy.challengeId || '', updatedAt: Date.now(),
+      migratedFromLegacy: true };
+  });
+  const verified = (migrated.snapshot && migrated.snapshot.val()) || {};
+  return migrated.committed && verified.uid === uid && verified.sessionId === sessionId;
 }
-async function ensureActiveBrowserSession(browserKey, uid, sessionId, challengeId) {
-  const snap = await db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSession`).once('value');
+async function ensureActiveBrowserSession(browserKey, clientKey, uid, sessionId, challengeId) {
+  const snap = await db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSessions/${clientKey}`).once('value');
   const active = snap.val() || {};
   if (active.uid === uid && active.sessionId === sessionId) return true;
   if (active.uid || active.sessionId) return false;
-  return activateBrowserSession(browserKey, uid, sessionId, challengeId);
+  return activateBrowserSession(browserKey, clientKey, uid, sessionId, challengeId);
 }
-async function revokeOtherSessionsForBrowser(uid, browserKey, keepSessionId) {
+async function revokeOtherSessionsForBrowser(uid, browserKey, clientKey, keepSessionId) {
   const ref = db.ref(`users/${uid}/deviceSessions`);
   const snap = await ref.once('value');
   const sessions = snap.val() || {};
   const updates = {};
   for (const [id, session] of Object.entries(sessions)) {
     if (id !== keepSessionId && session && session.status === 'active' &&
-        session.browserKey === browserKey) {
+        session.browserKey === browserKey && session.clientKey === clientKey) {
       updates[`${id}/status`] = 'revoked';
       updates[`${id}/revokedAt`] = Date.now();
       updates[`${id}/revokeReason`] = 'replaced-by-new-qr-login-on-same-browser';
@@ -207,12 +230,24 @@ async function revokeOtherSessionsForBrowser(uid, browserKey, keepSessionId) {
 async function currentPointerMatches(challengeId, browserKey, clientKey) {
   const [tabSnap, browserSnap] = await Promise.all([
     browserTabRef(browserKey, clientKey).once('value'),
-    browserCurrentRef(browserKey).once('value')
+    browserCurrentRef(browserKey, clientKey).once('value')
   ]);
   const tabPointer = tabSnap.val() || {};
   const browserPointer = browserSnap.val() || {};
-  return tabPointer.challengeId === challengeId && tabPointer.clientKey === clientKey &&
+  const matches = tabPointer.challengeId === challengeId && tabPointer.clientKey === clientKey &&
     browserPointer.challengeId === challengeId && browserPointer.clientKey === clientKey;
+  if (!matches) {
+    qrLog('QR_DESKTOP_POINTER_MISMATCH', {
+      challengeId: String(challengeId).slice(0, 8),
+      browserTag: hash(browserKey).slice(0, 8),
+      clientTag: hash(clientKey).slice(0, 8),
+      tabChallengeTag: hash(tabPointer.challengeId || '').slice(0, 8),
+      browserChallengeTag: hash(browserPointer.challengeId || '').slice(0, 8),
+      tabClientMatches: tabPointer.clientKey === clientKey,
+      browserClientMatches: browserPointer.clientKey === clientKey
+    });
+  }
+  return matches;
 }
 async function clearPointerIfCurrent(challengeId, browserKey, clientKey) {
   if (!validKey(browserKey) || !validKey(clientKey)) return;
@@ -221,7 +256,7 @@ async function clearPointerIfCurrent(challengeId, browserKey, clientKey) {
       if (current && current.challengeId === challengeId) return null;
       return current;
     }),
-    browserCurrentRef(browserKey).transaction(current => {
+    browserCurrentRef(browserKey, clientKey).transaction(current => {
       if (current && current.challengeId === challengeId) return null;
       return current;
     })
@@ -257,7 +292,7 @@ router.post('/create', async (req, res) => {
     }
 
     const tabRef = browserTabRef(browserKey, clientKey);
-    const browserRef = browserCurrentRef(browserKey);
+    const browserRef = browserCurrentRef(browserKey, clientKey);
     let displacedBrowserChallengeId = '';
     const browserTx = await browserRef.transaction(current => {
       displacedBrowserChallengeId = current && current.challengeId && current.challengeId !== id
@@ -509,12 +544,12 @@ router.post('/approve', async (req, res) => {
         await supersedeChallenge(challengeId, 'desktop-tab-changed-after-approval');
         return res.status(409).json({ ok: false, error: 'qr-superseded' });
       }
-      const browserSessionActivated = await activateBrowserSession(existing.browserKey, uidValue, sessionId, challengeId);
+      const browserSessionActivated = await activateBrowserSession(existing.browserKey, existing.clientKey, uidValue, sessionId, challengeId);
       if (!browserSessionActivated) {
         await supersedeChallenge(challengeId, 'newer-session-won-same-browser');
         return res.status(409).json({ ok: false, error: 'qr-session-replaced-by-newer-login' });
       }
-      await revokeOtherSessionsForBrowser(uidValue, existing.browserKey, sessionId);
+      await revokeOtherSessionsForBrowser(uidValue, existing.browserKey, existing.clientKey, sessionId);
       qrLog('QR_APPROVE_SUCCESS', { challengeId: challengeId.slice(0, 8), uidTag,
         browserTag: hash(existing.browserKey).slice(0, 8), clientTag: hash(existing.clientKey).slice(0, 8),
         sessionId: sessionId.slice(0, 8) });
@@ -624,7 +659,7 @@ router.post('/poll', async (req, res) => {
     const session = sessionSnap.val() || {};
     if (session.status !== 'active' || !safeEqualHex(session.tokenHash, challenge.sessionTokenHash) ||
         session.browserKey !== browserKey || session.clientKey !== clientKey ||
-        !(await ensureActiveBrowserSession(browserKey, challenge.uid, challenge.sessionId, challengeId))) {
+        !(await ensureActiveBrowserSession(browserKey, clientKey, challenge.uid, challenge.sessionId, challengeId))) {
       return res.status(409).json({ ok: false, error: 'qr-session-not-active' });
     }
     const userSnap = await db.ref(`users/${challenge.uid}`).once('value');
@@ -635,7 +670,32 @@ router.post('/poll', async (req, res) => {
     const profile = user.walletClientProfile || {};
 
     if (challenge.status === 'approved') {
+      // The same Admin SDK cold-cache behavior can occur on the one-time
+      // approved -> consumed transaction. Seed only the first null local
+      // callback from a fresh, verified read; the server-side compare still
+      // protects against a concurrent replacement or poll.
+      const consumeReadSnap = await ref.once('value');
+      const consumeRead = consumeReadSnap.val() || {};
+      if (consumeRead.status !== 'approved' || consumeRead.uid !== challenge.uid ||
+          consumeRead.sessionId !== challenge.sessionId ||
+          !safeEqualHex(hash(pollSecret), consumeRead.pollTokenHash) ||
+          consumeRead.browserKey !== browserKey || consumeRead.clientKey !== clientKey) {
+        qrLog('QR_POLL_CONSUME_PRECHECK_FAILED', {
+          challengeId: String(challengeId).slice(0, 8),
+          status: consumeRead.status || 'missing',
+          sessionMatches: consumeRead.sessionId === challenge.sessionId
+        });
+        return res.json({ ok: true, status: consumeRead.status || 'superseded' });
+      }
+      let seededConsumeFromVerifiedRead = false;
       const tx = await ref.transaction(current => {
+        if (current == null && !seededConsumeFromVerifiedRead) {
+          seededConsumeFromVerifiedRead = true;
+          current = JSON.parse(JSON.stringify(consumeRead));
+          qrLog('QR_POLL_TX_LOCAL_CACHE_SEEDED', {
+            challengeId: String(challengeId).slice(0, 8), phase: 'consume'
+          });
+        }
         if (!current || current.status !== 'approved' || current.uid !== challenge.uid ||
             current.sessionId !== challenge.sessionId || !safeEqualHex(hash(pollSecret), current.pollTokenHash) ||
             current.browserKey !== browserKey || current.clientKey !== clientKey) return;
@@ -644,6 +704,11 @@ router.post('/poll', async (req, res) => {
         return current;
       });
       const latest = (tx.snapshot && tx.snapshot.val()) || {};
+      qrLog('QR_POLL_CONSUME_RESULT', {
+        challengeId: String(challengeId).slice(0, 8),
+        committed: !!tx.committed, status: latest.status || 'missing',
+        sessionMatches: latest.sessionId === challenge.sessionId
+      });
       if (!tx.committed && !(latest.status === 'consumed' && latest.sessionId === challenge.sessionId)) {
         return res.json({ ok: true, status: latest.status || 'superseded' });
       }
@@ -653,7 +718,7 @@ router.post('/poll', async (req, res) => {
       await supersedeChallenge(challengeId, 'poll-pointer-changed-before-response');
       return res.json({ ok: true, status: 'superseded' });
     }
-    await revokeOtherSessionsForBrowser(challenge.uid, browserKey, challenge.sessionId);
+    await revokeOtherSessionsForBrowser(challenge.uid, browserKey, clientKey, challenge.sessionId);
     res.set('Cache-Control', 'no-store');
     qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: 'approved',
       uidTag: hash(challenge.uid).slice(0, 10), sessionId: String(challenge.sessionId).slice(0, 8) });
@@ -678,7 +743,7 @@ router.post('/session-check', async (req, res) => {
     const session = snap.val() || {};
     let valid = session.status === 'active' && safeEqualHex(hash(sessionToken), session.tokenHash);
     if (valid && session.browserKey) {
-      valid = await isActiveBrowserSession(session.browserKey, String(uid), String(sessionId));
+      valid = await isActiveBrowserSession(session.browserKey, session.clientKey, String(uid), String(sessionId));
       if (!valid) await revokeSession(String(uid), String(sessionId), 'browser-session-pointer-mismatch');
     }
     if (valid) await ref.child('lastSeenAt').set(Date.now());
