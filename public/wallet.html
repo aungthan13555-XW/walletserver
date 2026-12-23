@@ -6374,13 +6374,16 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     }catch(e){
       var reason=e.message||'Authorization failed.';
       console.warn('[XW QR approve] failed:',reason);
-      if(reason==='qr-expired'||reason==='qr-expired-or-already-used'||reason==='qr-expired-or-used'){
+      if(reason==='qr-expired'||reason==='qr-expired-or-already-used'||reason==='qr-expired-or-used'||reason==='qr-status-missing'||reason==='qr-state-conflict'){
         scanToken=null;
+        stopCamera();
         $('xw-qr-password-step').style.display='none';
         $('xw-qr-approval-prompt').style.display='none';
         $('xw-qr-approve-btn').style.display='none';
-        setStatus('xw-qr-camera-status','This QR code has expired or was already used. Refresh the QR code on the computer, then scan again.');
-        setTimeout(function(){if(modal.style.display!=='none')startCamera();},900);
+        setStatus('xw-qr-camera-status',
+          reason==='qr-status-missing'
+            ? 'The QR authorization record is incomplete. Close this scanner, refresh the QR code on your computer, and try once more.'
+            : 'This QR authorization could not be completed. Refresh the QR code on your computer before scanning again.');
       }else if(reason==='qr-already-approved'){
         setStatus('xw-qr-camera-status','This QR code was already approved. Check the computer; if it has not logged in, refresh the QR code and scan once.');
       }else if(reason==='qr-state-conflict'){

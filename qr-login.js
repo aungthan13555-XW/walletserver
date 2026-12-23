@@ -79,24 +79,32 @@ router.get('/health', (_req, res) => res.json({ ok: true, service: 'xwallet-qr-l
 router.post('/create', async (_req, res) => {
   if (!requireDb(res)) return;
   try {
-    // Best-effort cleanup of expired records.
-    try {
-      const old = await db.ref('qrLoginChallenges').orderByChild('expiresAt').endAt(Date.now()).once('value');
-      const values = old.val() || {};
-      const updates = {};
-      Object.keys(values).forEach(key => { updates[key] = null; });
-      if (Object.keys(updates).length) await db.ref('qrLoginChallenges').update(updates);
-    } catch (e) { console.warn('[QR login] cleanup skipped:', e.message); }
+    // Do not globally delete challenge records during QR creation: cleanup can
+    // race with an approval in another browser tab. Expiry is enforced per challenge.
 
     const id = randomHex(16);
     const scanSecret = randomHex(32);
     const pollSecret = randomHex(32);
     const createdAt = Date.now();
     const expiresAt = createdAt + TTL_MS;
-    await db.ref(`qrLoginChallenges/${id}`).set({
+    const challengeRef = db.ref(`qrLoginChallenges/${id}`);
+    await challengeRef.set({
       status: 'pending', scanTokenHash: hash(scanSecret), pollTokenHash: hash(pollSecret),
       createdAt, expiresAt, attempts: 0
     });
+    const verifySnap = await challengeRef.once('value');
+    const verify = verifySnap.val() || {};
+    if (verify.status !== 'pending' ||
+        !safeEqualHex(verify.scanTokenHash, hash(scanSecret)) ||
+        !safeEqualHex(verify.pollTokenHash, hash(pollSecret))) {
+      console.error('[QR login] create verification failed:', JSON.stringify({
+        challengeId: id.slice(0, 8), status: verify.status || 'missing',
+        hasScanHash: !!verify.scanTokenHash, hasPollHash: !!verify.pollTokenHash
+      }));
+      await challengeRef.remove().catch(() => {});
+      return res.status(503).json({ ok: false, error: 'qr-challenge-write-not-confirmed' });
+    }
+    qrLog('QR_CREATE_VERIFIED', { challengeId: id.slice(0, 8), status: verify.status });
     res.set('Cache-Control', 'no-store');
     qrLog('QR_CREATED', { challengeId: id.slice(0, 8), expiresAt, ttl: TTL_MS });
     res.set('Cache-Control', 'no-store');
@@ -125,8 +133,33 @@ router.post('/approve', async (req, res) => {
     const existingSnap = await challengeRef.once('value');
     const existing = existingSnap.val() || {};
     if (!safeEqualHex(hash(scanSecret), existing.scanTokenHash)) {
+      qrLog('QR_APPROVE_REJECTED', {
+        challengeId: challengeId.slice(0, 8), reason: existing.status ? 'scan-secret-mismatch' : 'challenge-record-or-secret-missing'
+      });
       return res.status(401).json({ ok: false, error: 'invalid-qr-token' });
     }
+
+    // Recover a legacy/incomplete challenge whose token hashes and TTL are valid
+    // but whose status field is absent. The scan secret must match before repair.
+    if (!existing.status && Number(existing.expiresAt || 0) > Date.now()) {
+      const normalized = await challengeRef.transaction(current => {
+        if (!current || current.status ||
+            !safeEqualHex(hash(scanSecret), current.scanTokenHash) ||
+            Number(current.expiresAt || 0) <= Date.now()) return;
+        current.status = 'pending';
+        current.attempts = Number(current.attempts || 0);
+        current.statusRecoveredAt = Date.now();
+        return current;
+      });
+      const recovered = (normalized.snapshot && normalized.snapshot.val()) || {};
+      if (normalized.committed && recovered.status === 'pending') {
+        Object.assign(existing, recovered);
+        qrLog('QR_STATUS_RECOVERED', { challengeId: challengeId.slice(0, 8), recovery: 'missing-status' });
+      } else {
+        qrLog('QR_STATUS_RECOVERY_FAILED', { challengeId: challengeId.slice(0, 8), status: recovered.status || 'missing' });
+      }
+    }
+
     // Make retries safe: the same phone UID may retry after a lost mobile response.
     if ((existing.status === 'approved' || existing.status === 'consumed') && existing.uid === String(uid)) {
       qrLog('QR_APPROVE_IDEMPOTENT', { challengeId: challengeId.slice(0, 8), uidTag, status: existing.status });
@@ -177,7 +210,7 @@ router.post('/approve', async (req, res) => {
     }
     if (existing.status !== 'pending') {
       const reason = Number(existing.expiresAt || 0) <= Date.now() || existing.status === 'expired'
-        ? 'qr-expired' : existing.status === 'locked' ? 'too-many-attempts'
+        ? 'qr-expired' : !existing.status ? 'qr-status-missing' : existing.status === 'locked' ? 'too-many-attempts'
         : (existing.status === 'approved' || existing.status === 'consumed') ? 'qr-already-approved'
         : 'qr-state-conflict';
       qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, status: existing.status || 'missing', reason });
