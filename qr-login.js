@@ -25,6 +25,11 @@ try {
       databaseURL: process.env.FIREBASE_DATABASE_URL
     }, appName);
     db = firebaseApp.database();
+    console.info('[QR login] isolated QR v2 service initialized', JSON.stringify({
+      databaseHost: (() => { try { return new URL(process.env.FIREBASE_DATABASE_URL).host; } catch (_) { return 'unparseable'; } })(),
+      databaseNode: 'qrLoginChallengesV2',
+      serviceVersion: 'qr-v2-isolated'
+    }));
   } else {
     initError = 'firebase-environment-missing';
   }
@@ -87,7 +92,7 @@ router.post('/create', async (_req, res) => {
     const pollSecret = randomHex(32);
     const createdAt = Date.now();
     const expiresAt = createdAt + TTL_MS;
-    const challengeRef = db.ref(`qrLoginChallenges/${id}`);
+    const challengeRef = db.ref(`qrLoginChallengesV2/${id}`);
     await challengeRef.set({
       status: 'pending', scanTokenHash: hash(scanSecret), pollTokenHash: hash(pollSecret),
       createdAt, expiresAt, attempts: 0
@@ -129,7 +134,7 @@ router.post('/approve', async (req, res) => {
     const scanSecret = match[2];
     const uidTag = hash(String(uid)).slice(0, 10);
     qrLog('QR_APPROVE_REQUEST', { challengeId: challengeId.slice(0, 8), uidTag });
-    const challengeRef = db.ref(`qrLoginChallenges/${challengeId}`);
+    const challengeRef = db.ref(`qrLoginChallengesV2/${challengeId}`);
     const existingSnap = await challengeRef.once('value');
     const existing = existingSnap.val() || {};
     if (!safeEqualHex(hash(scanSecret), existing.scanTokenHash)) {
@@ -222,6 +227,13 @@ router.post('/approve', async (req, res) => {
       return res.status(409).json({ ok: false, error: 'qr-expired' });
     }
 
+    qrLog('QR_APPROVE_PRE_TRANSACTION', {
+      challengeId: challengeId.slice(0, 8),
+      status: existing.status || 'missing',
+      hasScanHash: !!existing.scanTokenHash,
+      expiresAt: Number(existing.expiresAt || 0),
+      databaseNode: 'qrLoginChallengesV2'
+    });
     const sessionId = randomHex(16);
     const sessionToken = hash(`xwqr-device-session:${scanSecret}:${uid}`);
     const approvedAt = Date.now();
@@ -247,7 +259,8 @@ router.post('/approve', async (req, res) => {
         return res.json({ ok: true, approved: true, pending: latest.status === 'approving', message: 'desktop-authorized' });
       }
       const error = latest.status === 'locked' ? 'too-many-attempts'
-        : Number(latest.expiresAt || 0) <= Date.now() || !latest.status ? 'qr-expired'
+        : !latest.status ? 'qr-record-disappeared-during-approval'
+        : Number(latest.expiresAt || 0) <= Date.now() ? 'qr-expired'
         : latest.status === 'pending' ? 'invalid-qr-token'
         : (latest.status === 'approved' || latest.status === 'consumed') ? 'qr-already-approved'
         : 'qr-state-conflict';
@@ -299,7 +312,7 @@ router.post('/poll', async (req, res) => {
   try {
     const { challengeId, pollSecret } = req.body || {};
     if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) return res.status(400).json({ ok: false, error: 'invalid-request' });
-    const ref = db.ref(`qrLoginChallenges/${challengeId}`);
+    const ref = db.ref(`qrLoginChallengesV2/${challengeId}`);
     const snap = await ref.once('value');
     let challenge = snap.val() || {};
     if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) {
