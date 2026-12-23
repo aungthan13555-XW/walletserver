@@ -1502,11 +1502,18 @@ app.get('/wallet/:uid/balance', async (req, res) => {
   try {
     const uid = String(req.params.uid || '').trim();
     if(!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
-    if (!db) return res.json({ ok:true, uid, balance: 0, portfolio: {} });
-    const snap = await db.ref(`users/${uid}/balance`).once('value');
-    const balance = safeNumber(snap.exists() ? snap.val() : 0, 0);
+    // QR handoff must never treat a missing Firebase connection as a successful
+    // zero-balance response. A 200/zero response caused the desktop to clear its
+    // pending QR-sync marker before the real wallet record had been verified.
+    if (!db) return res.status(503).json({ ok:false, error:'firebase-database-unavailable', uid, userExists:false });
+    const userSnap = await db.ref(`users/${uid}`).once('value');
+    if (!userSnap.exists()) {
+      return res.status(404).json({ ok:false, error:'wallet-user-not-found', uid, userExists:false });
+    }
+    const user = userSnap.val() || {};
+    const balance = safeNumber(user.balance, 0);
     const portfolio = await calcPortfolio(uid);
-    return res.json({ ok:true, uid, balance, portfolio });
+    return res.json({ ok:true, uid, userExists:true, balance, portfolio });
   } catch (e) {
     console.error('/wallet/:uid/balance error', e);
     return res.status(500).json({ ok:false, error: e.message });

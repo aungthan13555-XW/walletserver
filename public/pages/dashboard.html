@@ -1802,8 +1802,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       const requestedUid = CURRENT_UID;
       const res = await fetch(`${BACKEND}/wallet/${requestedUid}/balance`, { cache: 'no-store' });
       const data = await res.json();
-      if(data.ok && String(data.uid || requestedUid) === String(requestedUid)) { 
-        realBalance = data.balance; 
+      // A matching UID and HTTP 200 are not enough: the backend previously
+      // returned {ok:true,balance:0} even when its Firebase connection was down.
+      // Keep the QR handoff marker until the backend confirms the real user node.
+      if(data.ok && data.userExists === true && String(data.uid || requestedUid) === String(requestedUid)) { 
+        realBalance = Number(data.balance) || 0; 
         if(data.portfolio){
           const items = [];
           for(const [coin, qty] of Object.entries(data.portfolio)){
@@ -1820,7 +1823,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
         updateWalletDisplay();
         return true;
       }
-      console.warn('[XW QR sync] balance response did not confirm approved UID', { requestedUid: requestedUid, responseUid: data && data.uid, ok: data && data.ok });
+      console.warn('[XW QR sync] backend did not confirm the approved wallet record; QR handoff retained for retry', { requestedUid: requestedUid, responseUid: data && data.uid, ok: data && data.ok, userExists: data && data.userExists, error: data && data.error });
       return false;
     }catch(e){
       console.warn('[XW QR sync] balance sync failed; approved UID handoff retained for retry', e && e.message);
