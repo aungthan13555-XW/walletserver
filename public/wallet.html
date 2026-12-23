@@ -6282,7 +6282,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   var modal=document.getElementById('xw-qr-login-modal');
   if(!modal) return;
   var isMobile=!!(window.matchMedia&&window.matchMedia('(max-width:850px)').matches);
-  var challenge=null, pollTimer=null, expiryTimer=null, cameraStream=null, scanFrame=null, scanToken=null, qrInstance=null, approvalInFlight=false;
+  var challenge=null, pollTimer=null, expiryTimer=null, cameraStream=null, scanFrame=null, scanToken=null, qrInstance=null, approvalInFlight=false, qrGeneration=0, pollInFlight=false;
   var $=function(id){return document.getElementById(id);};
   function uid(){return localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';}
   function setStatus(id,msg){var el=$(id);if(el)el.textContent=msg;}
@@ -6297,8 +6297,9 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     if(isMobile){$('xw-qr-password-step').style.display='none';$('xw-qr-device-list').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='none';$('xw-qr-manage-devices').style.display='block';var dm=$('xw-qr-device-manager-btn');if(dm)dm.style.display='none';$('xw-qr-manage-devices').style.display='block';startCamera();}else createQr();
   };
   function createQr(){
-    stopPolling();setStatus('xw-qr-status','Generating secure one-time QR code…');$('xw-qr-code').innerHTML='';
+    var generation=++qrGeneration;pollInFlight=false;stopPolling();challenge=null;setStatus('xw-qr-status','Generating secure one-time QR code…');$('xw-qr-code').innerHTML='';
     api('/api/qr-login/create',{}).then(function(d){
+      if(generation!==qrGeneration)return;
       challenge=d;
       if(!window.QRCode)throw new Error('QR renderer is unavailable. Please reload and try again.');
       qrInstance=new QRCode($('xw-qr-code'),{text:d.qrPayload,width:204,height:204,colorDark:'#071326',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
@@ -6308,7 +6309,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       function updateExpiry(){var remaining=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));if(remaining<=0){stopPolling();setStatus('xw-qr-expiry','QR code expired. Refresh to create a new code.');setStatus('xw-qr-status','This QR code can no longer be used.');}else setStatus('xw-qr-expiry','QR code expires in '+remaining+' seconds');}
       updateExpiry();expiryTimer=setInterval(updateExpiry,1000);
       pollTimer=setInterval(pollQr,1400);
-    }).catch(function(e){setStatus('xw-qr-status',e.message||'Unable to create QR code.');});
+    }).catch(function(e){if(generation===qrGeneration)setStatus('xw-qr-status',e.message||'Unable to create QR code.');});
   }
   window.xwRefreshQr=function(){createQr();};
   async function deriveDesktopSessionToken(scanSecret, walletUid){
@@ -6317,9 +6318,10 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     var digest=await window.crypto.subtle.digest('SHA-256',bytes);
     return Array.from(new Uint8Array(digest)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
   }
-  async function pollQr(){if(!challenge)return;try{var d=await api('/api/qr-login/poll',{challengeId:challenge.challengeId,pollSecret:challenge.pollSecret});
+  async function pollQr(){if(!challenge||pollInFlight)return;var activeChallenge=challenge;var generation=qrGeneration;pollInFlight=true;try{var d=await api('/api/qr-login/poll',{challengeId:activeChallenge.challengeId,pollSecret:activeChallenge.pollSecret});
+    if(generation!==qrGeneration||challenge!==activeChallenge)return;
     if(d.status==='approved'&&d.uid){stopPolling();
-      var scanSecret=String(challenge.qrPayload||'').split(':')[2]||'';
+      var scanSecret=String(activeChallenge.qrPayload||'').split(':')[2]||'';
       var sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);
       // Persist an explicit QR identity handoff. The dashboard iframe has its own
       // UID bootstrap; this marker makes the phone-approved UID authoritative
@@ -6333,7 +6335,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       setStatus('xw-qr-status','Login approved. Switching to your phone wallet account and syncing data…');
       setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},650);
     }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');}
-  }catch(e){console.warn('[XW QR poll]',e.message);}}
+  }catch(e){if(generation===qrGeneration)console.warn('[XW QR poll]',e.message);}finally{if(generation===qrGeneration)pollInFlight=false;}}
   async function startCamera(){
     setStatus('xw-qr-camera-status','Requesting camera access…');
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setStatus('xw-qr-camera-status','Camera access requires HTTPS and a supported browser.');return;}

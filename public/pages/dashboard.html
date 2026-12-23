@@ -1697,8 +1697,35 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       localStorage.setItem('userid', CURRENT_UID);
       window.NEXBIT_USER_ID = CURRENT_UID;
       window.dispatchEvent(new CustomEvent('nexbit-uid-ready', { detail: { uid: CURRENT_UID } }));
-      const synced = await pullBalance();
-      if (synced) localStorage.removeItem('xw_qr_login_sync_pending');
+      // Match the proven legacy hand-off: register/sync the phone-approved UID
+      // with the business backend before asking it for wallet data. The marker is
+      // deliberately retained unless BOTH operations confirm the same UID.
+      let userSyncConfirmed = false;
+      try {
+        const syncResponse = await fetch(`${BACKEND}/api/users/sync`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify({ userId: CURRENT_UID, userid: CURRENT_UID, qrLogin: true })
+        });
+        const syncData = await syncResponse.json().catch(() => ({}));
+        userSyncConfirmed = syncResponse.ok && syncData.ok === true &&
+          String(syncData.uid || CURRENT_UID) === String(CURRENT_UID) &&
+          syncData.userExists !== false;
+        if (!userSyncConfirmed) {
+          console.error('[XW QR sync] user sync was not confirmed', {
+            status: syncResponse.status, requestedUid: CURRENT_UID,
+            responseUid: syncData.uid, error: syncData.error || syncData.message
+          });
+        }
+      } catch (syncError) {
+        console.error('[XW QR sync] user sync request failed; approved UID retained for retry', syncError);
+      }
+      const synced = userSyncConfirmed ? await pullBalance() : false;
+      if (synced) {
+        localStorage.removeItem('xw_qr_login_sync_pending');
+        console.info('[XW QR sync] completed for approved wallet UID');
+      }
       connectSSE();
       return;
     }

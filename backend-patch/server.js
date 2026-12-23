@@ -619,10 +619,17 @@ app.post('/api/users/sync', async (req, res) => {
   try {
     const { userid, userId, invitedBy } = req.body;
     const uid = userid || userId;
-    if(!uid) return res.json({ ok:false, message:'no uid' });
-    if(!db) return res.json({ ok:true, message:'no-db' });
+    if(!uid) return res.status(400).json({ ok:false, message:'no uid' });
+    if(!db) {
+      if (req.body && req.body.qrLogin === true) return res.status(503).json({ ok:false, error:'firebase-database-unavailable', uid, userExists:false });
+      return res.json({ ok:true, message:'no-db' });
+    }
 
     const userRef = db.ref('users/' + uid);
+    const initialUserSnap = await userRef.once('value');
+    if (req.body && req.body.qrLogin === true && !initialUserSnap.exists()) {
+      return res.status(404).json({ ok:false, error:'qr-approved-user-not-found-in-business-database', uid, userExists:false });
+    }
     const createdSnap = await userRef.child('created').once('value');
     const createdVal = createdSnap.exists() ? createdSnap.val() : null;
     const created = (createdVal !== null && createdVal !== undefined) ? createdVal : now();
@@ -692,10 +699,10 @@ if (
     );
 }
 
-    return res.json({ ok:true });
+    return res.json({ ok:true, uid, userExists:true });
   } catch(e){
     console.error('users sync error', e);
-    return res.json({ ok:false });
+    return res.status(500).json({ ok:false, error:'users-sync-failed' });
   }
 });
 app.post('/api/users/online', async (req,res)=>{
