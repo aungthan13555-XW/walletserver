@@ -1068,7 +1068,7 @@ app.get('/api/user/login-password', async (req, res) => {
    Secure cross-device QR wallet login (Firebase-backed)
    QR payload is one-time, 60-second, and separate from the desktop poll secret.
 --------------------------------------------------------- */
-const XW_QR_TTL_MS = 60 * 1000;
+const XW_QR_TTL_MS = 180 * 1000;
 const XW_QR_MAX_ATTEMPTS = 5;
 function xwQrHash(value) { return crypto.createHash('sha256').update(String(value || '')).digest('hex'); }
 function xwQrSafeEqual(a, b) {
@@ -1082,18 +1082,18 @@ app.post('/api/qr-login/create', async (req, res) => {
     if (!db) return res.status(503).json({ ok: false, error: 'database-unavailable' });
     // Opportunistically prune expired challenge records so abandoned QR codes do not accumulate.
     try {
-      const oldChallenges = await db.ref('qrLoginChallenges').orderByChild('expiresAt').endAt(Date.now() - 60000).once('value');
+      const oldChallenges = await db.ref('qrLoginChallengesV2').orderByChild('expiresAt').endAt(Date.now() - 60000).once('value');
       const stale = oldChallenges.val() || {};
       const prune = {};
       Object.keys(stale).forEach(key => { prune[key] = null; });
-      if (Object.keys(prune).length) await db.ref('qrLoginChallenges').update(prune);
+      if (Object.keys(prune).length) await db.ref('qrLoginChallengesV2').update(prune);
     } catch (cleanupError) { console.warn('[QR login] challenge cleanup skipped:', cleanupError.message); }
     const id = xwQrRandom(16);
     const scanSecret = xwQrRandom(32);
     const pollSecret = xwQrRandom(32);
     const createdAt = Date.now();
     const expiresAt = createdAt + XW_QR_TTL_MS;
-    await db.ref(`qrLoginChallenges/${id}`).set({
+    await db.ref(`qrLoginChallengesV2/${id}`).set({
       status: 'pending', scanTokenHash: xwQrHash(scanSecret), pollTokenHash: xwQrHash(pollSecret),
       createdAt, expiresAt, attempts: 0
     });
@@ -1114,7 +1114,7 @@ app.post('/api/qr-login/approve', async (req, res) => {
     }
     const challengeId = match[1];
     const scanSecret = match[2];
-    const challengeRef = db.ref(`qrLoginChallenges/${challengeId}`);
+    const challengeRef = db.ref(`qrLoginChallengesV2/${challengeId}`);
     const challengeSnap = await challengeRef.once('value');
     const challenge = challengeSnap.val() || {};
     if (challenge.status !== 'pending' || Number(challenge.expiresAt || 0) <= Date.now()) {
@@ -1176,7 +1176,7 @@ app.post('/api/qr-login/poll', async (req, res) => {
     if (!db) return res.status(503).json({ ok: false, error: 'database-unavailable' });
     const { challengeId, pollSecret } = req.body || {};
     if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) return res.status(400).json({ ok: false, error: 'invalid-request' });
-    const ref = db.ref(`qrLoginChallenges/${challengeId}`);
+    const ref = db.ref(`qrLoginChallengesV2/${challengeId}`);
     const snap = await ref.once('value');
     const c = snap.val() || {};
     if (!xwQrSafeEqual(xwQrHash(pollSecret), c.pollTokenHash)) return res.status(401).json({ ok: false, error: 'invalid-poll-token' });

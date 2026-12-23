@@ -301,8 +301,29 @@ router.post('/approve', async (req, res) => {
         avatarUrl: String(avatarUrl || '').slice(0, 2048),
         updatedAt: approvedAt
       });
-      await challengeRef.update({ status: 'approved' });
-      qrLog('QR_APPROVE_SUCCESS', { challengeId: challengeId.slice(0, 8), uidTag, sessionId: sessionId.slice(0, 8) });
+      // Persist the complete hand-off in one explicit write. The earlier
+      // transaction reserves the challenge; this write makes the UID/session
+      // fields and final status durable together, rather than updating status
+      // alone and assuming the transaction's local-cache snapshot was committed.
+      await challengeRef.update({
+        status: 'approved', uid: String(uid), sessionId,
+        sessionTokenHash: hash(sessionToken), approvedAt
+      });
+      const approvedSnap = await challengeRef.once('value');
+      const approvedRecord = approvedSnap.val() || {};
+      if (approvedRecord.status !== 'approved' ||
+          approvedRecord.uid !== String(uid) ||
+          approvedRecord.sessionId !== sessionId ||
+          !safeEqualHex(approvedRecord.sessionTokenHash, hash(sessionToken))) {
+        throw new Error('qr-approval-readback-mismatch');
+      }
+      qrLog('QR_APPROVE_SUCCESS', {
+        challengeId: challengeId.slice(0, 8), uidTag,
+        sessionId: sessionId.slice(0, 8),
+        persistedUid: !!approvedRecord.uid,
+        persistedSession: !!approvedRecord.sessionId,
+        databaseNode: 'qrLoginChallengesV2'
+      });
     } catch (writeError) {
       await db.ref(`users/${uid}/deviceSessions/${sessionId}`).remove().catch(() => {});
       await challengeRef.transaction(current => {
@@ -328,6 +349,9 @@ router.post('/poll', async (req, res) => {
   try {
     const { challengeId, pollSecret } = req.body || {};
     if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) return res.status(400).json({ ok: false, error: 'invalid-request' });
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     const ref = db.ref(`qrLoginChallengesV2/${challengeId}`);
     const snap = await ref.once('value');
     let challenge = snap.val() || {};
@@ -356,6 +380,31 @@ router.post('/poll', async (req, res) => {
           serverNow: Date.now()
         });
         return res.json({ ok: true, status: latest.status || 'expired' });
+      }
+    }
+
+    // If a prior deploy left a partially committed approval, trust the device
+    // session only when its token hash matches the challenge's stored session
+    // hash. This repairs status/UID hand-off without accepting a QR secret alone.
+    if ((challenge.status === 'pending' || challenge.status === 'approving') &&
+        challenge.uid && challenge.sessionId && challenge.sessionTokenHash) {
+      const partialSessionSnap = await db.ref(`users/${challenge.uid}/deviceSessions/${challenge.sessionId}`).once('value');
+      const partialSession = partialSessionSnap.val() || {};
+      if (partialSession.status === 'active' &&
+          safeEqualHex(partialSession.tokenHash, challenge.sessionTokenHash)) {
+        const repairedTx = await ref.transaction(current => {
+          if (!current || !['pending', 'approving'].includes(current.status) ||
+              current.uid !== challenge.uid || current.sessionId !== challenge.sessionId ||
+              current.sessionTokenHash !== challenge.sessionTokenHash) return;
+          current.status = 'approved';
+          current.recoveredApprovalAt = Date.now();
+          return current;
+        });
+        const repaired = (repairedTx.snapshot && repairedTx.snapshot.val()) || {};
+        if (repaired.status === 'approved') {
+          challenge = repaired;
+          qrLog('QR_POLL_RECOVERED', { challengeId: String(challengeId).slice(0, 8), result: 'active-session-restored-from-partial-state' });
+        }
       }
     }
 

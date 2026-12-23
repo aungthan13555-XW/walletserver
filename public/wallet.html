@@ -6326,7 +6326,26 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       localExpiresAt:Number(activeChallenge.expiresAt||0),
       localNow:Date.now()
     });
-    if(d.status==='approved'&&d.uid){stopPolling();
+    if(d.status==='approved'&&d.uid){
+      // Restore the legacy business-database handoff: QR approval alone is
+      // not enough. Confirm the approved phone UID exists in the main wallet
+      // backend before changing this desktop's active wallet identity.
+      try{
+        var syncResult=await api('/api/users/sync',{userId:String(d.uid),qrLogin:true});
+        if(!syncResult||syncResult.ok!==true||String(syncResult.uid||'')!==String(d.uid)||syncResult.userExists!==true){
+          throw new Error('wallet-account-sync-mismatch');
+        }
+      }catch(syncError){
+        var syncReason=syncError&&syncError.message?syncError.message:'wallet-data-sync-failed';
+        if(syncReason==='qr-approved-user-not-found-in-business-database'||syncReason==='wallet-account-sync-mismatch'){
+          stopPolling();
+          setStatus('xw-qr-status','Phone approval succeeded, but this wallet account was not found in the main business database. No desktop account was switched. Please contact support.');
+        }else{
+          setStatus('xw-qr-status','Phone approval succeeded. Waiting for the main wallet database to confirm this account…');
+        }
+        return;
+      }
+      stopPolling();
       var scanSecret=String(activeChallenge.qrPayload||'').split(':')[2]||'';
       var sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);
       // Persist an explicit QR identity handoff. The dashboard iframe has its own
