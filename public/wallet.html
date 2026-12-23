@@ -6286,7 +6286,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   var $=function(id){return document.getElementById(id);};
   function uid(){return localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';}
   function setStatus(id,msg){var el=$(id);if(el)el.textContent=msg;}
-  function api(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(async function(r){var d=await r.json().catch(function(){return {}});if(!r.ok||d.ok===false)throw new Error(d.error||d.message||'Request failed');return d;});}
+  function api(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(async function(r){var d=await r.json().catch(function(){return {}});if(!r.ok||d.ok===false){var err=new Error(d.error||d.message||'Request failed');err.httpStatus=r.status;err.apiPath=path;throw err;}return d;});}
   function stopCamera(){if(scanFrame){cancelAnimationFrame(scanFrame);scanFrame=null;}if(cameraStream){cameraStream.getTracks().forEach(function(t){t.stop();});cameraStream=null;}var v=$('xw-qr-video');if(v){v.pause();v.srcObject=null;}}
   function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}if(expiryTimer){clearInterval(expiryTimer);expiryTimer=null;}}
   function randomQrKey(){
@@ -6451,8 +6451,8 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       setTimeout(close,1800);
     }catch(e){
       var reason=e.message||'Authorization failed.';
-      console.warn('[XW QR approve] failed:',reason);
-      if(reason==='qr-expired'||reason==='qr-expired-or-already-used'||reason==='qr-expired-or-used'||reason==='qr-status-missing'||reason==='qr-state-conflict'){
+      console.warn('[XW QR approve] failed:',{reason:reason,httpStatus:e.httpStatus||0,apiPath:e.apiPath||'/api/qr-login/approve'});
+      if(reason==='qr-expired'||reason==='qr-expired-or-already-used'||reason==='qr-expired-or-used'||reason==='qr-status-missing'){
         scanToken=null;
         stopCamera();
         $('xw-qr-password-step').style.display='none';
@@ -6465,13 +6465,17 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       }else if(reason==='qr-superseded'){
         scanToken=null;setStatus('xw-qr-camera-status','This QR code has been replaced. Refresh the QR code on your computer and scan the newest one.');
       }else if(reason==='qr-authorization-processing'){
-        setStatus('xw-qr-camera-status','Authorization is already processing. Check the computer screen; do not scan again.');
+        setStatus('xw-qr-camera-status','Authorization is still processing on the server. Check the computer screen; do not scan again yet.');
+      }else if(reason==='qr-transaction-not-committed'){
+        setStatus('xw-qr-camera-status','The server did not reserve this QR authorization. Refresh the QR code on your computer and scan the new code.');
+      }else if(reason==='qr-final-commit-not-confirmed'){
+        setStatus('xw-qr-camera-status','The phone session was created but the final QR approval was not confirmed. Do not rescan this code; refresh the computer QR and check Railway logs.');
       }else if(reason==='qr-phone-user-not-found'){
         setStatus('xw-qr-camera-status','The signed-in phone account was not found in the QR login database. Please contact support.');
       }else if(reason==='qr-already-approved'){
         setStatus('xw-qr-camera-status','This QR code was already approved. Check the computer; if it has not logged in, refresh the QR code and scan once.');
       }else if(reason==='qr-state-conflict'){
-        setStatus('xw-qr-camera-status','The QR authorization state changed. Refresh the QR code on the computer and try once.');
+        setStatus('xw-qr-camera-status','The server could not commit the QR authorization (qr-state-conflict). Refresh the computer QR code and try again. Support logs now identify the exact failed transaction stage.');
       }else setStatus('xw-qr-camera-status',reason);
     }
     finally{approvalInFlight=false;if(btn){btn.disabled=false;btn.textContent='';}}

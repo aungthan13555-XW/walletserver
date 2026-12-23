@@ -337,25 +337,42 @@ router.post('/approve', async (req, res) => {
     const uidValue = String(uid);
     const uidTag = hash(uidValue).slice(0, 10);
     const challengeRef = db.ref(`qrLoginChallengesV2/${challengeId}`);
+    qrLog('QR_APPROVE_REQUEST', {
+      challengeId: challengeId.slice(0, 8), uidTag,
+      browserTag: 'pending-read', clientTag: 'pending-read'
+    });
     const existingSnap = await challengeRef.once('value');
     const existing = existingSnap.val() || {};
+    qrLog('QR_APPROVE_CHALLENGE_READ', {
+      challengeId: challengeId.slice(0, 8), uidTag,
+      status: existing.status || 'missing',
+      hasScanHash: !!existing.scanTokenHash,
+      browserKeyValid: validKey(existing.browserKey),
+      clientKeyValid: validKey(existing.clientKey),
+      expiresAt: Number(existing.expiresAt || 0)
+    });
 
     if (existing.status === 'superseded') {
+      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'qr-superseded' });
       await supersedeChallenge(challengeId, 'superseded-qr-reuse-attempt');
       return res.status(409).json({ ok: false, error: 'qr-superseded' });
     }
     if (!validKey(existing.browserKey) || !validKey(existing.clientKey) ||
         !(await currentPointerMatches(challengeId, existing.browserKey, existing.clientKey))) {
+      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'desktop-pointer-mismatch' });
       await supersedeChallenge(challengeId, 'not-current-desktop-browser-challenge');
       return res.status(409).json({ ok: false, error: 'qr-superseded' });
     }
     if (!safeEqualHex(hash(scanSecret), existing.scanTokenHash)) {
+      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'invalid-qr-token' });
       return res.status(401).json({ ok: false, error: 'invalid-qr-token' });
     }
     const phoneUserSnap = await db.ref(`users/${uidValue}`).once('value');
     if (!phoneUserSnap.exists()) {
+      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'qr-phone-user-not-found' });
       return res.status(404).json({ ok: false, error: 'qr-phone-user-not-found' });
     }
+    qrLog('QR_APPROVE_PHONE_UID_CONFIRMED', { challengeId: challengeId.slice(0, 8), uidTag });
     if (existing.status !== 'pending') {
       const reason = existing.status === 'approving' ? 'qr-authorization-processing'
         : (existing.status === 'approved' || existing.status === 'consumed') ? 'qr-already-approved'
@@ -374,7 +391,25 @@ router.post('/approve', async (req, res) => {
     const sessionId = randomHex(16);
     const sessionToken = hash(`xwqr-device-session:${scanSecret}:${uidValue}`);
     const approvedAt = Date.now();
+    qrLog('QR_APPROVE_PRE_TRANSACTION', {
+      challengeId: challengeId.slice(0, 8), uidTag, status: existing.status,
+      browserTag: hash(existing.browserKey).slice(0, 8),
+      clientTag: hash(existing.clientKey).slice(0, 8)
+    });
+    // Firebase Admin RTDB may invoke the transaction updater once with a null
+    // local cache even though the preceding server read returned this challenge.
+    // Seed only that first local callback from the verified snapshot. Firebase
+    // still performs its server-side compare and retries with the authoritative
+    // value if another request changed the record in the meantime.
+    let seededReservationFromVerifiedRead = false;
     const tx = await challengeRef.transaction(current => {
+      if (current == null && !seededReservationFromVerifiedRead) {
+        seededReservationFromVerifiedRead = true;
+        current = JSON.parse(JSON.stringify(existing));
+        qrLog('QR_APPROVE_TX_LOCAL_CACHE_SEEDED', {
+          challengeId: challengeId.slice(0, 8), phase: 'reservation'
+        });
+      }
       if (!current || current.status !== 'pending' || current.browserKey !== existing.browserKey ||
           current.clientKey !== existing.clientKey || Number(current.expiresAt || 0) <= Date.now() ||
           !safeEqualHex(hash(scanSecret), current.scanTokenHash)) return;
@@ -385,13 +420,22 @@ router.post('/approve', async (req, res) => {
       current.approvedAt = approvedAt;
       return current;
     });
+    const reservationSnapshot = (tx.snapshot && tx.snapshot.val()) || {};
+    qrLog('QR_APPROVE_RESERVATION_RESULT', {
+      challengeId: challengeId.slice(0, 8), uidTag,
+      committed: !!tx.committed, status: reservationSnapshot.status || 'missing',
+      hasSessionId: !!reservationSnapshot.sessionId,
+      uidMatches: reservationSnapshot.uid === uidValue
+    });
     if (!tx.committed) {
-      const latest = (tx.snapshot && tx.snapshot.val()) || {};
+      const latest = reservationSnapshot;
       const error = latest.status === 'superseded' ? 'qr-superseded'
         : latest.status === 'approving' ? 'qr-authorization-processing'
         : latest.status === 'approved' || latest.status === 'consumed' ? 'qr-already-approved'
         : latest.status === 'expired' || Number(latest.expiresAt || 0) <= Date.now() ? 'qr-expired'
-        : latest.status === 'locked' ? 'too-many-attempts' : 'qr-state-conflict';
+        : latest.status === 'locked' ? 'too-many-attempts'
+        : latest.status === 'pending' ? 'qr-transaction-not-committed'
+        : 'qr-state-conflict';
       return res.status(409).json({ ok: false, error });
     }
 
@@ -420,7 +464,22 @@ router.post('/approve', async (req, res) => {
         return res.status(409).json({ ok: false, error: 'qr-superseded' });
       }
 
+      const commitReadSnap = await challengeRef.once('value');
+      const commitRead = commitReadSnap.val() || {};
+      qrLog('QR_APPROVE_PRE_COMMIT', {
+        challengeId: challengeId.slice(0, 8), uidTag,
+        status: commitRead.status || 'missing',
+        sessionMatches: commitRead.sessionId === sessionId
+      });
+      let seededCommitFromVerifiedRead = false;
       const commitTx = await challengeRef.transaction(current => {
+        if (current == null && !seededCommitFromVerifiedRead) {
+          seededCommitFromVerifiedRead = true;
+          current = JSON.parse(JSON.stringify(commitRead));
+          qrLog('QR_APPROVE_TX_LOCAL_CACHE_SEEDED', {
+            challengeId: challengeId.slice(0, 8), phase: 'final-commit'
+          });
+        }
         if (!current || current.status !== 'approving' || current.uid !== uidValue ||
             current.sessionId !== sessionId || current.browserKey !== existing.browserKey ||
             current.clientKey !== existing.clientKey || Number(current.expiresAt || 0) <= Date.now()) return;
@@ -429,10 +488,21 @@ router.post('/approve', async (req, res) => {
         return current;
       });
       const committed = (commitTx.snapshot && commitTx.snapshot.val()) || {};
+      qrLog('QR_APPROVE_COMMIT_RESULT', {
+        challengeId: challengeId.slice(0, 8), uidTag,
+        committed: !!commitTx.committed, status: committed.status || 'missing',
+        sessionMatches: committed.sessionId === sessionId
+      });
       if (!commitTx.committed || committed.status !== 'approved' || committed.sessionId !== sessionId) {
         await revokeSession(uidValue, sessionId, 'qr-approval-commit-failed');
         await supersedeChallenge(challengeId, 'approval-commit-conflict');
-        return res.status(409).json({ ok: false, error: committed.status === 'superseded' ? 'qr-superseded' : 'qr-state-conflict' });
+        const commitError = committed.status === 'superseded' ? 'qr-superseded'
+          : committed.status === 'approving' ? 'qr-final-commit-not-confirmed' : 'qr-state-conflict';
+        qrLog('QR_APPROVE_REJECTED', {
+          challengeId: challengeId.slice(0, 8), uidTag, reason: commitError,
+          status: committed.status || 'missing'
+        });
+        return res.status(409).json({ ok: false, error: commitError });
       }
       if (!(await currentPointerMatches(challengeId, existing.browserKey, existing.clientKey))) {
         await revokeSession(uidValue, sessionId, 'qr-replaced-after-approval');
@@ -463,6 +533,9 @@ router.post('/approve', async (req, res) => {
     return res.json({ ok: true, approved: true, pending: false, message: 'desktop-authorized' });
   } catch (e) {
     console.error('[QR login] approve failed:', e.message);
+    qrLog('QR_APPROVE_EXCEPTION', {
+      message: String(e && e.message || 'unknown').slice(0, 180)
+    });
     return res.status(500).json({ ok: false, error: 'qr-approval-failed' });
   }
 });
