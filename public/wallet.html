@@ -6321,13 +6321,17 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     if(d.status==='approved'&&d.uid){stopPolling();
       var scanSecret=String(challenge.qrPayload||'').split(':')[2]||'';
       var sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);
+      // Persist an explicit QR identity handoff. The dashboard iframe has its own
+      // UID bootstrap; this marker makes the phone-approved UID authoritative
+      // until the wallet balance endpoint confirms it has loaded that same UID.
+      localStorage.setItem('xw_qr_login_sync_pending',d.uid);
       localStorage.setItem('wallet_uid',d.uid);localStorage.setItem('userid',d.uid);localStorage.setItem('nexbit_uid',d.uid);
       if(d.profile&&d.profile.name){localStorage.setItem('KEY_NAME',d.profile.name);localStorage.setItem('wallet_user_name',d.profile.name);}if(d.profile&&d.profile.avatarUrl){localStorage.setItem('KEY_AVATAR',d.profile.avatarUrl);localStorage.setItem('user_avatar_url',d.profile.avatarUrl);}
       localStorage.setItem('has_set_pwd','true');localStorage.setItem('wallet_has_initialized','1');
       localStorage.setItem('xw_qr_session_id',d.sessionId||'');localStorage.setItem('xw_qr_session_token',sessionToken);
       sessionStorage.setItem('xw_passcode_verified','1');
-      setStatus('xw-qr-status','Login approved. Syncing your wallet data…');
-      setTimeout(function(){close();window.location.reload();},650);
+      setStatus('xw-qr-status','Login approved. Switching to your phone wallet account and syncing data…');
+      setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},650);
     }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');}
   }catch(e){console.warn('[XW QR poll]',e.message);}}
   async function startCamera(){

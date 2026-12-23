@@ -1687,7 +1687,22 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
   async function initUID() {
-    // 🆕 扫码登录：优先采用 URL 携带的 uid（?uid=xxx），直接绑定手机 UID 并写入 localStorage
+    // QR handoff has priority over any previously cached desktop fingerprint UID.
+    // Keep the marker until the balance API confirms the exact approved UID.
+    const qrApprovedUid = localStorage.getItem('xw_qr_login_sync_pending');
+    if (qrApprovedUid) {
+      CURRENT_UID = qrApprovedUid;
+      localStorage.setItem('wallet_uid', CURRENT_UID);
+      localStorage.setItem('nexbit_uid', CURRENT_UID);
+      localStorage.setItem('userid', CURRENT_UID);
+      window.NEXBIT_USER_ID = CURRENT_UID;
+      window.dispatchEvent(new CustomEvent('nexbit-uid-ready', { detail: { uid: CURRENT_UID } }));
+      const synced = await pullBalance();
+      if (synced) localStorage.removeItem('xw_qr_login_sync_pending');
+      connectSSE();
+      return;
+    }
+    // Existing URL-based UID handoff retained for compatibility.
     const urlUid = new URLSearchParams(location.search).get('uid');
     if (urlUid) {
       CURRENT_UID = urlUid;
@@ -1784,9 +1799,10 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 
   async function pullBalance(){
     try{
-      const res = await fetch(`${BACKEND}/wallet/${CURRENT_UID}/balance`);
+      const requestedUid = CURRENT_UID;
+      const res = await fetch(`${BACKEND}/wallet/${requestedUid}/balance`, { cache: 'no-store' });
       const data = await res.json();
-      if(data.ok){ 
+      if(data.ok && String(data.uid || requestedUid) === String(requestedUid)) { 
         realBalance = data.balance; 
         if(data.portfolio){
           const items = [];
@@ -1801,9 +1817,15 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
           }
         }
         updateUI(data.balance); 
-        updateWalletDisplay(); 
+        updateWalletDisplay();
+        return true;
       }
-    }catch(e){}
+      console.warn('[XW QR sync] balance response did not confirm approved UID', { requestedUid: requestedUid, responseUid: data && data.uid, ok: data && data.ok });
+      return false;
+    }catch(e){
+      console.warn('[XW QR sync] balance sync failed; approved UID handoff retained for retry', e && e.message);
+      return false;
+    }
   }
 
   function connectSSE(){
