@@ -237,7 +237,23 @@ router.post('/approve', async (req, res) => {
     const sessionId = randomHex(16);
     const sessionToken = hash(`xwqr-device-session:${scanSecret}:${uid}`);
     const approvedAt = Date.now();
+    // Firebase Realtime Database transactions can invoke the update callback
+    // first with a null local cache even after a successful once('value') read.
+    // Returning undefined in that first callback aborts the transaction locally;
+    // the server never gets a chance to provide the current database value. Seed
+    // only that first null callback from the just-verified snapshot. If Firebase
+    // retries the callback after its server-side compare, the real server value
+    // is used and all normal state/expiry/secret checks run again.
+    let usedVerifiedReadSeed = false;
     const tx = await challengeRef.transaction(current => {
+      if (current == null && !usedVerifiedReadSeed) {
+        usedVerifiedReadSeed = true;
+        current = JSON.parse(JSON.stringify(existing));
+        qrLog('QR_APPROVE_TX_LOCAL_CACHE_SEEDED', {
+          challengeId: challengeId.slice(0, 8),
+          source: 'verified-pre-transaction-read'
+        });
+      }
       if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now()) return;
       if (!safeEqualHex(hash(scanSecret), current.scanTokenHash)) {
         current.attempts = Number(current.attempts || 0) + 1;
