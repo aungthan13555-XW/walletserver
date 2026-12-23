@@ -617,85 +617,42 @@ app.get('/', (_,res)=> res.send('✅ NEXBIT Backend (RTDB) Running'));
 --------------------------------------------------------- */
 app.post('/api/users/sync', async (req, res) => {
   try {
-    const { userid, userId, invitedBy } = req.body;
-    const uid = userid || userId;
-    if(!uid) return res.json({ ok:false, message:'no uid' });
-    if(!db) return res.json({ ok:true, message:'no-db' });
+    const { userid, userId, invitedBy, qrLogin } = req.body || {};
+    const uid = String(userid || userId || '').trim();
+    if (!uid || /[.#$\[\]]/.test(uid)) return res.status(400).json({ ok:false, error:'invalid-uid' });
+    if (!db) {
+      if (qrLogin === true) return res.status(503).json({ ok:false, error:'firebase-database-unavailable', uid, userExists:false });
+      return res.json({ ok:true, message:'no-db' });
+    }
 
     const userRef = db.ref('users/' + uid);
+    const initialUserSnap = await userRef.once('value');
+    if (qrLogin === true && !initialUserSnap.exists()) {
+      return res.status(404).json({ ok:false, error:'qr-approved-user-not-found-in-business-database', uid, userExists:false });
+    }
     const createdSnap = await userRef.child('created').once('value');
     const createdVal = createdSnap.exists() ? createdSnap.val() : null;
     const created = (createdVal !== null && createdVal !== undefined) ? createdVal : now();
     const balanceSnap = await userRef.child('balance').once('value');
-
     const balance = safeNumber(balanceSnap.exists() ? balanceSnap.val() : 0, 0);
+    const userSnap = await userRef.once('value');
+    const oldData = userSnap.val() || {};
+    const updateData = { userid: uid, created, updated: now(), balance, loginTime: now(), lastOnline: now() };
 
-const userSnap = await userRef.once('value');
-const oldData = userSnap.val() || {};
-
-// ===================================
-// ✅ 防止覆盖上级关系
-// ===================================
-
-const updateData = {
-
-  userid: uid,
-
-  created,
-  updated: now(),
-  balance,
-
-  loginTime: now(),
-  lastOnline: now()
-
-};
-
-// 只有第一次才允许绑定上级
-if (
-    invitedBy &&
-    !oldData.invitedBy &&
-    invitedBy !== uid
-) {
-
-    updateData.invitedBy = invitedBy;
-
-    console.log(
-      '推荐关系绑定成功:',
-      uid,
-      '->',
-      invitedBy
-    );
-}
-
-await userRef.update(updateData);
-    // =====================================
-// ✅ 自动创建下级列表
-// =====================================
-if (
-    invitedBy &&
-    !oldData.invitedBy &&
-    invitedBy !== uid
-) {
-
-    await db.ref(`referrals/${invitedBy}/${uid}`).set({
-
-        uid,
-        createdAt: Date.now()
-
-    });
-
-    console.log(
-        '下级列表创建成功:',
-        invitedBy,
-        '->',
-        uid
-    );
-}
-
+    if (invitedBy && !oldData.invitedBy && invitedBy !== uid) {
+      updateData.invitedBy = invitedBy;
+      console.log('推荐关系绑定成功:', uid, '->', invitedBy);
+    }
+    await userRef.update(updateData);
+    if (invitedBy && !oldData.invitedBy && invitedBy !== uid) {
+      await db.ref(`referrals/${invitedBy}/${uid}`).set({ uid, createdAt: Date.now() });
+      console.log('下级列表创建成功:', invitedBy, '->', uid);
+    }
+    if (qrLogin === true) return res.json({ ok:true, uid, userExists:true });
     return res.json({ ok:true });
-  } catch(e){
+  } catch(e) {
     console.error('users sync error', e);
-    return res.json({ ok:false });
+    return res.status(500).json({ ok:false, error:'users-sync-failed' });
   }
 });
 app.post('/api/users/online', async (req,res)=>{
@@ -1029,11 +986,191 @@ app.get('/api/user/login-password', async (req, res) => {
 });
 
 
-/* QR login is exclusively served by the isolated frontend QR service.
-   Keep this legacy backend source from writing to the retired QR challenge store. */
-app.use('/api/qr-login', (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  return res.status(410).json({ ok: false, error: 'qr-login-service-moved', message: 'Use the X-WALLET frontend QR login service.' });
+/* ---------------------------------------------------------
+   Secure cross-device QR wallet login (Firebase-backed)
+   QR payload is one-time, 60-second, and separate from the desktop poll secret.
+--------------------------------------------------------- */
+const XW_QR_TTL_MS = 60 * 1000;
+const XW_QR_MAX_ATTEMPTS = 5;
+function xwQrHash(value) { return crypto.createHash('sha256').update(String(value || '')).digest('hex'); }
+function xwQrSafeEqual(a, b) {
+  try { const aa = Buffer.from(String(a || ''), 'hex'); const bb = Buffer.from(String(b || ''), 'hex'); return aa.length === bb.length && aa.length > 0 && crypto.timingSafeEqual(aa, bb); }
+  catch (_) { return false; }
+}
+function xwQrRandom(bytes = 32) { return crypto.randomBytes(bytes).toString('hex'); }
+
+app.post('/api/qr-login/create', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok: false, error: 'database-unavailable' });
+    // Opportunistically prune expired challenge records so abandoned QR codes do not accumulate.
+    try {
+      const oldChallenges = await db.ref('qrLoginChallenges').orderByChild('expiresAt').endAt(Date.now() - 60000).once('value');
+      const stale = oldChallenges.val() || {};
+      const prune = {};
+      Object.keys(stale).forEach(key => { prune[key] = null; });
+      if (Object.keys(prune).length) await db.ref('qrLoginChallenges').update(prune);
+    } catch (cleanupError) { console.warn('[QR login] challenge cleanup skipped:', cleanupError.message); }
+    const id = xwQrRandom(16);
+    const scanSecret = xwQrRandom(32);
+    const pollSecret = xwQrRandom(32);
+    const createdAt = Date.now();
+    const expiresAt = createdAt + XW_QR_TTL_MS;
+    await db.ref(`qrLoginChallenges/${id}`).set({
+      status: 'pending', scanTokenHash: xwQrHash(scanSecret), pollTokenHash: xwQrHash(pollSecret),
+      createdAt, expiresAt, attempts: 0
+    });
+    return res.json({ ok: true, challengeId: id, qrPayload: `xwqr:${id}:${scanSecret}`, pollSecret, expiresAt, ttl: XW_QR_TTL_MS });
+  } catch (e) {
+    console.error('[QR login] create failed:', e.message);
+    return res.status(500).json({ ok: false, error: 'qr-create-failed' });
+  }
+});
+
+app.post('/api/qr-login/approve', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok: false, error: 'database-unavailable' });
+    const { qrPayload, uid, password, deviceLabel, walletName, avatarUrl } = req.body || {};
+    const match = /^xwqr:([a-f0-9]{32}):([a-f0-9]{64})$/i.exec(String(qrPayload || ''));
+    if (!match || !isSafeUid(String(uid || '')) || !password || String(password).length > 256) {
+      return res.status(400).json({ ok: false, error: 'invalid-request' });
+    }
+    const challengeId = match[1];
+    const scanSecret = match[2];
+    const challengeRef = db.ref(`qrLoginChallenges/${challengeId}`);
+    const challengeSnap = await challengeRef.once('value');
+    const challenge = challengeSnap.val() || {};
+    if (challenge.status !== 'pending' || Number(challenge.expiresAt || 0) <= Date.now()) {
+      return res.status(410).json({ ok: false, error: 'qr-expired-or-used' });
+    }
+    if (!xwQrSafeEqual(xwQrHash(scanSecret), challenge.scanTokenHash)) {
+      await challengeRef.transaction(current => {
+        if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now()) return;
+        current.attempts = Number(current.attempts || 0) + 1;
+        if (current.attempts >= XW_QR_MAX_ATTEMPTS) current.status = 'locked';
+        return current;
+      });
+      return res.status(401).json({ ok: false, error: 'invalid-qr-token' });
+    }
+    const userSnap = await db.ref(`users/${uid}`).once('value');
+    if (!userSnap.exists()) return res.status(401).json({ ok: false, error: 'wallet-not-found' });
+    const user = userSnap.val() || {};
+    const storedHash = String(user.passwordHash || '');
+    const legacyPassword = String((user.settings && user.settings.loginPassword) || '');
+    let passwordOK = false;
+    if (storedHash) passwordOK = await bcrypt.compare(String(password), storedHash);
+    else if (legacyPassword) { const a=Buffer.from(String(password)), b=Buffer.from(legacyPassword); passwordOK = a.length===b.length && crypto.timingSafeEqual(a,b); }
+    if (!passwordOK) {
+      const tx = await challengeRef.transaction(current => {
+        if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now()) return;
+        current.attempts = Number(current.attempts || 0) + 1;
+        if (current.attempts >= XW_QR_MAX_ATTEMPTS) current.status = 'locked';
+        return current;
+      });
+      const currentAttempts = tx.snapshot && tx.snapshot.val() ? Number(tx.snapshot.val().attempts || 0) : XW_QR_MAX_ATTEMPTS;
+      return res.status(401).json({ ok: false, error: currentAttempts >= XW_QR_MAX_ATTEMPTS ? 'too-many-attempts' : 'incorrect-password', remaining: Math.max(0, XW_QR_MAX_ATTEMPTS - currentAttempts) });
+    }
+    const sessionId = xwQrRandom(16);
+    const sessionToken = xwQrHash(`xwqr-device-session:${scanSecret}:${uid}`);
+    const approvedAt = Date.now();
+    const device = {
+      status: 'active', tokenHash: xwQrHash(sessionToken), createdAt: approvedAt,
+      label: String(deviceLabel || 'Desktop browser').slice(0, 100),
+      userAgent: String(req.headers['user-agent'] || '').slice(0, 240)
+    };
+    const tx = await challengeRef.transaction(current => {
+      if (!current || current.status !== 'pending' || Number(current.expiresAt || 0) <= Date.now() || !xwQrSafeEqual(current.scanTokenHash, xwQrHash(scanSecret))) return;
+      current.status = 'approved'; current.uid = String(uid); current.sessionId = sessionId;
+      current.sessionTokenHash = xwQrHash(sessionToken); current.approvedAt = approvedAt;
+      return current;
+    });
+    if (!tx.committed) return res.status(409).json({ ok: false, error: 'qr-expired-or-already-used' });
+    await db.ref(`users/${uid}/deviceSessions/${sessionId}`).set(device);
+    await db.ref(`users/${uid}/walletClientProfile`).update({ walletName: String(walletName || 'Wallet 1').slice(0, 48), avatarUrl: String(avatarUrl || '').slice(0, 2048), updatedAt: approvedAt });
+    return res.json({ ok: true, approved: true, message: 'desktop-authorized' });
+  } catch (e) {
+    console.error('[QR login] approve failed:', e.message);
+    return res.status(500).json({ ok: false, error: 'qr-approval-failed' });
+  }
+});
+
+app.post('/api/qr-login/poll', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok: false, error: 'database-unavailable' });
+    const { challengeId, pollSecret } = req.body || {};
+    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) return res.status(400).json({ ok: false, error: 'invalid-request' });
+    const ref = db.ref(`qrLoginChallenges/${challengeId}`);
+    const snap = await ref.once('value');
+    const c = snap.val() || {};
+    if (!xwQrSafeEqual(xwQrHash(pollSecret), c.pollTokenHash)) return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
+    if (c.status === 'pending' && Number(c.expiresAt || 0) <= Date.now()) {
+      await ref.update({ status: 'expired' });
+      return res.json({ ok: true, status: 'expired' });
+    }
+    if (c.status !== 'approved') return res.json({ ok: true, status: c.status || 'expired' });
+    const consume = await ref.transaction(current => {
+      if (!current || current.status !== 'approved' || !xwQrSafeEqual(xwQrHash(pollSecret), current.pollTokenHash)) return;
+      current.status = 'consumed'; current.consumedAt = Date.now();
+      return current;
+    });
+    if (!consume.committed) return res.json({ ok: true, status: 'consumed' });
+    const done = consume.snapshot.val();
+    const userSnap = await db.ref(`users/${done.uid}`).once('value');
+    const user = userSnap.val() || {};
+    const clientProfile = user.walletClientProfile || {};
+    const response = { ok: true, status: 'approved', uid: done.uid, sessionId: done.sessionId, profile: { wallet: user.wallet || '', name: clientProfile.walletName || user.walletName || user.name || 'Wallet 1', avatarUrl: clientProfile.avatarUrl || '' } };
+    await ref.update({ sessionTokenHash: null, pollTokenHash: null, scanTokenHash: null });
+    return res.json(response);
+  } catch (e) {
+    console.error('[QR login] poll failed:', e.message);
+    return res.status(500).json({ ok: false, error: 'qr-poll-failed' });
+  }
+});
+
+app.post('/api/qr-login/session-check', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok: false });
+    const { uid, sessionId, sessionToken } = req.body || {};
+    if (!isSafeUid(String(uid || '')) || !/^[a-f0-9]{32}$/i.test(String(sessionId || '')) || !/^[a-f0-9]{64}$/i.test(String(sessionToken || ''))) return res.status(400).json({ ok: false });
+    const snap = await db.ref(`users/${uid}/deviceSessions/${sessionId}`).once('value');
+    const s = snap.val() || {};
+    const valid = s.status === 'active' && xwQrSafeEqual(xwQrHash(sessionToken), s.tokenHash);
+    if (valid) await db.ref(`users/${uid}/deviceSessions/${sessionId}/lastSeenAt`).set(Date.now());
+    return res.json({ ok: true, valid });
+  } catch (e) { return res.status(500).json({ ok: false }); }
+});
+
+app.post('/api/qr-login/devices', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok: false });
+    const { uid, password } = req.body || {};
+    if (!isSafeUid(String(uid || '')) || !password) return res.status(400).json({ ok: false });
+    const snap = await db.ref(`users/${uid}`).once('value');
+    const u = snap.val() || {};
+    let ok = false;
+    if (u.passwordHash) ok = await bcrypt.compare(String(password), String(u.passwordHash));
+    else if (u.settings && u.settings.loginPassword) { const a=Buffer.from(String(password)), b=Buffer.from(String(u.settings.loginPassword)); ok=a.length===b.length && crypto.timingSafeEqual(a,b); }
+    if (!ok) return res.status(401).json({ ok: false, error: 'incorrect-password' });
+    const ds = (u.deviceSessions && typeof u.deviceSessions === 'object') ? u.deviceSessions : {};
+    const devices = Object.entries(ds).map(([id,v]) => ({ id, label: v.label || 'Device', createdAt: v.createdAt || 0, lastSeenAt: v.lastSeenAt || 0, status: v.status || 'revoked' }));
+    return res.json({ ok: true, devices });
+  } catch (e) { return res.status(500).json({ ok: false }); }
+});
+
+app.post('/api/qr-login/revoke-device', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok: false });
+    const { uid, password, sessionId } = req.body || {};
+    if (!isSafeUid(String(uid || '')) || !/^[a-f0-9]{32}$/i.test(String(sessionId || '')) || !password) return res.status(400).json({ ok: false });
+    const userRef = db.ref(`users/${uid}`);
+    const snap = await userRef.once('value');
+    const u = snap.val() || {};
+    let ok = false;
+    if (u.passwordHash) ok = await bcrypt.compare(String(password), String(u.passwordHash));
+    else if (u.settings && u.settings.loginPassword) { const a=Buffer.from(String(password)), b=Buffer.from(String(u.settings.loginPassword)); ok=a.length===b.length && crypto.timingSafeEqual(a,b); }
+    if (!ok) return res.status(401).json({ ok: false, error: 'incorrect-password' });
+    await userRef.child(`deviceSessions/${sessionId}`).update({ status: 'revoked', revokedAt: Date.now() });
+    return res.json({ ok: true });
+  } catch (e) { return res.status(500).json({ ok: false }); }
 });
 
 // 同步浏览器信息和IP（供页眉上报）
@@ -1293,15 +1430,17 @@ app.get('/wallet/init', async (req, res) => {
 app.get('/wallet/:uid/balance', async (req, res) => {
   try {
     const uid = String(req.params.uid || '').trim();
-    if(!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
-    if (!db) return res.json({ ok:true, uid, balance: 0, portfolio: {} });
-    const snap = await db.ref(`users/${uid}/balance`).once('value');
-    const balance = safeNumber(snap.exists() ? snap.val() : 0, 0);
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    if (!db) return res.status(503).json({ ok:false, error:'firebase-database-unavailable', uid, userExists:false });
+    const userSnap = await db.ref(`users/${uid}`).once('value');
+    if (!userSnap.exists()) return res.status(404).json({ ok:false, error:'wallet-user-not-found', uid, userExists:false });
+    const user = userSnap.val() || {};
+    const balance = safeNumber(user.balance, 0);
     const portfolio = await calcPortfolio(uid);
-    return res.json({ ok:true, uid, balance, portfolio });
+    return res.json({ ok:true, uid, userExists:true, balance, portfolio });
   } catch (e) {
-    console.error('/wallet/:uid/balance error', e);
-    return res.status(500).json({ ok:false, error: e.message });
+    console.error('/wallet/:uid/balance error:', e);
+    return res.status(500).json({ ok:false, error:'wallet-balance-sync-failed' });
   }
 });
 // === 最终修正版：后台点击确认 -> 存入Firebase -> 前端实时跳动 ===

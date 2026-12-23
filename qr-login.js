@@ -28,7 +28,7 @@ try {
     console.info('[QR login] isolated QR v2 service initialized', JSON.stringify({
       databaseHost: (() => { try { return new URL(process.env.FIREBASE_DATABASE_URL).host; } catch (_) { return 'unparseable'; } })(),
       databaseNode: 'qrLoginChallengesV2',
-      serviceVersion: 'qr-v2-isolated-browserkey'
+      serviceVersion: 'qr-v2-isolated'
     }));
   } else {
     initError = 'firebase-environment-missing';
@@ -41,12 +41,8 @@ try {
 const TTL_MS = 180 * 1000;
 const MAX_ATTEMPTS = 5;
 const APPROVING_RECOVERY_MS = 15000;
-const TERMINAL_STATUSES = new Set(['superseded', 'expired', 'consumed', 'revoked', 'locked', 'approved']);
-const ACTIVE_DEVICE_STATUSES = new Set(['pending', 'approving']);
-
 const hash = value => crypto.createHash('sha256').update(String(value || '')).digest('hex');
 const randomHex = (bytes = 32) => crypto.randomBytes(bytes).toString('hex');
-
 function safeEqualHex(a, b) {
   try {
     const aa = Buffer.from(String(a || ''), 'hex');
@@ -54,20 +50,9 @@ function safeEqualHex(a, b) {
     return aa.length > 0 && aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
   } catch (_) { return false; }
 }
-
 function safeUid(uid) {
   return typeof uid === 'string' && uid.length >= 2 && uid.length <= 512 && !/[.#$\[\]]/.test(uid) && !uid.includes('{{') && !uid.includes('}}');
 }
-
-function safeKey(value, maxLen = 128) {
-  const s = String(value || '').trim();
-  return /^[A-Za-z0-9_-]{8,128}$/.test(s) && s.length <= maxLen ? s : null;
-}
-
-function isTerminalStatus(status) {
-  return TERMINAL_STATUSES.has(String(status || ''));
-}
-
 async function verifyPassword(user, password) {
   // The wallet's current login password is stored at settings.loginPassword.
   // Use this single source of truth for QR approval and device management;
@@ -84,486 +69,398 @@ async function verifyPassword(user, password) {
     supplied.length === stored.length &&
     crypto.timingSafeEqual(supplied, stored);
 }
-
 function qrLog(event, details = {}) {
   // Never log QR secrets, poll secrets, session tokens, passwords, or full UIDs.
   console.info('[QR login]', event, JSON.stringify(details));
 }
-
 function requireDb(res) {
   if (db) return true;
   res.status(503).json({ ok: false, error: 'qr-database-unavailable' });
   return false;
 }
 
-async function runTransaction(ref, updateFn) {
-  // applyLocally:false avoids the Admin SDK null local-cache first callback that
-  // previously required a dangerous seed from a stale once('value') snapshot.
-  return ref.transaction(updateFn, undefined, false);
-}
 
-async function supersedeClientChallenges(browserKey, clientKey, keepChallengeId) {
-  if (!db || !browserKey || !clientKey) return [];
-  const indexRef = db.ref(`qrLoginClientIndexV2/${browserKey}/${clientKey}`);
-  const indexSnap = await indexRef.once('value');
-  const index = indexSnap.val() || {};
-  const previousIds = Object.keys(index).filter(id => id && id !== keepChallengeId);
-  const superseded = [];
-  await Promise.all(previousIds.map(async (oldId) => {
-    const oldRef = db.ref(`qrLoginChallengesV2/${oldId}`);
-    const tx = await runTransaction(oldRef, current => {
-      if (!current) return;
-      if (current.status === 'pending' || current.status === 'approving' || !current.status) {
-        current.status = 'superseded';
-        current.supersededAt = Date.now();
-        current.supersededBy = keepChallengeId || null;
-        return current;
-      }
-      // Never revive or rewrite terminal approvals from this cleanup path.
-      return;
+function validKey(value) { return /^[a-f0-9]{32,64}$/i.test(String(value || '')); }
+function browserTabRef(browserKey, clientKey) {
+  return db.ref(`qrLoginDesktopBrowsers/${browserKey}/tabs/${clientKey}`);
+}
+function browserCurrentRef(browserKey) {
+  return db.ref(`qrLoginDesktopBrowsers/${browserKey}/currentChallenge`);
+}
+async function revokeSession(uid, sessionId, reason) {
+  if (!uid || !sessionId) return;
+  await db.ref(`users/${uid}/deviceSessions/${sessionId}`).transaction(current => {
+    if (!current || current.status !== 'active') return;
+    current.status = 'revoked';
+    current.revokedAt = Date.now();
+    current.revokeReason = reason || 'qr-challenge-invalidated';
+    return current;
+  }).catch(() => {});
+}
+async function supersedeChallenge(challengeId, reason) {
+  const ref = db.ref(`qrLoginChallengesV2/${challengeId}`);
+  const snap = await ref.once('value');
+  const before = snap.val() || {};
+  if (!before.status) return false;
+  if (before.status === 'superseded') {
+    if (before.uid && before.sessionId) await revokeSession(before.uid, before.sessionId, 'qr-challenge-superseded');
+    if (validKey(before.browserKey) && validKey(before.clientKey)) {
+      await browserTabRef(before.browserKey, before.clientKey).transaction(current => current && current.challengeId === challengeId ? null : current);
+      await browserCurrentRef(before.browserKey).transaction(current => current && current.challengeId === challengeId ? null : current);
+    }
+    return false;
+  }
+  if (['consumed', 'expired', 'locked'].includes(before.status)) {
+    await ref.transaction(current => {
+      if (!current || current.status !== before.status) return;
+      delete current.scanTokenHash;
+      delete current.pollTokenHash;
+      current.invalidatedAt = current.invalidatedAt || Date.now();
+      return current;
     });
-    const latest = (tx.snapshot && tx.snapshot.val()) || {};
-    if (latest.status === 'superseded') superseded.push(oldId);
-    await indexRef.child(oldId).remove().catch(() => {});
-  }));
-  if (keepChallengeId) {
-    await indexRef.child(keepChallengeId).set({ createdAt: Date.now(), browserKey, clientKey });
+    if (validKey(before.browserKey) && validKey(before.clientKey)) {
+      await browserTabRef(before.browserKey, before.clientKey).transaction(current => {
+        if (current && current.challengeId === challengeId) return null;
+        return current;
+      });
+      await browserCurrentRef(before.browserKey).transaction(current => {
+        if (current && current.challengeId === challengeId) return null;
+        return current;
+      });
+    }
+    return false;
   }
-  return superseded;
+  const tx = await ref.transaction(current => {
+    if (!current || current.status === 'consumed' || current.status === 'superseded') return;
+    if (!['pending', 'approving', 'approved'].includes(current.status)) return;
+    current.status = 'superseded';
+    current.supersededAt = Date.now();
+    current.supersededReason = reason || 'replaced';
+    delete current.scanTokenHash;
+    delete current.pollTokenHash;
+    return current;
+  });
+  const after = (tx.snapshot && tx.snapshot.val()) || {};
+  if (after.status === 'superseded') {
+    if (after.uid && after.sessionId) await revokeSession(after.uid, after.sessionId, 'qr-challenge-superseded');
+    if (validKey(after.browserKey) && validKey(after.clientKey)) {
+      await browserTabRef(after.browserKey, after.clientKey).transaction(current => {
+        if (current && current.challengeId === challengeId) return null;
+        return current;
+      });
+      await browserCurrentRef(after.browserKey).transaction(current => {
+        if (current && current.challengeId === challengeId) return null;
+        return current;
+      });
+    }
+  }
+  return after.status === 'superseded';
 }
-
-async function revokeSameDeviceSessions(uid, browserKey, keepSessionId) {
-  if (!db || !safeUid(uid) || !browserKey) return { revoked: [] };
-  const sessionsRef = db.ref(`users/${uid}/deviceSessions`);
-  const snap = await sessionsRef.once('value');
+async function activateBrowserSession(browserKey, uid, sessionId, challengeId) {
+  const activeRef = db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSession`);
+  let previous = null;
+  const tx = await activeRef.transaction(current => {
+    previous = current && typeof current === 'object' ? current : null;
+    return { uid, sessionId, challengeId, updatedAt: Date.now() };
+  });
+  if (!tx.committed) return false;
+  if (previous && previous.sessionId &&
+      (previous.sessionId !== sessionId || previous.uid !== uid)) {
+    await revokeSession(previous.uid, previous.sessionId, 'replaced-by-new-session-on-same-browser');
+    if (previous.challengeId) await supersedeChallenge(previous.challengeId, 'newer-login-on-same-browser');
+  }
+  const verify = await activeRef.once('value');
+  const active = verify.val() || {};
+  if (active.uid !== uid || active.sessionId !== sessionId) {
+    await revokeSession(uid, sessionId, 'superseded-by-newer-session-on-same-browser');
+    return false;
+  }
+  return true;
+}
+async function isActiveBrowserSession(browserKey, uid, sessionId) {
+  const snap = await db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSession`).once('value');
+  const active = snap.val() || {};
+  return active.uid === uid && active.sessionId === sessionId;
+}
+async function ensureActiveBrowserSession(browserKey, uid, sessionId, challengeId) {
+  const snap = await db.ref(`qrLoginDesktopBrowsers/${browserKey}/activeSession`).once('value');
+  const active = snap.val() || {};
+  if (active.uid === uid && active.sessionId === sessionId) return true;
+  if (active.uid || active.sessionId) return false;
+  return activateBrowserSession(browserKey, uid, sessionId, challengeId);
+}
+async function revokeOtherSessionsForBrowser(uid, browserKey, keepSessionId) {
+  const ref = db.ref(`users/${uid}/deviceSessions`);
+  const snap = await ref.once('value');
   const sessions = snap.val() || {};
-  const revoked = [];
   const updates = {};
-  for (const [sessionId, session] of Object.entries(sessions)) {
-    if (!session || typeof session !== 'object') continue;
-    if (sessionId === keepSessionId) continue;
-    if (session.status !== 'active') continue;
-    // Only revoke sessions that belong to THIS browser/device.
-    if (String(session.browserKey || '') !== String(browserKey)) continue;
-    updates[`${sessionId}/status`] = 'revoked';
-    updates[`${sessionId}/revokedAt`] = Date.now();
-    updates[`${sessionId}/revokedReason`] = 'same-device-replaced';
-    revoked.push(sessionId);
+  for (const [id, session] of Object.entries(sessions)) {
+    if (id !== keepSessionId && session && session.status === 'active' &&
+        session.browserKey === browserKey) {
+      updates[`${id}/status`] = 'revoked';
+      updates[`${id}/revokedAt`] = Date.now();
+      updates[`${id}/revokeReason`] = 'replaced-by-new-qr-login-on-same-browser';
+    }
   }
-  if (revoked.length) await sessionsRef.update(updates);
-  return { revoked };
+  if (Object.keys(updates).length) await ref.update(updates);
+}
+async function currentPointerMatches(challengeId, browserKey, clientKey) {
+  const [tabSnap, browserSnap] = await Promise.all([
+    browserTabRef(browserKey, clientKey).once('value'),
+    browserCurrentRef(browserKey).once('value')
+  ]);
+  const tabPointer = tabSnap.val() || {};
+  const browserPointer = browserSnap.val() || {};
+  return tabPointer.challengeId === challengeId && tabPointer.clientKey === clientKey &&
+    browserPointer.challengeId === challengeId && browserPointer.clientKey === clientKey;
+}
+async function clearPointerIfCurrent(challengeId, browserKey, clientKey) {
+  if (!validKey(browserKey) || !validKey(clientKey)) return;
+  await Promise.all([
+    browserTabRef(browserKey, clientKey).transaction(current => {
+      if (current && current.challengeId === challengeId) return null;
+      return current;
+    }),
+    browserCurrentRef(browserKey).transaction(current => {
+      if (current && current.challengeId === challengeId) return null;
+      return current;
+    })
+  ]);
 }
 
-function publicChallengeStatus(challenge) {
-  if (!challenge || typeof challenge !== 'object') return 'expired';
-  const status = String(challenge.status || '');
-  if (status) return status;
-  if (Number(challenge.expiresAt || 0) > Date.now()) return 'pending';
-  return 'expired';
-}
-
-router.get('/health', (_req, res) => res.json({
-  ok: true,
-  service: 'xwallet-qr-login',
-  database: !!db,
-  features: ['browserKey', 'clientKey', 'supersede', 'same-device-revoke', 'wallet-sync']
-}));
+router.get('/health', (_req, res) => res.json({ ok: true, service: 'xwallet-qr-login', database: !!db }));
 
 router.post('/create', async (req, res) => {
   if (!requireDb(res)) return;
   try {
-    const browserKey = safeKey((req.body || {}).browserKey);
-    const clientKey = safeKey((req.body || {}).clientKey);
-    if (!browserKey || !clientKey) {
-      return res.status(400).json({ ok: false, error: 'browserKey-and-clientKey-required' });
+    const { browserKey, clientKey } = req.body || {};
+    if (!validKey(browserKey) || !validKey(clientKey)) {
+      return res.status(400).json({ ok: false, error: 'invalid-desktop-identity' });
     }
-
     const id = randomHex(16);
     const scanSecret = randomHex(32);
     const pollSecret = randomHex(32);
     const createdAt = Date.now();
     const expiresAt = createdAt + TTL_MS;
     const challengeRef = db.ref(`qrLoginChallengesV2/${id}`);
-
-    // Supersede older challenges for this tab BEFORE writing the new pending
-    // record, so a phone that still holds an old QR payload cannot approve it.
-    const supersededIds = await supersedeClientChallenges(browserKey, clientKey, id);
-    if (supersededIds.length) {
-      qrLog('QR_SUPERSEDED_OLD', {
-        challengeId: id.slice(0, 8),
-        browserKeyTag: hash(browserKey).slice(0, 8),
-        clientKeyTag: hash(clientKey).slice(0, 8),
-        supersededCount: supersededIds.length,
-        supersededSample: supersededIds.slice(0, 3).map(x => x.slice(0, 8))
-      });
-    }
-
     await challengeRef.set({
-      status: 'pending',
-      scanTokenHash: hash(scanSecret),
-      pollTokenHash: hash(pollSecret),
-      createdAt,
-      expiresAt,
-      attempts: 0,
-      browserKey,
-      clientKey
+      status: 'pending', scanTokenHash: hash(scanSecret), pollTokenHash: hash(pollSecret),
+      browserKey, clientKey, challengeId: id, createdAt, expiresAt, attempts: 0
     });
-
     const verifySnap = await challengeRef.once('value');
     const verify = verifySnap.val() || {};
-    if (verify.status !== 'pending' ||
-        verify.browserKey !== browserKey ||
-        verify.clientKey !== clientKey ||
+    if (verify.status !== 'pending' || verify.browserKey !== browserKey || verify.clientKey !== clientKey ||
         !safeEqualHex(verify.scanTokenHash, hash(scanSecret)) ||
         !safeEqualHex(verify.pollTokenHash, hash(pollSecret))) {
-      console.error('[QR login] create verification failed:', JSON.stringify({
-        challengeId: id.slice(0, 8), status: verify.status || 'missing',
-        hasScanHash: !!verify.scanTokenHash, hasPollHash: !!verify.pollTokenHash
-      }));
       await challengeRef.remove().catch(() => {});
       return res.status(503).json({ ok: false, error: 'qr-challenge-write-not-confirmed' });
     }
 
-    qrLog('QR_CREATE_VERIFIED', {
-      challengeId: id.slice(0, 8),
-      status: verify.status,
-      browserKeyTag: hash(browserKey).slice(0, 8),
-      clientKeyTag: hash(clientKey).slice(0, 8)
+    const tabRef = browserTabRef(browserKey, clientKey);
+    const browserRef = browserCurrentRef(browserKey);
+    let displacedBrowserChallengeId = '';
+    const browserTx = await browserRef.transaction(current => {
+      displacedBrowserChallengeId = current && current.challengeId && current.challengeId !== id
+        ? String(current.challengeId) : '';
+      return { challengeId: id, clientKey, updatedAt: createdAt, expiresAt };
     });
+    if (!browserTx.committed || !browserTx.snapshot || browserTx.snapshot.val().challengeId !== id) {
+      await supersedeChallenge(id, 'browser-current-challenge-conflict');
+      return res.status(409).json({ ok: false, error: 'qr-desktop-browser-conflict' });
+    }
+    let displacedTabChallengeId = '';
+    const tabTx = await tabRef.transaction(current => {
+      displacedTabChallengeId = current && current.challengeId && current.challengeId !== id
+        ? String(current.challengeId) : '';
+      return { challengeId: id, updatedAt: createdAt, lastSeenAt: createdAt, expiresAt, browserKey, clientKey };
+    });
+    if (!tabTx.committed || !tabTx.snapshot || tabTx.snapshot.val().challengeId !== id) {
+      await supersedeChallenge(id, 'desktop-tab-pointer-conflict');
+      return res.status(409).json({ ok: false, error: 'qr-desktop-tab-conflict' });
+    }
+    const displaced = new Set([displacedTabChallengeId, displacedBrowserChallengeId].filter(x => x && x !== id));
+    for (const oldId of displaced) await supersedeChallenge(oldId, 'new-qr-created-on-same-browser');
+    if (!(await currentPointerMatches(id, browserKey, clientKey))) {
+      await supersedeChallenge(id, 'newer-qr-won-browser-pointer-race');
+      return res.status(409).json({ ok: false, error: 'qr-desktop-browser-conflict' });
+    }
+
     res.set('Cache-Control', 'no-store');
-    qrLog('QR_CREATED', { challengeId: id.slice(0, 8), expiresAt, ttl: TTL_MS });
-    return res.json({
-      ok: true,
-      challengeId: id,
-      qrPayload: `xwqr:${id}:${scanSecret}`,
-      pollSecret,
-      expiresAt,
-      ttl: TTL_MS,
-      browserKey,
-      clientKey,
-      supersededCount: supersededIds.length
-    });
+    qrLog('QR_CREATED', { challengeId: id.slice(0, 8), browserTag: hash(browserKey).slice(0, 8),
+      clientTag: hash(clientKey).slice(0, 8), replacedPrevious: displaced.size > 0, expiresAt, ttl: TTL_MS });
+    return res.json({ ok: true, challengeId: id, qrPayload: `xwqr:${id}:${scanSecret}`,
+      pollSecret, expiresAt, ttl: TTL_MS, browserKey, clientKey });
   } catch (e) {
     console.error('[QR login] create failed:', e.message);
     return res.status(500).json({ ok: false, error: 'qr-create-failed' });
   }
 });
 
+router.post('/retire', async (req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    const { challengeId, pollSecret, browserKey, clientKey } = req.body || {};
+    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || '')) ||
+        !validKey(browserKey) || !validKey(clientKey)) {
+      return res.status(400).json({ ok: false, error: 'invalid-request' });
+    }
+    const ref = db.ref(`qrLoginChallengesV2/${challengeId}`);
+    const snap = await ref.once('value');
+    const challenge = snap.val() || {};
+    if (challenge.browserKey !== browserKey || challenge.clientKey !== clientKey ||
+        !safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) {
+      return res.json({ ok: true, retired: false });
+    }
+    const pointerRef = browserTabRef(browserKey, clientKey);
+    await pointerRef.transaction(current => {
+      if (current && current.challengeId === challengeId) return null;
+      return current;
+    });
+    const retired = await supersedeChallenge(challengeId, 'desktop-tab-closed-or-qr-modal-closed');
+    return res.json({ ok: true, retired });
+  } catch (e) {
+    console.error('[QR login] retire failed:', e.message);
+    return res.status(500).json({ ok: false, error: 'qr-retire-failed' });
+  }
+});
+
 router.post('/approve', async (req, res) => {
   if (!requireDb(res)) return;
   try {
-    const { qrPayload, uid, deviceLabel, walletName, avatarUrl, browserKey: bodyBrowserKey, clientKey: bodyClientKey } = req.body || {};
+    const { qrPayload, uid, deviceLabel, walletName, avatarUrl } = req.body || {};
     const match = /^xwqr:([a-f0-9]{32}):([a-f0-9]{64})$/i.exec(String(qrPayload || ''));
-    // Possession of the short-lived, one-time QR secret from the already-open
-    // wallet scanner is the approval. No second button or password is needed.
     if (!match || !safeUid(String(uid || ''))) {
       return res.status(400).json({ ok: false, error: 'invalid-approval-request' });
     }
     const challengeId = match[1];
     const scanSecret = match[2];
-    const uidTag = hash(String(uid)).slice(0, 10);
-    qrLog('QR_APPROVE_REQUEST', { challengeId: challengeId.slice(0, 8), uidTag });
-
+    const uidValue = String(uid);
+    const uidTag = hash(uidValue).slice(0, 10);
     const challengeRef = db.ref(`qrLoginChallengesV2/${challengeId}`);
     const existingSnap = await challengeRef.once('value');
     const existing = existingSnap.val() || {};
 
-    if (!existing || !existing.scanTokenHash) {
-      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), reason: 'challenge-record-or-secret-missing' });
-      return res.status(401).json({ ok: false, error: 'invalid-qr-token' });
-    }
-    if (!safeEqualHex(hash(scanSecret), existing.scanTokenHash)) {
-      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), reason: 'scan-secret-mismatch' });
-      return res.status(401).json({ ok: false, error: 'invalid-qr-token' });
-    }
-
-    // Hard reject replaced / terminal QR codes. They must NEVER return to approved.
     if (existing.status === 'superseded') {
-      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'qr-superseded' });
+      await supersedeChallenge(challengeId, 'superseded-qr-reuse-attempt');
       return res.status(409).json({ ok: false, error: 'qr-superseded' });
     }
-    if (existing.status === 'expired' || Number(existing.expiresAt || 0) <= Date.now()) {
-      if (existing.status !== 'approved' && existing.status !== 'consumed' && existing.status !== 'approving') {
-        await runTransaction(challengeRef, current => {
-          if (!current) return;
-          if (current.status === 'pending' || !current.status) {
-            current.status = 'expired';
-            current.expiredAt = Date.now();
-            return current;
-          }
-        }).catch(() => {});
-        qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'qr-expired' });
-        return res.status(409).json({ ok: false, error: 'qr-expired' });
-      }
+    if (!validKey(existing.browserKey) || !validKey(existing.clientKey) ||
+        !(await currentPointerMatches(challengeId, existing.browserKey, existing.clientKey))) {
+      await supersedeChallenge(challengeId, 'not-current-desktop-browser-challenge');
+      return res.status(409).json({ ok: false, error: 'qr-superseded' });
     }
-    if (existing.status === 'locked') {
-      return res.status(409).json({ ok: false, error: 'too-many-attempts' });
+    if (!safeEqualHex(hash(scanSecret), existing.scanTokenHash)) {
+      return res.status(401).json({ ok: false, error: 'invalid-qr-token' });
     }
-    if (existing.status === 'revoked') {
-      return res.status(409).json({ ok: false, error: 'qr-revoked' });
+    const phoneUserSnap = await db.ref(`users/${uidValue}`).once('value');
+    if (!phoneUserSnap.exists()) {
+      return res.status(404).json({ ok: false, error: 'qr-phone-user-not-found' });
     }
-
-    // Optional client-reported keys must match the challenge binding when present.
-    const expectedBrowserKey = existing.browserKey || null;
-    const expectedClientKey = existing.clientKey || null;
-    if (bodyBrowserKey && expectedBrowserKey && String(bodyBrowserKey) !== String(expectedBrowserKey)) {
-      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'browserKey-mismatch' });
-      return res.status(409).json({ ok: false, error: 'qr-device-mismatch' });
-    }
-    if (bodyClientKey && expectedClientKey && String(bodyClientKey) !== String(expectedClientKey)) {
-      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'clientKey-mismatch' });
-      return res.status(409).json({ ok: false, error: 'qr-device-mismatch' });
-    }
-
-    // Verify this challenge is still the active QR for its browser/tab.
-    if (expectedBrowserKey && expectedClientKey) {
-      const indexSnap = await db.ref(`qrLoginClientIndexV2/${expectedBrowserKey}/${expectedClientKey}/${challengeId}`).once('value');
-      if (!indexSnap.exists() && existing.status === 'pending') {
-        // Index missing for a pending challenge means a newer QR replaced it.
-        await runTransaction(challengeRef, current => {
-          if (!current || current.status !== 'pending') return;
-          current.status = 'superseded';
-          current.supersededAt = Date.now();
-          return current;
-        });
-        qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'qr-superseded-not-current' });
-        return res.status(409).json({ ok: false, error: 'qr-superseded' });
-      }
-    }
-
-    // Idempotent retry for the same phone UID after a lost mobile response.
-    if ((existing.status === 'approved' || existing.status === 'consumed') && existing.uid === String(uid)) {
-      qrLog('QR_APPROVE_IDEMPOTENT', { challengeId: challengeId.slice(0, 8), uidTag, status: existing.status });
-      res.set('Cache-Control', 'no-store');
-      return res.json({ ok: true, approved: true, message: 'desktop-authorized' });
-    }
-    if ((existing.status === 'approved' || existing.status === 'consumed') && existing.uid !== String(uid)) {
-      return res.status(409).json({ ok: false, error: 'qr-already-approved' });
-    }
-
-    if (existing.status === 'approving' && existing.uid === String(uid)) {
-      const sessionId = String(existing.sessionId || '');
-      const sessionSnap = sessionId ? await db.ref(`users/${uid}/deviceSessions/${sessionId}`).once('value') : null;
-      const session = sessionSnap ? (sessionSnap.val() || {}) : {};
-      if (session.status === 'active' && session.tokenHash === existing.sessionTokenHash) {
-        await runTransaction(challengeRef, current => {
-          if (current && current.status === 'approving' && current.sessionId === sessionId) {
-            current.status = 'approved';
-            current.approvedAt = current.approvedAt || Date.now();
-            return current;
-          }
-          // Do not revive superseded/expired/consumed records.
-        });
-        qrLog('QR_APPROVE_RECOVERED', { challengeId: challengeId.slice(0, 8), uidTag, recovery: 'active-session' });
-        res.set('Cache-Control', 'no-store');
-        return res.json({ ok: true, approved: true, message: 'desktop-authorized' });
-      }
-      const age = Date.now() - Number(existing.approvedAt || existing.createdAt || Date.now());
-      if (age >= APPROVING_RECOVERY_MS) {
-        const reset = await runTransaction(challengeRef, current => {
-          if (!current || current.status !== 'approving' || current.uid !== String(uid) || current.sessionId !== sessionId) return;
-          if (isTerminalStatus(current.status) && current.status !== 'approving') return;
-          if (Number(current.expiresAt || 0) <= Date.now()) { current.status = 'expired'; return current; }
-          current.status = 'pending';
-          delete current.uid; delete current.sessionId; delete current.sessionTokenHash; delete current.approvedAt;
-          return current;
-        });
-        const latest = (reset.snapshot && reset.snapshot.val()) || {};
-        if (latest.status === 'pending') {
-          qrLog('QR_APPROVE_RECOVERED', { challengeId: challengeId.slice(0, 8), uidTag, recovery: 'stale-approving-reset' });
-          Object.assign(existing, latest);
-        } else if (latest.status === 'expired') {
-          qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'expired-during-recovery' });
-          return res.status(409).json({ ok: false, error: 'qr-expired' });
-        } else if (latest.status === 'superseded') {
-          return res.status(409).json({ ok: false, error: 'qr-superseded' });
-        } else {
-          return res.json({ ok: true, approved: true, pending: true, message: 'desktop-authorization-processing' });
-        }
-      } else {
-        res.set('Cache-Control', 'no-store');
-        return res.json({ ok: true, approved: true, pending: true, message: 'desktop-authorization-processing' });
-      }
-    }
-
-    if (existing.status && existing.status !== 'pending') {
-      const reason = existing.status === 'superseded' ? 'qr-superseded'
-        : existing.status === 'expired' ? 'qr-expired'
-        : existing.status === 'locked' ? 'too-many-attempts'
+    if (existing.status !== 'pending') {
+      const reason = existing.status === 'approving' ? 'qr-authorization-processing'
         : (existing.status === 'approved' || existing.status === 'consumed') ? 'qr-already-approved'
-        : 'qr-state-conflict';
-      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, status: existing.status || 'missing', reason });
+        : existing.status === 'expired' || Number(existing.expiresAt || 0) <= Date.now() ? 'qr-expired'
+        : existing.status === 'locked' ? 'too-many-attempts' : 'qr-state-conflict';
       return res.status(409).json({ ok: false, error: reason });
     }
     if (Number(existing.expiresAt || 0) <= Date.now()) {
-      await runTransaction(challengeRef, current => {
-        if (!current || (current.status && current.status !== 'pending')) return;
-        current.status = 'expired';
-        current.expiredAt = Date.now();
-        return current;
+      await challengeRef.transaction(current => {
+        if (current && current.status === 'pending') { current.status = 'expired'; current.expiredAt = Date.now(); return current; }
       });
-      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'qr-expired' });
+      await clearPointerIfCurrent(challengeId, existing.browserKey, existing.clientKey);
       return res.status(409).json({ ok: false, error: 'qr-expired' });
     }
 
-    // Confirm the phone UID exists in the business database before authorizing.
-    const userSnap = await db.ref(`users/${uid}`).once('value');
-    if (!userSnap.exists()) {
-      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'wallet-user-not-found' });
-      return res.status(404).json({ ok: false, error: 'wallet-user-not-found' });
-    }
-
-    qrLog('QR_APPROVE_PRE_TRANSACTION', {
-      challengeId: challengeId.slice(0, 8),
-      status: existing.status || 'missing',
-      hasScanHash: !!existing.scanTokenHash,
-      expiresAt: Number(existing.expiresAt || 0),
-      databaseNode: 'qrLoginChallengesV2',
-      browserKeyTag: expectedBrowserKey ? hash(expectedBrowserKey).slice(0, 8) : null,
-      clientKeyTag: expectedClientKey ? hash(expectedClientKey).slice(0, 8) : null
-    });
-
     const sessionId = randomHex(16);
-    const sessionToken = hash(`xwqr-device-session:${scanSecret}:${uid}`);
+    const sessionToken = hash(`xwqr-device-session:${scanSecret}:${uidValue}`);
     const approvedAt = Date.now();
-
-    const tx = await runTransaction(challengeRef, current => {
-      // Guard: never transition terminal states (especially superseded) back to approved/approving.
-      if (!current) return;
-      if (current.status === 'superseded' || current.status === 'expired' ||
-          current.status === 'consumed' || current.status === 'revoked' ||
-          current.status === 'locked' || current.status === 'approved') {
-        return;
-      }
-      if (current.status !== 'pending') return;
-      if (Number(current.expiresAt || 0) <= Date.now()) {
-        current.status = 'expired';
-        current.expiredAt = Date.now();
-        return current;
-      }
-      if (!safeEqualHex(hash(scanSecret), current.scanTokenHash)) {
-        current.attempts = Number(current.attempts || 0) + 1;
-        if (current.attempts >= MAX_ATTEMPTS) current.status = 'locked';
-        return current;
-      }
-      // Re-check device binding inside the transaction.
-      if (expectedBrowserKey && current.browserKey && current.browserKey !== expectedBrowserKey) return;
-      if (expectedClientKey && current.clientKey && current.clientKey !== expectedClientKey) return;
-
+    const tx = await challengeRef.transaction(current => {
+      if (!current || current.status !== 'pending' || current.browserKey !== existing.browserKey ||
+          current.clientKey !== existing.clientKey || Number(current.expiresAt || 0) <= Date.now() ||
+          !safeEqualHex(hash(scanSecret), current.scanTokenHash)) return;
       current.status = 'approving';
-      current.uid = String(uid);
+      current.uid = uidValue;
       current.sessionId = sessionId;
       current.sessionTokenHash = hash(sessionToken);
       current.approvedAt = approvedAt;
       return current;
     });
-
     if (!tx.committed) {
       const latest = (tx.snapshot && tx.snapshot.val()) || {};
-      if (latest.status === 'superseded') {
-        qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'qr-superseded-during-tx' });
-        return res.status(409).json({ ok: false, error: 'qr-superseded' });
-      }
-      if ((latest.status === 'approved' || latest.status === 'consumed' || latest.status === 'approving') && latest.uid === String(uid)) {
-        res.set('Cache-Control', 'no-store');
-        return res.json({ ok: true, approved: true, pending: latest.status === 'approving', message: 'desktop-authorized' });
-      }
-      const error = latest.status === 'locked' ? 'too-many-attempts'
-        : !latest.status ? 'qr-record-disappeared-during-approval'
-        : Number(latest.expiresAt || 0) <= Date.now() || latest.status === 'expired' ? 'qr-expired'
-        : latest.status === 'pending' ? 'invalid-qr-token'
-        : (latest.status === 'approved' || latest.status === 'consumed') ? 'qr-already-approved'
-        : 'qr-state-conflict';
-      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, status: latest.status || 'missing', reason: error });
-      return res.status(error === 'invalid-qr-token' ? 401 : 409).json({ ok: false, error });
+      const error = latest.status === 'superseded' ? 'qr-superseded'
+        : latest.status === 'approving' ? 'qr-authorization-processing'
+        : latest.status === 'approved' || latest.status === 'consumed' ? 'qr-already-approved'
+        : latest.status === 'expired' || Number(latest.expiresAt || 0) <= Date.now() ? 'qr-expired'
+        : latest.status === 'locked' ? 'too-many-attempts' : 'qr-state-conflict';
+      return res.status(409).json({ ok: false, error });
     }
 
-    const reserved = tx.snapshot.val() || {};
-    if (reserved.status !== 'approving' || reserved.uid !== String(uid) || reserved.sessionId !== sessionId) {
-      qrLog('QR_APPROVE_REJECTED', {
-        challengeId: challengeId.slice(0, 8), uidTag,
-        status: reserved.status || 'missing', reason: 'reservation-conflict'
-      });
-      return res.status(409).json({
-        ok: false,
-        error: reserved.status === 'superseded' ? 'qr-superseded' : 'qr-state-conflict'
-      });
+    if (!(await currentPointerMatches(challengeId, existing.browserKey, existing.clientKey))) {
+      await supersedeChallenge(challengeId, 'desktop-tab-changed-during-approval');
+      return res.status(409).json({ ok: false, error: 'qr-superseded' });
     }
 
     const device = {
-      status: 'active',
-      tokenHash: hash(sessionToken),
-      createdAt: approvedAt,
+      status: 'active', tokenHash: hash(sessionToken), createdAt: approvedAt,
       label: String(deviceLabel || 'Desktop browser').slice(0, 100),
       userAgent: String(req.headers['user-agent'] || '').slice(0, 240),
-      browserKey: expectedBrowserKey || null,
-      clientKey: expectedClientKey || null
+      browserKey: existing.browserKey, clientKey: existing.clientKey, challengeId
     };
-
     try {
-      await db.ref(`users/${uid}/deviceSessions/${sessionId}`).set(device);
-      if (expectedBrowserKey) {
-        await revokeSameDeviceSessions(uid, expectedBrowserKey, sessionId);
-      }
-      await db.ref(`users/${uid}/walletClientProfile`).update({
+      await db.ref(`users/${uidValue}/deviceSessions/${sessionId}`).set(device);
+      await db.ref(`users/${uidValue}/walletClientProfile`).update({
         walletName: String(walletName || 'Wallet 1').slice(0, 48),
         avatarUrl: String(avatarUrl || '').slice(0, 2048),
         updatedAt: approvedAt
       });
 
-      // Finalize to approved only if still approving for this session — never from superseded.
-      const finalize = await runTransaction(challengeRef, current => {
-        if (!current) return;
-        if (current.status === 'superseded' || current.status === 'expired' ||
-            current.status === 'consumed' || current.status === 'revoked') {
-          return;
-        }
-        if (current.status === 'approving' && current.sessionId === sessionId && current.uid === String(uid)) {
-          current.status = 'approved';
-          current.approvedAt = current.approvedAt || Date.now();
-          return current;
-        }
-        if (current.status === 'approved' && current.sessionId === sessionId && current.uid === String(uid)) {
-          return current;
-        }
-      });
-      const finalized = (finalize.snapshot && finalize.snapshot.val()) || {};
-      if (finalized.status !== 'approved') {
-        await db.ref(`users/${uid}/deviceSessions/${sessionId}`).remove().catch(() => {});
-        qrLog('QR_APPROVE_REJECTED', {
-          challengeId: challengeId.slice(0, 8), uidTag,
-          status: finalized.status || 'missing', reason: 'finalize-blocked'
-        });
-        return res.status(409).json({
-          ok: false,
-          error: finalized.status === 'superseded' ? 'qr-superseded' : 'qr-state-conflict'
-        });
+      if (!(await currentPointerMatches(challengeId, existing.browserKey, existing.clientKey))) {
+        await revokeSession(uidValue, sessionId, 'qr-replaced-during-approval');
+        await supersedeChallenge(challengeId, 'desktop-tab-changed-before-approval-commit');
+        return res.status(409).json({ ok: false, error: 'qr-superseded' });
       }
 
-      qrLog('QR_APPROVE_SUCCESS', {
-        challengeId: challengeId.slice(0, 8),
-        uidTag,
-        sessionId: sessionId.slice(0, 8),
-        browserKeyTag: expectedBrowserKey ? hash(expectedBrowserKey).slice(0, 8) : null
+      const commitTx = await challengeRef.transaction(current => {
+        if (!current || current.status !== 'approving' || current.uid !== uidValue ||
+            current.sessionId !== sessionId || current.browserKey !== existing.browserKey ||
+            current.clientKey !== existing.clientKey || Number(current.expiresAt || 0) <= Date.now()) return;
+        current.status = 'approved';
+        current.approvedCommittedAt = Date.now();
+        return current;
       });
+      const committed = (commitTx.snapshot && commitTx.snapshot.val()) || {};
+      if (!commitTx.committed || committed.status !== 'approved' || committed.sessionId !== sessionId) {
+        await revokeSession(uidValue, sessionId, 'qr-approval-commit-failed');
+        await supersedeChallenge(challengeId, 'approval-commit-conflict');
+        return res.status(409).json({ ok: false, error: committed.status === 'superseded' ? 'qr-superseded' : 'qr-state-conflict' });
+      }
+      if (!(await currentPointerMatches(challengeId, existing.browserKey, existing.clientKey))) {
+        await revokeSession(uidValue, sessionId, 'qr-replaced-after-approval');
+        await supersedeChallenge(challengeId, 'desktop-tab-changed-after-approval');
+        return res.status(409).json({ ok: false, error: 'qr-superseded' });
+      }
+      const browserSessionActivated = await activateBrowserSession(existing.browserKey, uidValue, sessionId, challengeId);
+      if (!browserSessionActivated) {
+        await supersedeChallenge(challengeId, 'newer-session-won-same-browser');
+        return res.status(409).json({ ok: false, error: 'qr-session-replaced-by-newer-login' });
+      }
+      await revokeOtherSessionsForBrowser(uidValue, existing.browserKey, sessionId);
+      qrLog('QR_APPROVE_SUCCESS', { challengeId: challengeId.slice(0, 8), uidTag,
+        browserTag: hash(existing.browserKey).slice(0, 8), clientTag: hash(existing.clientKey).slice(0, 8),
+        sessionId: sessionId.slice(0, 8) });
     } catch (writeError) {
-      await db.ref(`users/${uid}/deviceSessions/${sessionId}`).remove().catch(() => {});
-      await runTransaction(challengeRef, current => {
+      await revokeSession(uidValue, sessionId, 'qr-approval-write-failed');
+      await challengeRef.transaction(current => {
         if (!current || current.status !== 'approving' || current.sessionId !== sessionId) return;
         current.status = Number(current.expiresAt || 0) > Date.now() ? 'pending' : 'expired';
         delete current.uid; delete current.sessionId; delete current.sessionTokenHash; delete current.approvedAt;
         return current;
       }).catch(() => {});
-      qrLog('QR_APPROVE_FAILED', {
-        challengeId: challengeId.slice(0, 8), uidTag,
-        reason: 'firebase-write-failed',
-        message: String(writeError.message || '').slice(0, 160)
-      });
       throw writeError;
     }
 
     res.set('Cache-Control', 'no-store');
-    return res.json({ ok: true, approved: true, message: 'desktop-authorized', sessionId });
+    return res.json({ ok: true, approved: true, pending: false, message: 'desktop-authorized' });
   } catch (e) {
     console.error('[QR login] approve failed:', e.message);
     return res.status(500).json({ ok: false, error: 'qr-approval-failed' });
@@ -574,177 +471,123 @@ router.post('/poll', async (req, res) => {
   if (!requireDb(res)) return;
   try {
     const { challengeId, pollSecret, browserKey, clientKey } = req.body || {};
-    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) {
+    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || '')) ||
+        !validKey(browserKey) || !validKey(clientKey)) {
       return res.status(400).json({ ok: false, error: 'invalid-request' });
     }
     const ref = db.ref(`qrLoginChallengesV2/${challengeId}`);
     const snap = await ref.once('value');
     let challenge = snap.val() || {};
+    if (challenge.browserKey !== browserKey || challenge.clientKey !== clientKey) {
+      return res.status(403).json({ ok: false, error: 'qr-desktop-identity-mismatch' });
+    }
+    if (challenge.status === 'superseded') {
+      await supersedeChallenge(challengeId, 'superseded-qr-poll-cleanup');
+      return res.json({ ok: true, status: 'superseded' });
+    }
+    if (!(await currentPointerMatches(challengeId, browserKey, clientKey))) {
+      await supersedeChallenge(challengeId, 'poll-no-longer-current');
+      return res.json({ ok: true, status: 'superseded' });
+    }
     if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) {
-      qrLog('QR_POLL_REJECTED', { challengeId: String(challengeId).slice(0, 8), reason: 'invalid-poll-token' });
       return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
     }
 
-    // Optional binding check: a tab must not consume another tab's approval.
-    if (browserKey && challenge.browserKey && String(browserKey) !== String(challenge.browserKey)) {
-      return res.status(409).json({ ok: false, error: 'qr-device-mismatch' });
-    }
-    if (clientKey && challenge.clientKey && String(clientKey) !== String(challenge.clientKey)) {
-      return res.status(409).json({ ok: false, error: 'qr-device-mismatch' });
-    }
-
-    if (challenge.status === 'superseded') {
-      qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: 'superseded' });
-      return res.json({ ok: true, status: 'superseded' });
-    }
-
-    // Expire atomically. A plain update here can overwrite a phone approval
-    // that commits after this poll's initial read but before the update.
-    if ((challenge.status === 'pending' || !challenge.status) && Number(challenge.expiresAt || 0) <= Date.now()) {
-      const expiryTx = await runTransaction(ref, current => {
-        if (!current) return;
-        if (current.status === 'approved' || current.status === 'consumed' ||
-            current.status === 'approving' || current.status === 'superseded') return;
-        if (current.status !== 'pending' && current.status) return;
-        if (Number(current.expiresAt || 0) > Date.now()) return;
-        current.status = 'expired';
-        current.expiredAt = Date.now();
-        return current;
-      });
-      const latest = (expiryTx.snapshot && expiryTx.snapshot.val()) || {};
-      if (latest.status === 'approved' || latest.status === 'consumed' || latest.status === 'approving') {
-        challenge = latest;
-      } else {
-        qrLog('QR_POLL_RESULT', {
-          challengeId: String(challengeId).slice(0, 8),
-          status: latest.status || 'expired',
-          expiresAt: Number(latest.expiresAt || 0),
-          serverNow: Date.now()
-        });
-        return res.json({ ok: true, status: latest.status || 'expired' });
-      }
-    }
-
-    // Recover a completed phone approval if a concurrent/stale expiry write
-    // changed only the status field. Active device session is authoritative.
-    // NEVER recover from superseded.
-    if (challenge.status === 'expired' && challenge.uid && challenge.sessionId && challenge.sessionTokenHash) {
-      const recoverySessionSnap = await db.ref(`users/${challenge.uid}/deviceSessions/${challenge.sessionId}`).once('value');
-      const recoverySession = recoverySessionSnap.val() || {};
-      if (recoverySession.status === 'active' &&
-          safeEqualHex(recoverySession.tokenHash, challenge.sessionTokenHash)) {
-        const recoveredTx = await runTransaction(ref, current => {
-          if (!current || current.status !== 'expired') return;
-          if (current.uid !== challenge.uid || current.sessionId !== challenge.sessionId) return;
-          if (current.sessionTokenHash !== challenge.sessionTokenHash) return;
-          current.status = 'approved';
-          current.recoveredApprovalAt = Date.now();
-          return current;
-        });
-        const recovered = (recoveredTx.snapshot && recoveredTx.snapshot.val()) || {};
-        if (recovered.status === 'approved') {
-          challenge = recovered;
-          qrLog('QR_POLL_RECOVERED', { challengeId: String(challengeId).slice(0, 8), result: 'approved-session-restored' });
+    if (challenge.status === 'pending' && Number(challenge.expiresAt || 0) <= Date.now()) {
+      await ref.transaction(current => {
+        if (current && current.status === 'pending' && Number(current.expiresAt || 0) <= Date.now()) {
+          current.status = 'expired'; current.expiredAt = Date.now(); return current;
         }
-      }
+      });
+      const latest = await ref.once('value');
+      challenge = latest.val() || {};
+      if (challenge.status === 'expired') await clearPointerIfCurrent(challengeId, browserKey, clientKey);
     }
 
-    if (challenge.status === 'approving' && Date.now() - Number(challenge.approvedAt || 0) >= APPROVING_RECOVERY_MS) {
+    // A stale "approving" record can only be completed when its exact session
+    // exists and the same tab still owns the challenge. Expired/superseded states
+    // are terminal and are never resurrected.
+    if (challenge.status === 'approving' &&
+        Date.now() - Number(challenge.approvedAt || 0) >= APPROVING_RECOVERY_MS) {
       const sessionRef = challenge.uid && challenge.sessionId
         ? db.ref(`users/${challenge.uid}/deviceSessions/${challenge.sessionId}`) : null;
       const sessionSnap = sessionRef ? await sessionRef.once('value') : null;
       const session = sessionSnap ? (sessionSnap.val() || {}) : {};
-      if (session.status === 'active' && session.tokenHash === challenge.sessionTokenHash) {
-        await runTransaction(ref, current => {
-          if (current && current.status === 'approving' && current.sessionId === challenge.sessionId) {
-            current.status = 'approved';
-            return current;
+      const pointerCurrent = await currentPointerMatches(challengeId, browserKey, clientKey);
+      if (pointerCurrent && session.status === 'active' &&
+          safeEqualHex(session.tokenHash, challenge.sessionTokenHash)) {
+        await ref.transaction(current => {
+          if (current && current.status === 'approving' && current.sessionId === challenge.sessionId &&
+              current.browserKey === browserKey && current.clientKey === clientKey &&
+              Number(current.expiresAt || 0) > Date.now()) {
+            current.status = 'approved'; current.approvedCommittedAt = Date.now(); return current;
           }
         });
-        qrLog('QR_POLL_RECOVERED', { challengeId: String(challengeId).slice(0, 8), result: 'approved' });
       } else {
-        await runTransaction(ref, current => {
-          if (current && current.status === 'approving' && current.sessionId === challenge.sessionId) {
-            current.status = Number(current.expiresAt || 0) > Date.now() ? 'pending' : 'expired';
-            delete current.uid; delete current.sessionId; delete current.sessionTokenHash; delete current.approvedAt;
-            return current;
-          }
+        await revokeSession(challenge.uid, challenge.sessionId, 'incomplete-qr-approval');
+        await ref.transaction(current => {
+          if (!current || current.status !== 'approving' || current.sessionId !== challenge.sessionId) return;
+          current.status = Number(current.expiresAt || 0) > Date.now() ? 'pending' : 'expired';
+          delete current.uid; delete current.sessionId; delete current.sessionTokenHash; delete current.approvedAt;
+          return current;
         });
-        qrLog('QR_POLL_RECOVERED', { challengeId: String(challengeId).slice(0, 8), result: 'reset-after-incomplete-approval' });
       }
       const refreshed = await ref.once('value');
       challenge = refreshed.val() || {};
     }
 
-    const statusNow = publicChallengeStatus(challenge);
-    if (statusNow !== 'approved' && statusNow !== 'consumed') {
-      qrLog('QR_POLL_RESULT', {
-        challengeId: String(challengeId).slice(0, 8),
-        status: statusNow,
-        hasUid: !!challenge.uid,
-        hasSession: !!challenge.sessionId,
-        expiresAt: Number(challenge.expiresAt || 0),
-        serverNow: Date.now()
-      });
-      // Important: never collapse unknown/pending into a false "expired" while TTL remains.
-      return res.json({
-        ok: true,
-        status: statusNow,
-        expiresAt: Number(challenge.expiresAt || 0) || undefined
-      });
+    if (challenge.status !== 'approved' && challenge.status !== 'consumed') {
+      return res.json({ ok: true, status: challenge.status || 'missing' });
     }
-
-    const userSnap = await db.ref(`users/${challenge.uid}`).once('value');
-    const user = userSnap.val() || {};
-    const profile = user.walletClientProfile || {};
-    if (!challenge.sessionId || !challenge.uid) {
+    if (!(await currentPointerMatches(challengeId, browserKey, clientKey))) {
+      await supersedeChallenge(challengeId, 'poll-final-current-pointer-check-failed');
+      return res.json({ ok: true, status: 'superseded' });
+    }
+    if (!challenge.uid || !challenge.sessionId) {
       return res.status(409).json({ ok: false, error: 'qr-session-incomplete' });
     }
+    const sessionRef = db.ref(`users/${challenge.uid}/deviceSessions/${challenge.sessionId}`);
+    const sessionSnap = await sessionRef.once('value');
+    const session = sessionSnap.val() || {};
+    if (session.status !== 'active' || !safeEqualHex(session.tokenHash, challenge.sessionTokenHash) ||
+        session.browserKey !== browserKey || session.clientKey !== clientKey ||
+        !(await ensureActiveBrowserSession(browserKey, challenge.uid, challenge.sessionId, challengeId))) {
+      return res.status(409).json({ ok: false, error: 'qr-session-not-active' });
+    }
+    const userSnap = await db.ref(`users/${challenge.uid}`).once('value');
+    if (!userSnap.exists()) {
+      return res.status(409).json({ ok: false, error: 'qr-approved-user-not-found' });
+    }
+    const user = userSnap.val() || {};
+    const profile = user.walletClientProfile || {};
 
     if (challenge.status === 'approved') {
-      const consumeTx = await runTransaction(ref, current => {
-        if (!current || !safeEqualHex(hash(pollSecret), current.pollTokenHash)) return;
-        if (current.status === 'approved') {
-          current.status = 'consumed';
-          current.consumedAt = Date.now();
-          return current;
-        }
-        if (current.status === 'consumed') return current;
-        return;
+      const tx = await ref.transaction(current => {
+        if (!current || current.status !== 'approved' || current.uid !== challenge.uid ||
+            current.sessionId !== challenge.sessionId || !safeEqualHex(hash(pollSecret), current.pollTokenHash) ||
+            current.browserKey !== browserKey || current.clientKey !== clientKey) return;
+        current.status = 'consumed';
+        current.consumedAt = Date.now();
+        return current;
       });
-      if (!consumeTx.committed) {
-        const latest = (consumeTx.snapshot && consumeTx.snapshot.val()) || {};
-        if (latest.status !== 'consumed' || !safeEqualHex(hash(pollSecret), latest.pollTokenHash)) {
-          return res.json({ ok: true, status: publicChallengeStatus(latest) });
-        }
+      const latest = (tx.snapshot && tx.snapshot.val()) || {};
+      if (!tx.committed && !(latest.status === 'consumed' && latest.sessionId === challenge.sessionId)) {
+        return res.json({ ok: true, status: latest.status || 'superseded' });
       }
+      challenge = latest;
     }
-
-    const balance = Number(user.balance || 0);
+    if (!(await currentPointerMatches(challengeId, browserKey, clientKey))) {
+      await supersedeChallenge(challengeId, 'poll-pointer-changed-before-response');
+      return res.json({ ok: true, status: 'superseded' });
+    }
+    await revokeOtherSessionsForBrowser(challenge.uid, browserKey, challenge.sessionId);
     res.set('Cache-Control', 'no-store');
-    qrLog('QR_POLL_RESULT', {
-      challengeId: String(challengeId).slice(0, 8),
-      status: 'approved',
-      sessionId: String(challenge.sessionId).slice(0, 8),
-      uidTag: hash(String(challenge.uid)).slice(0, 10)
-    });
+    qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: 'approved',
+      uidTag: hash(challenge.uid).slice(0, 10), sessionId: String(challenge.sessionId).slice(0, 8) });
     return res.json({
-      ok: true,
-      status: 'approved',
-      uid: challenge.uid,
-      sessionId: challenge.sessionId,
-      browserKey: challenge.browserKey || null,
-      clientKey: challenge.clientKey || null,
-      profile: {
-        wallet: user.wallet || '',
-        name: profile.walletName || user.walletName || user.name || 'Wallet 1',
-        avatarUrl: profile.avatarUrl || ''
-      },
-      walletSnapshot: {
-        uid: challenge.uid,
-        balance,
-        userExists: true
-      }
+      ok: true, status: 'approved', uid: challenge.uid, sessionId: challenge.sessionId,
+      profile: { wallet: user.wallet || '', name: profile.walletName || user.walletName || user.name || 'Wallet 1',
+        avatarUrl: profile.avatarUrl || '' }
     });
   } catch (e) {
     console.error('[QR login] poll failed:', e.message);
@@ -756,15 +599,17 @@ router.post('/session-check', async (req, res) => {
   if (!requireDb(res)) return;
   try {
     const { uid, sessionId, sessionToken } = req.body || {};
-    if (!safeUid(String(uid || '')) || !/^[a-f0-9]{32}$/i.test(String(sessionId || '')) || !/^[a-f0-9]{64}$/i.test(String(sessionToken || ''))) {
-      return res.status(400).json({ ok: false, valid: false });
-    }
+    if (!safeUid(String(uid || '')) || !/^[a-f0-9]{32}$/i.test(String(sessionId || '')) || !/^[a-f0-9]{64}$/i.test(String(sessionToken || ''))) return res.status(400).json({ ok: false, valid: false });
     const ref = db.ref(`users/${uid}/deviceSessions/${sessionId}`);
     const snap = await ref.once('value');
     const session = snap.val() || {};
-    const valid = session.status === 'active' && safeEqualHex(hash(sessionToken), session.tokenHash);
+    let valid = session.status === 'active' && safeEqualHex(hash(sessionToken), session.tokenHash);
+    if (valid && session.browserKey) {
+      valid = await isActiveBrowserSession(session.browserKey, String(uid), String(sessionId));
+      if (!valid) await revokeSession(String(uid), String(sessionId), 'browser-session-pointer-mismatch');
+    }
     if (valid) await ref.child('lastSeenAt').set(Date.now());
-    return res.json({ ok: true, valid, browserKey: session.browserKey || null });
+    return res.json({ ok: true, valid });
   } catch (e) { return res.status(500).json({ ok: false, valid: false }); }
 });
 
@@ -777,14 +622,7 @@ router.post('/devices', async (req, res) => {
     const user = snap.val() || {};
     if (!await verifyPassword(user, password)) return res.status(401).json({ ok: false, error: 'incorrect-password' });
     const sessions = user.deviceSessions && typeof user.deviceSessions === 'object' ? user.deviceSessions : {};
-    const devices = Object.entries(sessions).map(([id, value]) => ({
-      id,
-      label: value.label || 'Device',
-      createdAt: value.createdAt || 0,
-      lastSeenAt: value.lastSeenAt || 0,
-      status: value.status || 'revoked',
-      browserKey: value.browserKey || null
-    }));
+    const devices = Object.entries(sessions).map(([id, value]) => ({ id, label: value.label || 'Device', createdAt: value.createdAt || 0, lastSeenAt: value.lastSeenAt || 0, status: value.status || 'revoked' }));
     return res.json({ ok: true, devices });
   } catch (e) { return res.status(500).json({ ok: false }); }
 });
@@ -793,9 +631,7 @@ router.post('/revoke-device', async (req, res) => {
   if (!requireDb(res)) return;
   try {
     const { uid, password, sessionId } = req.body || {};
-    if (!safeUid(String(uid || '')) || !/^[a-f0-9]{32}$/i.test(String(sessionId || '')) || !password) {
-      return res.status(400).json({ ok: false, error: 'invalid-request' });
-    }
+    if (!safeUid(String(uid || '')) || !/^[a-f0-9]{32}$/i.test(String(sessionId || '')) || !password) return res.status(400).json({ ok: false, error: 'invalid-request' });
     const userRef = db.ref(`users/${uid}`);
     const snap = await userRef.once('value');
     const user = snap.val() || {};
@@ -804,23 +640,5 @@ router.post('/revoke-device', async (req, res) => {
     return res.json({ ok: true });
   } catch (e) { return res.status(500).json({ ok: false }); }
 });
-
-// Exported helpers for automated tests (not mounted as routes).
-router._test = {
-  hash,
-  randomHex,
-  safeEqualHex,
-  safeUid,
-  safeKey,
-  isTerminalStatus,
-  publicChallengeStatus,
-  TTL_MS,
-  TERMINAL_STATUSES,
-  supersedeClientChallenges,
-  revokeSameDeviceSessions,
-  runTransaction,
-  get db() { return db; },
-  setDb(mock) { db = mock; }
-};
 
 module.exports = router;
