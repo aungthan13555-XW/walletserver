@@ -51,7 +51,7 @@ app.get("/market-data/coingecko/*",async(req,res)=>{
 const proxy=createProxyMiddleware({target:BACKEND_API_URL,changeOrigin:true,ws:true,xfwd:true,logLevel:"warn",on:{error(err,req,res){console.error("[backend-proxy]",req.method,req.originalUrl,err.message);if(!res.headersSent)res.status(502).json({ok:false,error:"Backend service unavailable"})}}});
 const backendPrefixes=["/api/","/wallet/","/proxy/","/admin/","/uploads/","/firebase/","/telegram/","/ws/"];
 app.use((req,res,next)=>{if(backendPrefixes.some(p=>req.path.startsWith(p)))return proxy(req,res,next);next()});
-app.use(express.static(publicDir,{extensions:["html"],maxAge:"1h",setHeaders:function(res,filePath){if(/\.html?$/i.test(filePath))res.setHeader("Cache-Control","no-cache, must-revalidate");}}));/* XW single-app shell routes: one Express app serves the shell and all module assets. */
+app.use(express.static(publicDir,{extensions:["html"],maxAge:"1h"}));/* XW single-app shell routes: one Express app serves the shell and all module assets. */
 app.get(["/app","/app/*"],(req,res)=>res.sendFile(path.join(publicDir,"wallet.html")));
 app.get("/health",(_req,res)=>res.json({ok:true,service:"xwallet-frontend-v2",backend:BACKEND_API_URL}));
 app.get("/qr-health",(_req,res)=>res.redirect(307,"/api/qr-login/health"));app.get("*",(req,res,next)=>{const candidate=path.join(publicDir,decodeURIComponent(req.path));if(candidate.startsWith(publicDir)&&require("fs").existsSync(candidate)&&require("fs").statSync(candidate).isFile())return res.sendFile(candidate);res.sendFile(path.join(publicDir,"index.html"))});app.listen(PORT,"0.0.0.0",()=>console.log(`X-Wallet full frontend listening on ${PORT}; backend=${BACKEND_API_URL}`));

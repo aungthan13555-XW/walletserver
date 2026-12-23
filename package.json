@@ -3,7 +3,9 @@
   "version": "2.0.0",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node test/qr-login.test.js",
+    "test:qr": "node test/qr-login.test.js"
   },
   "dependencies": {
     "express": "^4.21.2",

@@ -1720,9 +1720,110 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
+  async function syncWalletBundle(uid) {
+    // Full wallet data sync after QR login: balance + portfolio + order history + profile.
+    // Only returns true when mobile UID === desktop UID === business DB UID.
+    const requestedUid = String(uid || '');
+    if (!requestedUid) return false;
+    let balanceOk = false;
+    let syncOk = false;
+    let profileOk = false;
+    try {
+      const balRes = await fetch(`${BACKEND}/wallet/${encodeURIComponent(requestedUid)}/balance`, { cache: 'no-store' });
+      const balData = await balRes.json().catch(() => ({}));
+      balanceOk = !!(balRes.ok && balData.ok && balData.userExists === true &&
+        String(balData.uid || requestedUid) === requestedUid);
+      if (balanceOk) {
+        realBalance = Number(balData.balance) || 0;
+        if (balData.portfolio) {
+          const items = [];
+          for (const [coin, qty] of Object.entries(balData.portfolio)) {
+            if (qty > 0) items.push({ coin, qty, type: 'buy', note: 'sync', time: Date.now() });
+          }
+          if (items.length) {
+            const existing = JSON.parse(localStorage.getItem('buysell_history') || '[]');
+            const nonSync = existing.filter(o => o.note !== 'sync');
+            localStorage.setItem('buysell_history', JSON.stringify([...nonSync, ...items]));
+          }
+        }
+        updateUI(balData.balance);
+        updateWalletDisplay();
+      } else {
+        console.warn('[XW QR sync] balance UID mismatch or missing', {
+          requestedUid, responseUid: balData && balData.uid, ok: balData && balData.ok, userExists: balData && balData.userExists
+        });
+      }
+    } catch (e) {
+      console.warn('[XW QR sync] balance fetch failed', e && e.message);
+    }
+    try {
+      const syncRes = await fetch(`${BACKEND}/api/sync/${encodeURIComponent(requestedUid)}`, { cache: 'no-store' });
+      const syncData = await syncRes.json().catch(() => ({}));
+      syncOk = !!(syncRes.ok && syncData.ok && String(syncData.uid || requestedUid) === requestedUid);
+      if (syncOk) {
+        if (typeof syncData.balance === 'number') {
+          realBalance = Number(syncData.balance) || 0;
+          updateUI(syncData.balance);
+          updateWalletDisplay();
+        }
+        if (syncData.orders && typeof syncData.orders === 'object') {
+          localStorage.setItem('xw_qr_synced_orders', JSON.stringify(syncData.orders));
+          const flat = [];
+          ['recharge','withdraw','buysell','swap','plan'].forEach(function(t){
+            (syncData.orders[t] || []).forEach(function(o){
+              flat.push(Object.assign({}, o, { orderType: t }));
+            });
+          });
+          flat.sort(function(a,b){ return Number(b.time||b.created||b.createdAt||0) - Number(a.time||a.created||a.createdAt||0); });
+          localStorage.setItem('xw_qr_synced_transactions', JSON.stringify(flat.slice(0, 200)));
+          window.dispatchEvent(new CustomEvent('xw-wallet-orders-synced', { detail: { uid: requestedUid, orders: syncData.orders } }));
+        }
+        if (syncData.portfolio && typeof syncData.portfolio === 'object') {
+          const items = [];
+          for (const [coin, qty] of Object.entries(syncData.portfolio)) {
+            if (qty > 0) items.push({ coin, qty, type: 'buy', note: 'sync', time: Date.now() });
+          }
+          if (items.length) {
+            const existing = JSON.parse(localStorage.getItem('buysell_history') || '[]');
+            const nonSync = existing.filter(o => o.note !== 'sync');
+            localStorage.setItem('buysell_history', JSON.stringify([...nonSync, ...items]));
+          }
+        }
+        if (syncData.settings && typeof syncData.settings === 'object') {
+          localStorage.setItem('xw_qr_synced_settings', JSON.stringify(syncData.settings));
+        }
+      } else {
+        console.warn('[XW QR sync] /api/sync UID mismatch or failure', {
+          requestedUid, responseUid: syncData && syncData.uid, ok: syncData && syncData.ok
+        });
+      }
+    } catch (e) {
+      console.warn('[XW QR sync] /api/sync failed', e && e.message);
+    }
+    try {
+      const name = localStorage.getItem('KEY_NAME') || localStorage.getItem('wallet_user_name') || '';
+      const avatar = localStorage.getItem('KEY_AVATAR') || localStorage.getItem('user_avatar_url') || '';
+      if (name || avatar) {
+        profileOk = true;
+        localStorage.setItem('xw_qr_synced_profile', JSON.stringify({ uid: requestedUid, name, avatarUrl: avatar }));
+      } else {
+        profileOk = balanceOk || syncOk;
+      }
+    } catch (e) {
+      profileOk = balanceOk || syncOk;
+    }
+    const consistent = balanceOk && String(CURRENT_UID) === requestedUid &&
+      String(localStorage.getItem('wallet_uid') || '') === requestedUid;
+    console.info('[XW QR sync] wallet bundle', {
+      requestedUid, balanceOk, syncOk, profileOk, consistent
+    });
+    return consistent && balanceOk;
+  }
+
   async function initUID() {
     // QR handoff has priority over any previously cached desktop fingerprint UID.
-    // Keep the marker until the balance API confirms the exact approved UID.
+    // Keep the marker until the business database confirms the exact approved UID
+    // and wallet data (balance / transactions / profile) has been pulled.
     const qrApprovedUid = localStorage.getItem('xw_qr_login_sync_pending');
     if (qrApprovedUid) {
       CURRENT_UID = qrApprovedUid;
@@ -1731,9 +1832,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       localStorage.setItem('userid', CURRENT_UID);
       window.NEXBIT_USER_ID = CURRENT_UID;
       window.dispatchEvent(new CustomEvent('nexbit-uid-ready', { detail: { uid: CURRENT_UID } }));
-      // Match the proven legacy hand-off: register/sync the phone-approved UID
-      // with the business backend before asking it for wallet data. The marker is
-      // deliberately retained unless BOTH operations confirm the same UID.
       let userSyncConfirmed = false;
       try {
         const syncResponse = await fetch(`${BACKEND}/api/users/sync`, {
@@ -1755,10 +1853,10 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       } catch (syncError) {
         console.error('[XW QR sync] user sync request failed; approved UID retained for retry', syncError);
       }
-      const synced = userSyncConfirmed ? await pullBalance() : false;
+      const synced = userSyncConfirmed ? await syncWalletBundle(CURRENT_UID) : false;
       if (synced) {
         localStorage.removeItem('xw_qr_login_sync_pending');
-        console.info('[XW QR sync] completed for approved wallet UID');
+        console.info('[XW QR sync] completed for approved wallet UID', CURRENT_UID);
       }
       connectSSE();
       return;
