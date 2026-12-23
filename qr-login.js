@@ -335,10 +335,53 @@ router.post('/poll', async (req, res) => {
       qrLog('QR_POLL_REJECTED', { challengeId: String(challengeId).slice(0, 8), reason: 'invalid-poll-token' });
       return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
     }
+    // Expire atomically. A plain update here can overwrite a phone approval
+    // that commits after this poll's initial read but before the update.
     if (challenge.status === 'pending' && Number(challenge.expiresAt || 0) <= Date.now()) {
-      await ref.update({ status: 'expired' });
-      qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: 'expired' });
-      return res.json({ ok: true, status: 'expired' });
+      const expiryTx = await ref.transaction(current => {
+        if (!current || current.status !== 'pending' ||
+            Number(current.expiresAt || 0) > Date.now()) return;
+        current.status = 'expired';
+        current.expiredAt = Date.now();
+        return current;
+      });
+      const latest = (expiryTx.snapshot && expiryTx.snapshot.val()) || {};
+      if (latest.status === 'approved' || latest.status === 'consumed' || latest.status === 'approving') {
+        challenge = latest;
+      } else {
+        qrLog('QR_POLL_RESULT', {
+          challengeId: String(challengeId).slice(0, 8),
+          status: latest.status || 'missing',
+          expiresAt: Number(latest.expiresAt || 0),
+          serverNow: Date.now()
+        });
+        return res.json({ ok: true, status: latest.status || 'expired' });
+      }
+    }
+
+    // Recover a completed phone approval if a concurrent/stale expiry write
+    // changed only the status field. The active device session is authoritative.
+    if (challenge.status === 'expired' && challenge.uid && challenge.sessionId && challenge.sessionTokenHash) {
+      const recoverySessionSnap = await db.ref(`users/${challenge.uid}/deviceSessions/${challenge.sessionId}`).once('value');
+      const recoverySession = recoverySessionSnap.val() || {};
+      if (recoverySession.status === 'active' &&
+          safeEqualHex(recoverySession.tokenHash, challenge.sessionTokenHash)) {
+        const recoveredTx = await ref.transaction(current => {
+          if (current && current.status === 'expired' &&
+              current.uid === challenge.uid &&
+              current.sessionId === challenge.sessionId &&
+              current.sessionTokenHash === challenge.sessionTokenHash) {
+            current.status = 'approved';
+            current.recoveredApprovalAt = Date.now();
+            return current;
+          }
+        });
+        const recovered = (recoveredTx.snapshot && recoveredTx.snapshot.val()) || {};
+        if (recovered.status === 'approved') {
+          challenge = recovered;
+          qrLog('QR_POLL_RECOVERED', { challengeId: String(challengeId).slice(0, 8), result: 'approved-session-restored' });
+        }
+      }
     }
     // Resolve an interrupted approval instead of leaving the desktop polling an
     // 'approving' record forever after a container restart or partial write.
@@ -369,7 +412,14 @@ router.post('/poll', async (req, res) => {
       challenge = refreshed.val() || {};
     }
     if (challenge.status !== 'approved' && challenge.status !== 'consumed') {
-      if (challenge.status === 'expired' || challenge.status === 'locked') qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: challenge.status });
+      qrLog('QR_POLL_RESULT', {
+        challengeId: String(challengeId).slice(0, 8),
+        status: challenge.status || 'missing',
+        hasUid: !!challenge.uid,
+        hasSession: !!challenge.sessionId,
+        expiresAt: Number(challenge.expiresAt || 0),
+        serverNow: Date.now()
+      });
       return res.json({ ok: true, status: challenge.status || 'expired' });
     }
 

@@ -6320,6 +6320,12 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   }
   async function pollQr(){if(!challenge||pollInFlight)return;var activeChallenge=challenge;var generation=qrGeneration;pollInFlight=true;try{var d=await api('/api/qr-login/poll',{challengeId:activeChallenge.challengeId,pollSecret:activeChallenge.pollSecret});
     if(generation!==qrGeneration||challenge!==activeChallenge)return;
+    console.info('[XW QR poll]', {
+      challengeId:String(activeChallenge.challengeId||'').slice(0,8),
+      status:String(d.status||'unknown'),
+      localExpiresAt:Number(activeChallenge.expiresAt||0),
+      localNow:Date.now()
+    });
     if(d.status==='approved'&&d.uid){stopPolling();
       var scanSecret=String(activeChallenge.qrPayload||'').split(':')[2]||'';
       var sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);
@@ -6334,7 +6340,24 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       sessionStorage.setItem('xw_passcode_verified','1');
       setStatus('xw-qr-status','Login approved. Switching to your phone wallet account and syncing data…');
       setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},650);
-    }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');}
+    }else if(d.status==='expired'||d.status==='locked'){
+      stopPolling();
+      var localExpiry=Number(activeChallenge.expiresAt||0);
+      if(d.status==='expired'&&localExpiry>Date.now()){
+        console.error('[XW QR poll] server marked the active challenge expired before its displayed expiry', {
+          challengeId:String(activeChallenge.challengeId||'').slice(0,8),
+          expiresAt:localExpiry, clientNow:Date.now()
+        });
+        setStatus('xw-qr-status','Login status could not be confirmed. Please refresh the QR code.');
+      }else{
+        setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');
+      }
+    }else if(d.status==='consumed'){
+      // A consumed one-time challenge is normally returned as approved by the
+      // server for idempotent retries. Do not silently present it as an expiry.
+      stopPolling();
+      setStatus('xw-qr-status','Login confirmation was already used. Please refresh the QR code.');
+    }
   }catch(e){if(generation===qrGeneration)console.warn('[XW QR poll]',e.message);}finally{if(generation===qrGeneration)pollInFlight=false;}}
   async function startCamera(){
     setStatus('xw-qr-camera-status','Requesting camera access…');

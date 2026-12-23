@@ -1413,7 +1413,41 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 #addressModal .addr-text{background:rgba(7,20,39,.82)!important;border:1px solid rgba(47,158,220,.6)!important;border-radius:14px!important;color:#a9dfff!important;font-size:13px!important;font-weight:600!important;line-height:1.55!important;padding:13px 10px!important}
 #addressModal .close-btn{width:100%!important;font-size:16px!important;font-weight:800!important;padding:14px!important}
 @media(max-width:560px){#addressModal .modal-content{padding:24px 16px!important}#addressModal #modalCoinName{font-size:24px!important}#addressModal .addr-text{font-size:12px!important}}
-</style></head><body><div id="wallet-widget">
+</style>
+<style id="xw-detail-page-theme-match">
+/* Match the coin detail view to the X-Wallet application background. */
+#detailPage,
+#detailPage .header,
+#detailPage .balance-section,
+#detailPage .action-group,
+#detailPage .chart-box,
+#detailPage .chart-controls,
+#detailPage #chartCanvas {
+  background-color: #080f20 !important;
+}
+#detailPage .action-btn,
+#detailPage .action-btn:focus,
+#detailPage .action-btn:active {
+  background: transparent !important;
+  color: #eef5ff !important;
+  box-shadow: none !important;
+}
+#detailPage .btn-icon {
+  background: #080f20 !important;
+  border: 1px solid rgba(95, 151, 220, .22) !important;
+  box-shadow: none !important;
+  color: #eef5ff !important;
+}
+#detailPage .chart-box {
+  border-color: rgba(95, 151, 220, .16) !important;
+  box-shadow: none !important;
+}
+#detailPage .chart-controls,
+#detailPage .chart-controls > div {
+  background: #080f20 !important;
+}
+</style>
+</head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
@@ -2654,7 +2688,7 @@ function initChart() {
     const container = document.getElementById('chartCanvas');
     container.innerHTML = "";
     chart = LightweightCharts.createChart(container, {
-        layout: { background: { color: 'transparent' }, textColor: '#DDD' },
+        layout: { background: { color: '#080f20' }, textColor: '#DDD' },
         grid: { vertLines: { color: 'rgba(255,255,255,0.05)' }, horzLines: { color: 'rgba(255,255,255,0.05)' } },
         localization: { locale: 'en-US', dateFormat: 'yyyy-MM-dd' },
         timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
