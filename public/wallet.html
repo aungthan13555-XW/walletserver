@@ -6288,34 +6288,6 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   function setStatus(id,msg){var el=$(id);if(el)el.textContent=msg;}
   function api(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(async function(r){var d=await r.json().catch(function(){return {}});if(!r.ok||d.ok===false)throw new Error(d.error||d.message||'Request failed');return d;});}
   function stopCamera(){if(scanFrame){cancelAnimationFrame(scanFrame);scanFrame=null;}if(cameraStream){cameraStream.getTracks().forEach(function(t){t.stop();});cameraStream=null;}var v=$('xw-qr-video');if(v){v.pause();v.srcObject=null;}}
-  function randomQrKey(){
-    var bytes=new Uint8Array(16);
-    if(window.crypto&&window.crypto.getRandomValues)window.crypto.getRandomValues(bytes);
-    else for(var i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
-    return Array.from(bytes).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
-  }
-  // Browser identity survives closing/reopening tabs; tab identity remains
-  // isolated in sessionStorage. The server requires both pointers to match.
-  function getDesktopBrowserKey(){
-    var key=localStorage.getItem('xw_qr_desktop_browser_key');
-    if(!/^[a-f0-9]{32}$/i.test(key||'')){key=randomQrKey();localStorage.setItem('xw_qr_desktop_browser_key',key);}
-    return key;
-  }
-  function getDesktopClientKey(){
-    var key=sessionStorage.getItem('xw_qr_desktop_client_key');
-    if(!/^[a-f0-9]{32}$/i.test(key||'')){
-      key=randomQrKey();
-      sessionStorage.setItem('xw_qr_desktop_client_key',key);
-      sessionStorage.setItem('xw_qr_desktop_client_seq','0');
-    }
-    return key;
-  }
-  function nextDesktopQrSeq(){
-    var seq=Number(sessionStorage.getItem('xw_qr_desktop_client_seq')||0)+1;
-    if(!Number.isSafeInteger(seq)||seq<1)seq=1;
-    sessionStorage.setItem('xw_qr_desktop_client_seq',String(seq));
-    return seq;
-  }
   function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}if(expiryTimer){clearInterval(expiryTimer);expiryTimer=null;}}
   function close(){stopCamera();stopPolling();modal.style.display='none';modal.setAttribute('aria-hidden','true');if($('xw-qr-password'))$('xw-qr-password').value='';challenge=null;scanToken=null;approvalInFlight=false;}
   window.xwCloseQrLogin=close;
@@ -6324,10 +6296,10 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     $('xw-qr-desktop-view').style.display=isMobile?'none':'block';$('xw-qr-mobile-view').style.display=isMobile?'block':'none';
     if(isMobile){$('xw-qr-password-step').style.display='none';$('xw-qr-device-list').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='none';$('xw-qr-manage-devices').style.display='block';var dm=$('xw-qr-device-manager-btn');if(dm)dm.style.display='none';$('xw-qr-manage-devices').style.display='block';startCamera();}else createQr();
   };
+  function xwQrClientKey(){var k='';try{k=sessionStorage.getItem('xw_qr_client_key')||'';}catch(_e1){k='';}if(!k||!/^[A-Za-z0-9_-]{8,64}$/.test(k)){try{k=localStorage.getItem('xw_qr_client_key')||'';}catch(_e2){k='';}}if(!k||!/^[A-Za-z0-9_-]{8,64}$/.test(k)){k='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);}try{sessionStorage.setItem('xw_qr_client_key',k);}catch(_e3){}try{localStorage.setItem('xw_qr_client_key',k);}catch(_e4){}return k;}
   function createQr(){
     var generation=++qrGeneration;pollInFlight=false;stopPolling();challenge=null;setStatus('xw-qr-status','Generating secure one-time QR code…');$('xw-qr-code').innerHTML='';
-    var browserKey=getDesktopBrowserKey(),clientKey=getDesktopClientKey(),clientSeq=nextDesktopQrSeq(),browserCreatedAt=Date.now();
-    api('/api/qr-login/create',{browserKey:browserKey,clientKey:clientKey,clientSeq:clientSeq,browserCreatedAt:browserCreatedAt}).then(function(d){
+    api('/api/qr-login/create',{clientKey:xwQrClientKey()}).then(function(d){
       if(generation!==qrGeneration)return;
       challenge=d;
       if(!window.QRCode)throw new Error('QR renderer is unavailable. Please reload and try again.');
@@ -6357,21 +6329,35 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     });
     if(d.status==='approved'&&d.uid){stopPolling();
       var scanSecret=String(activeChallenge.qrPayload||'').split(':')[2]||'';
-      var sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);
+      // Persist the approved identity before any step that can fail, so the wallet
+      // iframe always receives the UID and runs the full data sync.
+      try{
+        localStorage.setItem('xw_qr_login_sync_pending',d.uid);
+        localStorage.setItem('wallet_uid',d.uid);
+        localStorage.setItem('userid',d.uid);
+        localStorage.setItem('nexbit_uid',d.uid);
+      }catch(_){}
+      var sessionToken='';
+      try{sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);}
+      catch(tokErr){console.warn('[XW QR poll] desktop session token unavailable; continuing with UID handoff',tokErr&&tokErr.message);}
       // Persist an explicit QR identity handoff. The dashboard iframe has its own
       // UID bootstrap; this marker makes the phone-approved UID authoritative
       // until the wallet balance endpoint confirms it has loaded that same UID.
       localStorage.setItem('xw_qr_login_sync_pending',d.uid);
       localStorage.setItem('wallet_uid',d.uid);localStorage.setItem('userid',d.uid);localStorage.setItem('nexbit_uid',d.uid);
-      var syncedName=d.profile&&typeof d.profile.name==='string'&&d.profile.name.trim()?d.profile.name.trim():'Wallet 1';
-      var syncedAvatar=d.profile&&typeof d.profile.avatarUrl==='string'?d.profile.avatarUrl:'';
-      localStorage.setItem('KEY_NAME',syncedName);localStorage.setItem('wallet_user_name',syncedName);
-      localStorage.setItem('KEY_AVATAR',syncedAvatar);localStorage.setItem('user_avatar_url',syncedAvatar);
+      if(d.profile&&d.profile.name){localStorage.setItem('KEY_NAME',d.profile.name);localStorage.setItem('wallet_user_name',d.profile.name);}if(d.profile&&d.profile.avatarUrl){localStorage.setItem('KEY_AVATAR',d.profile.avatarUrl);localStorage.setItem('user_avatar_url',d.profile.avatarUrl);}
       localStorage.setItem('has_set_pwd','true');localStorage.setItem('wallet_has_initialized','1');
       localStorage.setItem('xw_qr_session_id',d.sessionId||'');localStorage.setItem('xw_qr_session_token',sessionToken);
       sessionStorage.setItem('xw_passcode_verified','1');
       setStatus('xw-qr-status','Login approved. Switching to your phone wallet account and syncing data…');
       setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},650);
+    }else if(d.status==='superseded'){
+      stopPolling();
+      setStatus('xw-qr-expiry','A newer QR code was created in this window. Use the code shown now.');
+      setStatus('xw-qr-status','This QR code was replaced by a newer code and can no longer approve a login. Scan the current code.');
+    }else if(d.status==='missing'){
+      stopPolling();
+      setStatus('xw-qr-status','Login state could not be read. Please refresh the QR code.');
     }else if(d.status==='expired'||d.status==='locked'){
       stopPolling();
       var localExpiry=Number(activeChallenge.expiresAt||0);
@@ -6384,32 +6370,13 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       }else{
         setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');
       }
-    }else if(d.status==='superseded'){
-      stopPolling();
-      setStatus('xw-qr-status','This QR code was replaced by a newer code. Please use the QR code currently displayed.');
     }else if(d.status==='consumed'){
       // A consumed one-time challenge is normally returned as approved by the
       // server for idempotent retries. Do not silently present it as an expiry.
       stopPolling();
       setStatus('xw-qr-status','Login confirmation was already used. Please refresh the QR code.');
     }
-  }catch(e){
-    if(generation===qrGeneration){
-      var reason=String(e&&e.message||'qr-poll-failed');
-      console.error('[XW QR poll] request failed:',reason);
-      var messages={
-        'invalid-poll-token':'This QR session could not be verified. Refresh the QR code.',
-        'qr-database-unavailable':'The QR login database is temporarily unavailable. Please try again shortly.',
-        'qr-poll-failed':'The QR login service could not confirm this request. Please retry.',
-        'qr-session-incomplete':'Authorization was received but the device session is incomplete. Refresh and scan again.',
-        'qr-challenge-state-missing':'The QR authorization record is incomplete. Refresh the QR code and scan again.',
-        'qr-create-superseded':'A newer QR code replaced this request. Use the latest QR code on this tab.',
-        'qr-superseded':'This QR code was replaced by a newer code. Please scan the code currently displayed.',
-        'qr-state-conflict':'The QR authorization changed while being processed. Refresh the QR code and scan again.'
-      };
-      setStatus('xw-qr-status',messages[reason]||('QR login check failed: '+reason));
-    }
-  }finally{if(generation===qrGeneration)pollInFlight=false;}}
+  }catch(e){if(generation===qrGeneration)console.warn('[XW QR poll]',e.message);}finally{if(generation===qrGeneration)pollInFlight=false;}}
   async function startCamera(){
     setStatus('xw-qr-camera-status','Requesting camera access…');
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setStatus('xw-qr-camera-status','Camera access requires HTTPS and a supported browser.');return;}
@@ -6445,11 +6412,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     approvalInFlight=true;
     var btn=$('xw-qr-approve-btn');if(btn){btn.disabled=true;btn.textContent='Authorizing…';}
     try{
-      var approval=await api('/api/qr-login/approve',{qrPayload:scanToken,uid:currentUid,deviceLabel:(/Android|iPhone|iPad/i.test(navigator.userAgent)?'Mobile device':'Phone browser'),walletName:localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'Wallet 1',avatarUrl:localStorage.getItem('KEY_AVATAR')||localStorage.getItem('user_avatar_url')||''});
-      if(approval.pending===true||approval.approved!==true){
-        setStatus('xw-qr-camera-status','Authorization is being processed. Keep this wallet open while the computer confirms the login.');
-        return;
-      }
+      await api('/api/qr-login/approve',{qrPayload:scanToken,uid:currentUid,deviceLabel:(/Android|iPhone|iPad/i.test(navigator.userAgent)?'Mobile device':'Phone browser'),walletName:localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'Wallet 1',avatarUrl:localStorage.getItem('KEY_AVATAR')||localStorage.getItem('user_avatar_url')||''});
       $('xw-qr-password').value='';
       $('xw-qr-password-step').style.display='none';
       $('xw-qr-approval-prompt').style.display='none';
@@ -6469,9 +6432,14 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
             ? 'The QR authorization record is incomplete. Close this scanner, refresh the QR code on your computer, and try once more.'
             : 'This QR authorization could not be completed. Refresh the QR code on your computer before scanning again.');
       }else if(reason==='qr-superseded'){
-        setStatus('xw-qr-camera-status','This QR code has been replaced by a newer code. Scan the QR code currently displayed on your computer.');
-      }else if(reason==='qr-already-approved'||reason==='qr-approval-in-progress'){
-        setStatus('xw-qr-camera-status','This one-time QR code has already been used or is being processed. Check the computer; if it has not logged in, refresh the QR code and scan the new code once.');
+        scanToken=null;
+        stopCamera();
+        $('xw-qr-password-step').style.display='none';
+        $('xw-qr-approval-prompt').style.display='none';
+        $('xw-qr-approve-btn').style.display='none';
+        setStatus('xw-qr-camera-status','A newer QR code was created on the computer. Refresh the QR code there and scan the newest one.');
+      }else if(reason==='qr-already-approved'){
+        setStatus('xw-qr-camera-status','This QR code was already approved. Check the computer; if it has not logged in, refresh the QR code and scan once.');
       }else if(reason==='qr-state-conflict'){
         setStatus('xw-qr-camera-status','The QR authorization state changed. Refresh the QR code on the computer and try once.');
       }else setStatus('xw-qr-camera-status',reason);
