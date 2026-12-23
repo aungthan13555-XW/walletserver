@@ -35,6 +35,7 @@ try {
 
 const TTL_MS = 180 * 1000;
 const MAX_ATTEMPTS = 5;
+const APPROVING_RECOVERY_MS = 15000;
 const hash = value => crypto.createHash('sha256').update(String(value || '')).digest('hex');
 const randomHex = (bytes = 32) => crypto.randomBytes(bytes).toString('hex');
 function safeEqualHex(a, b) {
@@ -63,6 +64,10 @@ async function verifyPassword(user, password) {
     supplied.length === stored.length &&
     crypto.timingSafeEqual(supplied, stored);
 }
+function qrLog(event, details = {}) {
+  // Never log QR secrets, poll secrets, session tokens, passwords, or full UIDs.
+  console.info('[QR login]', event, JSON.stringify(details));
+}
 function requireDb(res) {
   if (db) return true;
   res.status(503).json({ ok: false, error: 'qr-database-unavailable' });
@@ -70,51 +75,6 @@ function requireDb(res) {
 }
 
 router.get('/health', (_req, res) => res.json({ ok: true, service: 'xwallet-qr-login', database: !!db }));
-
-// Resolve legacy browser UID aliases against the real Firebase user records.
-// If two different IDs both exist, fail closed rather than silently choosing the wrong wallet.
-router.post('/resolve-uid', async (req, res) => {
-  if (!requireDb(res)) return;
-  try {
-    const supplied = Array.isArray(req.body && req.body.uids) ? req.body.uids : [];
-    const candidates = [...new Set(supplied.map(v => String(v || '').trim()).filter(safeUid))].slice(0, 3);
-    if (!candidates.length) return res.status(400).json({ ok: false, error: 'wallet-uid-missing' });
-    const matches = [];
-    for (const candidate of candidates) {
-      const snap = await db.ref(`users/${candidate}`).once('value');
-      if (snap.exists()) matches.push({ uid: candidate, user: snap.val() || {} });
-    }
-    if (!matches.length) return res.status(404).json({ ok: false, error: 'wallet-not-found' });
-    let selected = matches[0];
-    if (matches.length > 1) {
-      // Older builds may already have created a blank placeholder for a generated UID.
-      // Prefer the account carrying real wallet credentials and persisted wallet state.
-      const score = user => {
-        let n = 0;
-        if (user.passwordHash) n += 12;
-        if (user.settings && user.settings.loginPassword) n += 12;
-        if (user.wallet) n += 4;
-        if (Number(user.balance || 0) !== 0) n += 3;
-        if (user.bonus && (user.bonus.claimed === true || Number(user.bonus.pendingAmount || 0) > 0)) n += 3;
-        if (user.vipState && typeof user.vipState === 'object') n += 3;
-        if (user.deviceSessions && Object.keys(user.deviceSessions).length) n += 2;
-        if (user.walletClientProfile && typeof user.walletClientProfile === 'object') n += 1;
-        if (user.withdrawPassword || (user.settings && user.settings.withdrawPassword)) n += 2;
-        return n;
-      };
-      const ranked = matches.map(item => ({ ...item, score: score(item.user) })).sort((a, b) => b.score - a.score);
-      if (ranked.length > 1 && ranked[0].score === ranked[1].score) {
-        return res.status(409).json({ ok: false, error: 'wallet-uid-conflict' });
-      }
-      selected = ranked[0];
-    }
-    res.set('Cache-Control', 'no-store');
-    return res.json({ ok: true, uid: selected.uid });
-  } catch (e) {
-    console.error('[QR login] UID resolution failed:', e.message);
-    return res.status(500).json({ ok: false, error: 'wallet-uid-resolution-failed' });
-  }
-});
 
 router.post('/create', async (_req, res) => {
   if (!requireDb(res)) return;
@@ -138,6 +98,8 @@ router.post('/create', async (_req, res) => {
       createdAt, expiresAt, attempts: 0
     });
     res.set('Cache-Control', 'no-store');
+    qrLog('QR_CREATED', { challengeId: id.slice(0, 8), expiresAt, ttl: TTL_MS });
+    res.set('Cache-Control', 'no-store');
     return res.json({ ok: true, challengeId: id, qrPayload: `xwqr:${id}:${scanSecret}`, pollSecret, expiresAt, ttl: TTL_MS });
   } catch (e) {
     console.error('[QR login] create failed:', e.message);
@@ -157,28 +119,74 @@ router.post('/approve', async (req, res) => {
     }
     const challengeId = match[1];
     const scanSecret = match[2];
-    // Never authorize a generated/stale UID that does not belong to an existing wallet.
-    // This prevents a successful-looking QR login from binding the desktop to an empty account.
-    const userRef = db.ref(`users/${uid}`);
-    const userCheck = await userRef.once('value');
-    if (!userCheck.exists()) {
-      return res.status(404).json({ ok: false, error: 'wallet-not-found' });
-    }
-
+    const uidTag = hash(String(uid)).slice(0, 10);
+    qrLog('QR_APPROVE_REQUEST', { challengeId: challengeId.slice(0, 8), uidTag });
     const challengeRef = db.ref(`qrLoginChallenges/${challengeId}`);
     const existingSnap = await challengeRef.once('value');
     const existing = existingSnap.val() || {};
     if (!safeEqualHex(hash(scanSecret), existing.scanTokenHash)) {
       return res.status(401).json({ ok: false, error: 'invalid-qr-token' });
     }
-    // Make retries safe: a phone may retry after a slow/mobile network response.
+    // Make retries safe: the same phone UID may retry after a lost mobile response.
     if ((existing.status === 'approved' || existing.status === 'consumed') && existing.uid === String(uid)) {
+      qrLog('QR_APPROVE_IDEMPOTENT', { challengeId: challengeId.slice(0, 8), uidTag, status: existing.status });
       res.set('Cache-Control', 'no-store');
       return res.json({ ok: true, approved: true, message: 'desktop-authorized' });
     }
     if (existing.status === 'approving' && existing.uid === String(uid)) {
-      res.set('Cache-Control', 'no-store');
-      return res.json({ ok: true, approved: true, pending: true, message: 'desktop-authorization-processing' });
+      // Recover a crash between reserving the challenge and finishing the device write.
+      const sessionId = String(existing.sessionId || '');
+      const sessionSnap = sessionId ? await db.ref(`users/${uid}/deviceSessions/${sessionId}`).once('value') : null;
+      const session = sessionSnap ? (sessionSnap.val() || {}) : {};
+      if (session.status === 'active' && session.tokenHash === existing.sessionTokenHash) {
+        await challengeRef.transaction(current => {
+          if (current && current.status === 'approving' && current.sessionId === sessionId) {
+            current.status = 'approved';
+            current.approvedAt = current.approvedAt || Date.now();
+            return current;
+          }
+        });
+        qrLog('QR_APPROVE_RECOVERED', { challengeId: challengeId.slice(0, 8), uidTag, recovery: 'active-session' });
+        res.set('Cache-Control', 'no-store');
+        return res.json({ ok: true, approved: true, message: 'desktop-authorized' });
+      }
+      const age = Date.now() - Number(existing.approvedAt || existing.createdAt || Date.now());
+      if (age >= APPROVING_RECOVERY_MS) {
+        const reset = await challengeRef.transaction(current => {
+          if (!current || current.status !== 'approving' || current.uid !== String(uid) || current.sessionId !== sessionId) return;
+          if (Number(current.expiresAt || 0) <= Date.now()) { current.status = 'expired'; return current; }
+          current.status = 'pending';
+          delete current.uid; delete current.sessionId; delete current.sessionTokenHash; delete current.approvedAt;
+          return current;
+        });
+        const latest = (reset.snapshot && reset.snapshot.val()) || {};
+        if (latest.status === 'pending') {
+          qrLog('QR_APPROVE_RECOVERED', { challengeId: challengeId.slice(0, 8), uidTag, recovery: 'stale-approving-reset' });
+        } else if (latest.status === 'expired') {
+          qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'expired-during-recovery' });
+          return res.status(409).json({ ok: false, error: 'qr-expired' });
+        } else {
+          qrLog('QR_APPROVE_PENDING', { challengeId: challengeId.slice(0, 8), uidTag, status: latest.status || 'missing' });
+          return res.json({ ok: true, approved: true, pending: true, message: 'desktop-authorization-processing' });
+        }
+      } else {
+        qrLog('QR_APPROVE_PENDING', { challengeId: challengeId.slice(0, 8), uidTag, status: 'approving' });
+        res.set('Cache-Control', 'no-store');
+        return res.json({ ok: true, approved: true, pending: true, message: 'desktop-authorization-processing' });
+      }
+    }
+    if (existing.status !== 'pending') {
+      const reason = Number(existing.expiresAt || 0) <= Date.now() || existing.status === 'expired'
+        ? 'qr-expired' : existing.status === 'locked' ? 'too-many-attempts'
+        : (existing.status === 'approved' || existing.status === 'consumed') ? 'qr-already-approved'
+        : 'qr-state-conflict';
+      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, status: existing.status || 'missing', reason });
+      return res.status(409).json({ ok: false, error: reason });
+    }
+    if (Number(existing.expiresAt || 0) <= Date.now()) {
+      await challengeRef.update({ status: 'expired' });
+      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'qr-expired' });
+      return res.status(409).json({ ok: false, error: 'qr-expired' });
     }
 
     const sessionId = randomHex(16);
@@ -206,13 +214,17 @@ router.post('/approve', async (req, res) => {
         return res.json({ ok: true, approved: true, pending: latest.status === 'approving', message: 'desktop-authorized' });
       }
       const error = latest.status === 'locked' ? 'too-many-attempts'
-        : Number(latest.expiresAt || 0) <= Date.now() || !latest.status ? 'qr-expired-or-already-used'
-        : latest.status === 'pending' ? 'invalid-qr-token' : 'qr-expired-or-already-used';
+        : Number(latest.expiresAt || 0) <= Date.now() || !latest.status ? 'qr-expired'
+        : latest.status === 'pending' ? 'invalid-qr-token'
+        : (latest.status === 'approved' || latest.status === 'consumed') ? 'qr-already-approved'
+        : 'qr-state-conflict';
+      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, status: latest.status || 'missing', reason: error });
       return res.status(error === 'invalid-qr-token' ? 401 : 409).json({ ok: false, error });
     }
     const reserved = tx.snapshot.val() || {};
     if (reserved.status !== 'approving' || reserved.uid !== String(uid) || reserved.sessionId !== sessionId) {
-      return res.status(409).json({ ok: false, error: 'qr-expired-or-already-used' });
+      qrLog('QR_APPROVE_REJECTED', { challengeId: challengeId.slice(0, 8), uidTag, status: reserved.status || 'missing', reason: 'reservation-conflict' });
+      return res.status(409).json({ ok: false, error: 'qr-state-conflict' });
     }
 
     const device = {
@@ -228,6 +240,7 @@ router.post('/approve', async (req, res) => {
         updatedAt: approvedAt
       });
       await challengeRef.update({ status: 'approved' });
+      qrLog('QR_APPROVE_SUCCESS', { challengeId: challengeId.slice(0, 8), uidTag, sessionId: sessionId.slice(0, 8) });
     } catch (writeError) {
       await db.ref(`users/${uid}/deviceSessions/${sessionId}`).remove().catch(() => {});
       await challengeRef.transaction(current => {
@@ -236,6 +249,7 @@ router.post('/approve', async (req, res) => {
         delete current.uid; delete current.sessionId; delete current.sessionTokenHash; delete current.approvedAt;
         return current;
       }).catch(() => {});
+      qrLog('QR_APPROVE_FAILED', { challengeId: challengeId.slice(0, 8), uidTag, reason: 'firebase-write-failed', message: String(writeError.message || '').slice(0, 160) });
       throw writeError;
     }
 
@@ -254,23 +268,55 @@ router.post('/poll', async (req, res) => {
     if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) || !/^[a-f0-9]{64}$/i.test(String(pollSecret || ''))) return res.status(400).json({ ok: false, error: 'invalid-request' });
     const ref = db.ref(`qrLoginChallenges/${challengeId}`);
     const snap = await ref.once('value');
-    const challenge = snap.val() || {};
-    if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
+    let challenge = snap.val() || {};
+    if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) {
+      qrLog('QR_POLL_REJECTED', { challengeId: String(challengeId).slice(0, 8), reason: 'invalid-poll-token' });
+      return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
+    }
     if (challenge.status === 'pending' && Number(challenge.expiresAt || 0) <= Date.now()) {
       await ref.update({ status: 'expired' });
+      qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: 'expired' });
       return res.json({ ok: true, status: 'expired' });
     }
+    // Resolve an interrupted approval instead of leaving the desktop polling an
+    // 'approving' record forever after a container restart or partial write.
+    if (challenge.status === 'approving' && Date.now() - Number(challenge.approvedAt || 0) >= APPROVING_RECOVERY_MS) {
+      const sessionRef = challenge.uid && challenge.sessionId
+        ? db.ref(`users/${challenge.uid}/deviceSessions/${challenge.sessionId}`) : null;
+      const sessionSnap = sessionRef ? await sessionRef.once('value') : null;
+      const session = sessionSnap ? (sessionSnap.val() || {}) : {};
+      if (session.status === 'active' && session.tokenHash === challenge.sessionTokenHash) {
+        await ref.transaction(current => {
+          if (current && current.status === 'approving' && current.sessionId === challenge.sessionId) {
+            current.status = 'approved';
+            return current;
+          }
+        });
+        qrLog('QR_POLL_RECOVERED', { challengeId: String(challengeId).slice(0, 8), result: 'approved' });
+      } else {
+        await ref.transaction(current => {
+          if (current && current.status === 'approving' && current.sessionId === challenge.sessionId) {
+            current.status = Number(current.expiresAt || 0) > Date.now() ? 'pending' : 'expired';
+            delete current.uid; delete current.sessionId; delete current.sessionTokenHash; delete current.approvedAt;
+            return current;
+          }
+        });
+        qrLog('QR_POLL_RECOVERED', { challengeId: String(challengeId).slice(0, 8), result: 'reset-after-incomplete-approval' });
+      }
+      const refreshed = await ref.once('value');
+      challenge = refreshed.val() || {};
+    }
     if (challenge.status !== 'approved' && challenge.status !== 'consumed') {
+      if (challenge.status === 'expired' || challenge.status === 'locked') qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: challenge.status });
       return res.json({ ok: true, status: challenge.status || 'expired' });
     }
 
     // Read the account before consuming the one-time challenge. If Firebase
     // has a transient read failure, the desktop can safely poll again.
-    if (!challenge.sessionId || !challenge.uid) return res.status(409).json({ ok: false, error: 'qr-session-incomplete' });
     const userSnap = await db.ref(`users/${challenge.uid}`).once('value');
-    if (!userSnap.exists()) return res.status(404).json({ ok: false, error: 'wallet-not-found' });
     const user = userSnap.val() || {};
     const profile = user.walletClientProfile || {};
+    if (!challenge.sessionId || !challenge.uid) return res.status(409).json({ ok: false, error: 'qr-session-incomplete' });
 
     if (challenge.status === 'approved') {
       const tx = await ref.transaction(current => {
@@ -293,6 +339,7 @@ router.post('/poll', async (req, res) => {
     // Keep the poll hash until normal TTL cleanup so a lost HTTP response can
     // be retried idempotently by the same desktop without re-scanning.
     res.set('Cache-Control', 'no-store');
+    qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: 'approved', sessionId: String(challenge.sessionId).slice(0, 8) });
     return res.json({ ok: true, status: 'approved', uid: challenge.uid, sessionId: challenge.sessionId,
       profile: { wallet: user.wallet || '', name: profile.walletName || user.walletName || user.name || 'Wallet 1', avatarUrl: profile.avatarUrl || '' }
     });
