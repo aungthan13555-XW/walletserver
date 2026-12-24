@@ -3187,6 +3187,20 @@ function startWalletSSE() {
     } catch {}
   });
 
+  // Refresh shared trade history when the paired phone/desktop places or updates an order.
+  const refreshTradeHistoryEvent = (e) => {
+    try {
+      const d = JSON.parse(e.data || "{}");
+      const order = d && d.order;
+      if (order && String(order.userId || order.user || '') === String(USERID)) {
+        syncBuysellHistory();
+      }
+    } catch {}
+  };
+  walletES.addEventListener("buysell", refreshTradeHistoryEvent);
+  walletES.addEventListener("new", refreshTradeHistoryEvent);
+  walletES.addEventListener("update", refreshTradeHistoryEvent);
+
   walletES.onerror = () => {
     try { walletES.close(); } catch {}
     setTimeout(startWalletSSE, 3000);

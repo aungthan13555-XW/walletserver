@@ -2685,7 +2685,18 @@ function initChart() {
         localization: { locale: 'en-US', dateFormat: 'yyyy-MM-dd' },
         timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
     });
-    candleSeries = chart.addCandlestickSeries({ upColor: '#0ecb81', downColor: '#f6465d' });
+    candleSeries = chart.addCandlestickSeries({
+        upColor: '#0ecb81',
+        downColor: '#f6465d',
+        borderUpColor: '#0ecb81',
+        borderDownColor: '#f6465d',
+        wickUpColor: '#0ecb81',
+        wickDownColor: '#f6465d',
+        priceLineVisible: true,
+        priceLineColor: '#8b93a7',
+        priceLineStyle: 2,
+        priceLineWidth: 1
+    });
 }
 
 async function loadHistory() {

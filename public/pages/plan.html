@@ -488,11 +488,26 @@ function checkAndResetPlansIfCompleted(){
 
   if(!allCompleted) return;
 
-  // 🔥 只在“6 个全部完成”时才执行
+  // Archive the completed cycle for history, but reset only the active
+  // purchase counter. The reset timestamp is shared through the backend.
+  try {
+    const archived = JSON.parse(localStorage.getItem("plan_history_all") || "[]");
+    const byId = new Map();
+    archived.concat(history).forEach(o => { if (o && o.orderId) byId.set(String(o.orderId), o); });
+    localStorage.setItem("plan_history_all", JSON.stringify(Array.from(byId.values())));
+  } catch(e) {}
+  const resetAt = Date.now();
+  localStorage.setItem("plan_cycle_started_at", String(resetAt));
   localStorage.removeItem("plan_history");
+  const cycleUid = localStorage.getItem("nexbit_uid") || localStorage.getItem("wallet_uid") || "";
+  if (cycleUid) {
+    fetch('/api/plan/cycle/reset', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({userId:cycleUid, resetAt:resetAt})
+    }).catch(e => console.warn('[XW PLAN sync] cycle reset sync deferred', e));
+  }
 
   console.log("🎉 ALL 6 PLANS COMPLETED → RESET");
-
   renderPlans();
 }
 
@@ -560,7 +575,7 @@ function togglePlanHistory(){
 }
 function renderPlanHistoryPage(){
   const box=document.getElementById("planHistoryBox");
-  const list=JSON.parse(localStorage.getItem("plan_history")||"[]").slice().sort((a,b)=>new Date(b.createdAt||b.time||0).getTime()-new Date(a.createdAt||a.time||0).getTime());
+  const list=JSON.parse(localStorage.getItem("plan_history_all")||localStorage.getItem("plan_history")||"[]").slice().sort((a,b)=>new Date(b.createdAt||b.time||0).getTime()-new Date(a.createdAt||a.time||0).getTime());
   const pages=Math.max(1,Math.ceil(list.length/5));
   planHistoryPage=Math.min(Math.max(1,planHistoryPage),pages);
   const shown=list.slice((planHistoryPage-1)*5,planHistoryPage*5);
@@ -798,6 +813,7 @@ const amt = Number(inputAmount.value || 0);
           rateMin: selectedPlan.rateMin,
           rateMax: selectedPlan.rateMax,
           days: selectedPlan.days,
+          planId: planId,
           currency: "USDT"
         })
       }
@@ -838,6 +854,9 @@ const amt = Number(inputAmount.value || 0);
   });
 
   localStorage.setItem("plan_history", JSON.stringify(planHistory));
+  // The backend already owns the canonical PLAN order; immediately refresh the
+  // shared history so another phone/desktop session receives the same record.
+  if (window.xwSyncPlanHistory) window.xwSyncPlanHistory();
 
   // 订单成功扣款后，通知真实后端结算邀请佣金（后端按订单号幂等，重复请求不会重复发放）。
   try {
@@ -976,5 +995,223 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
+
+<script id="xw-plan-cross-device-sync">
+(function(){
+  'use strict';
+  var uid = '';
+  var source = null;
+  var busy = false;
+  var timer = null;
+  var endpoint = '/api/plan/orders';
+
+  function readLocal(){
+    try {
+      var value = JSON.parse(localStorage.getItem('plan_history') || '[]');
+      return Array.isArray(value) ? value : [];
+    } catch(e){ return []; }
+  }
+  function toMillis(value){
+    var n = Number(value || 0);
+    if (Number.isFinite(n) && n > 0) return n;
+    var parsed = Date.parse(value || '');
+    return Number.isFinite(parsed) ? parsed : Date.now();
+  }
+  function inferPlanId(order){
+    var id = Number(order && order.planId);
+    if (id && typeof PLANS !== 'undefined' && PLANS[id]) return id;
+    var label = String((order && (order.planName || order.plan)) || '').trim().toLowerCase();
+    if (typeof PLANS !== 'undefined') {
+      var keys = Object.keys(PLANS);
+      for (var i=0;i<keys.length;i++) {
+        var p = PLANS[keys[i]];
+        if (String(p.label || '').trim().toLowerCase() === label) return Number(keys[i]);
+      }
+      var match = label.match(/\b([1-6])\b/);
+      if (match && PLANS[Number(match[1])]) return Number(match[1]);
+    }
+    return id || 0;
+  }
+  function normalize(order, prior){
+    order = order || {};
+    prior = prior || {};
+    var timestamp = toMillis(order.timestamp || order.createdAt || order.startTime || order.time || prior.timestamp || prior.startTime || prior.time);
+    var days = Math.max(1, Number(order.days || prior.days || 1));
+    return Object.assign({}, prior, order, {
+      orderId: String(order.orderId || prior.orderId || ''),
+      planId: inferPlanId(Object.assign({}, prior, order)),
+      planName: String(order.planName || order.plan || prior.planName || prior.plan || 'Plan'),
+      plan: String(order.plan || order.planName || prior.plan || prior.planName || 'Plan'),
+      coin: String(order.currency || order.coin || prior.coin || 'USDT'),
+      amount: Number(order.amount || prior.amount || 0),
+      usdt: Number(order.usdt || order.amount || prior.usdt || prior.amount || 0),
+      status: String(order.status || prior.status || 'success'),
+      timestamp: timestamp,
+      createdAt: toMillis(order.createdAt || prior.createdAt || timestamp),
+      startTime: toMillis(order.startTime || prior.startTime || timestamp),
+      endTime: toMillis(order.endTime || prior.endTime || (timestamp + days * 86400000)),
+      rateMin: Number(order.rateMin || prior.rateMin || 0),
+      rateMax: Number(order.rateMax || prior.rateMax || 0),
+      days: days,
+      time: String(order.time || prior.time || new Date(timestamp).toLocaleString())
+    });
+  }
+  function mergeOrders(remote, serverCycleStartedAt){
+    var localActive = readLocal();
+    var localArchive = [];
+    try {
+      var parsed = JSON.parse(localStorage.getItem('plan_history_all') || '[]');
+      if (Array.isArray(parsed)) localArchive = parsed;
+    } catch(e) {}
+    var map = new Map();
+    localArchive.concat(localActive).forEach(function(o){
+      if (o && o.orderId) map.set(String(o.orderId), normalize(o, map.get(String(o.orderId))));
+    });
+    (Array.isArray(remote) ? remote : []).forEach(function(o){
+      if (!o || !o.orderId) return;
+      var key = String(o.orderId);
+      map.set(key, normalize(o, map.get(key)));
+    });
+    var all = Array.from(map.values()).sort(function(a,b){
+      return Number(b.timestamp || b.startTime || 0) - Number(a.timestamp || a.startTime || 0);
+    });
+    localStorage.setItem('plan_history_all', JSON.stringify(all));
+
+    var marker = Math.max(Number(serverCycleStartedAt || 0), Number(localStorage.getItem('plan_cycle_started_at') || 0));
+    if (!marker) {
+      var activeTimes = localActive.map(function(o){ return Number(o.startTime || o.timestamp || 0); }).filter(Boolean);
+      var allTimes = all.map(function(o){ return Number(o.startTime || o.timestamp || 0); }).filter(Boolean);
+      marker = activeTimes.length ? Math.min.apply(null, activeTimes) :
+        (allTimes.length ? Math.min.apply(null, allTimes) : Date.now());
+    }
+    localStorage.setItem('plan_cycle_started_at', String(marker));
+    var active = all.filter(function(o){
+      return Number(o.startTime || o.timestamp || 0) >= marker;
+    });
+    localStorage.setItem('plan_history', JSON.stringify(active));
+    return all;
+  }
+  function refreshVisiblePlanUI(){
+    var plans = document.getElementById('page-plans');
+    var buy = document.getElementById('page-buy');
+    if (plans && !plans.classList.contains('hidden') && (!buy || buy.classList.contains('hidden'))) {
+      if (typeof window.renderPlans === 'function') window.renderPlans();
+    }
+    var historyBox = document.getElementById('planHistoryBox');
+    if (historyBox && historyBox.style.display === 'block' && typeof window.renderPlanHistoryPage === 'function') {
+      window.renderPlanHistoryPage();
+    }
+  }
+  async function syncPlanHistory(importLegacy){
+    if (busy) return;
+    uid = String(localStorage.getItem('nexbit_uid') || localStorage.getItem('wallet_uid') || '').trim();
+    if (!uid) return;
+    busy = true;
+    try {
+      if (importLegacy) {
+        var local = readLocal();
+        try {
+          var archivedLocal = JSON.parse(localStorage.getItem('plan_history_all') || '[]');
+          if (Array.isArray(archivedLocal)) {
+            var legacyMap = new Map();
+            archivedLocal.concat(local).forEach(function(o){ if(o && o.orderId) legacyMap.set(String(o.orderId),o); });
+            local = Array.from(legacyMap.values());
+          }
+        } catch(e) {}
+        if (local.length) {
+          await fetch(endpoint + '/sync', {
+            method:'POST',
+            headers:{'Content-Type':'application/json','X-User-Id':uid},
+            body:JSON.stringify({userId:uid,orders:local})
+          });
+        }
+      }
+      var response = await fetch(endpoint + '?userId=' + encodeURIComponent(uid), {
+        method:'GET',
+        headers:{'X-User-Id':uid},
+        cache:'no-store'
+      });
+      if (!response.ok) throw new Error('plan-orders-http-' + response.status);
+      var data = await response.json();
+      if (!data || data.ok !== true || String(data.uid || '') !== uid || !Array.isArray(data.orders)) {
+        throw new Error('plan-orders-response-mismatch');
+      }
+      mergeOrders(data.orders, data.cycleStartedAt);
+      if (typeof checkAndResetPlansIfCompleted === 'function') checkAndResetPlansIfCompleted();
+      refreshVisiblePlanUI();
+    } catch(e) {
+      console.warn('[XW PLAN sync] cloud history sync deferred:', e && e.message);
+    } finally {
+      busy = false;
+    }
+  }
+  function handlePlanEvent(event){
+    try {
+      var data = JSON.parse(event.data || '{}');
+      var order = data && data.order;
+      if (!order || String(order.userId || order.uid || '') !== uid || !order.orderId) return;
+      var merged = mergeOrders([order]);
+      refreshVisiblePlanUI();
+      // Pull canonical server history after receiving the event, to include any
+      // status update or fields not carried in the event payload.
+      syncPlanHistory(false);
+    } catch(e) {
+      console.warn('[XW PLAN sync] invalid live event:', e && e.message);
+    }
+  }
+  function connect(){
+    uid = String(localStorage.getItem('nexbit_uid') || localStorage.getItem('wallet_uid') || '').trim();
+    if (!uid || typeof EventSource === 'undefined') return;
+    if (source) { try{source.close();}catch(e){} }
+    source = new EventSource('/wallet/' + encodeURIComponent(uid) + '/sse');
+    source.addEventListener('plan', handlePlanEvent);
+    source.addEventListener('plan-cycle', function(){ syncPlanHistory(false); });
+    source.addEventListener('update', function(event){
+      try {
+        var data = JSON.parse(event.data || '{}');
+        if (data && data.typeName === 'plan' && data.order) {
+          handlePlanEvent({data:JSON.stringify(data)});
+        }
+      } catch(e){}
+    });
+    source.addEventListener('error', function(){});
+  }
+  var bootRetry = null;
+  function start(){
+    uid = String(localStorage.getItem('nexbit_uid') || localStorage.getItem('wallet_uid') || '').trim();
+    if (!uid) {
+      if (!bootRetry) bootRetry = setInterval(function(){
+        var readyUid = String(localStorage.getItem('nexbit_uid') || localStorage.getItem('wallet_uid') || '').trim();
+        if (readyUid) {
+          clearInterval(bootRetry);
+          bootRetry = null;
+          start();
+        }
+      }, 1000);
+      return;
+    }
+    if (bootRetry) { clearInterval(bootRetry); bootRetry = null; }
+    connect();
+    syncPlanHistory(true);
+    if (timer) clearInterval(timer);
+    timer = setInterval(function(){ syncPlanHistory(false); }, 20000);
+  }
+  window.addEventListener('storage', function(event){
+    if (event.key === 'nexbit_uid' || event.key === 'wallet_uid') {
+      connect();
+      syncPlanHistory(true);
+    }
+    if (event.key === 'plan_history') syncPlanHistory(true);
+  });
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden) syncPlanHistory(false);
+  });
+  window.addEventListener('pageshow', function(){ start(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true});
+  else start();
+  window.xwSyncPlanHistory = function(){ return syncPlanHistory(true); };
+})();
+</script>
+
 </body></html>
 

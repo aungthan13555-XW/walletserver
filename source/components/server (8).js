@@ -619,10 +619,17 @@ app.post('/api/users/sync', async (req, res) => {
   try {
     const { userid, userId, invitedBy } = req.body;
     const uid = userid || userId;
-    if(!uid) return res.json({ ok:false, message:'no uid' });
-    if(!db) return res.json({ ok:true, message:'no-db' });
+    if(!uid) return res.status(400).json({ ok:false, message:'no uid' });
+    if(!db) {
+      if (req.body && req.body.qrLogin === true) return res.status(503).json({ ok:false, error:'firebase-database-unavailable', uid, userExists:false });
+      return res.json({ ok:true, message:'no-db' });
+    }
 
     const userRef = db.ref('users/' + uid);
+    const initialUserSnap = await userRef.once('value');
+    if (req.body && req.body.qrLogin === true && !initialUserSnap.exists()) {
+      return res.status(404).json({ ok:false, error:'qr-approved-user-not-found-in-business-database', uid, userExists:false });
+    }
     const createdSnap = await userRef.child('created').once('value');
     const createdVal = createdSnap.exists() ? createdSnap.val() : null;
     const created = (createdVal !== null && createdVal !== undefined) ? createdVal : now();
@@ -692,7 +699,7 @@ if (
     );
 }
 
-    return res.json({ ok:true });
+    return res.json({ ok:true, uid, userExists:true });
   } catch(e){
     console.error('users sync error', e);
     return res.json({ ok:false });
@@ -1288,6 +1295,135 @@ app.post('/api/orders/sync', async (req, res) => {
   }
 });
 
+// PLAN history is stored centrally so every phone/desktop session for the same
+// UID reads the same records. Legacy local-only records are imported idempotently.
+app.get('/api/plan/orders', async (req, res) => {
+  try {
+    const uid = String(req.query.userId || req.headers['x-user-id'] || '').trim();
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    if (!db) return res.status(503).json({ ok:false, error:'database-unavailable' });
+    const userSnap = await db.ref(`users/${uid}`).once('value');
+    if (!userSnap.exists()) return res.status(404).json({ ok:false, error:'user-not-found' });
+    const [snap, legacySnap] = await Promise.all([
+      db.ref('orders/plan').once('value'),
+      db.ref(`users/${uid}/planHistoryLegacy`).once('value')
+    ]);
+    const raw = snap.val() || {};
+    const canonical = (Array.isArray(raw) ? raw : Object.values(raw))
+      .filter(o => o && String(o.userId || o.uid || '') === uid);
+    const legacyRaw = legacySnap.val() || {};
+    const legacy = (Array.isArray(legacyRaw) ? legacyRaw : Object.values(legacyRaw))
+      .filter(o => o && String(o.userId || o.uid || '') === uid);
+    const byId = new Map();
+    canonical.forEach(o => { if (o.orderId) byId.set(String(o.orderId), o); });
+    legacy.forEach(o => { if (o.orderId && !byId.has(String(o.orderId))) byId.set(String(o.orderId), o); });
+    const orders = Array.from(byId.values())
+      .sort((a,b) => Number(b.timestamp || b.createdAt || 0) - Number(a.timestamp || a.createdAt || 0));
+    return res.json({ ok:true, uid, cycleStartedAt:Number((userSnap.val() || {}).planCycleStartedAt || 0), orders });
+  } catch (e) {
+    console.error('/api/plan/orders error', e);
+    return res.status(500).json({ ok:false, error:'plan-orders-read-failed' });
+  }
+});
+
+app.post('/api/plan/orders/sync', async (req, res) => {
+  try {
+    const uid = String(req.body.userId || req.body.userid || '').trim();
+    const incoming = Array.isArray(req.body.orders) ? req.body.orders : [];
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    if (!db) return res.status(503).json({ ok:false, error:'database-unavailable' });
+    if (incoming.length > 500) return res.status(413).json({ ok:false, error:'too-many-orders' });
+    const userSnap = await db.ref(`users/${uid}`).once('value');
+    if (!userSnap.exists()) return res.status(404).json({ ok:false, error:'user-not-found' });
+
+    let imported = 0;
+    for (const item of incoming) {
+      if (!item || typeof item !== 'object') continue;
+      const orderId = String(item.orderId || '').trim();
+      if (!orderId || orderId.length > 160 || /[.#$\[\]\/]/.test(orderId)) continue;
+      const amount = Number(item.amount || 0);
+      if (!Number.isFinite(amount) || amount <= 0) continue;
+      const timestamp = Number(item.timestamp || item.startTime || item.createdAt || Date.parse(item.time || '') || Date.now());
+      const days = Math.max(1, Number(item.days) || 1);
+      const clean = {
+        userId: uid,
+        orderId,
+        amount,
+        currency: String(item.currency || item.coin || 'USDT').slice(0,16),
+        plan: String(item.plan || item.planName || 'Plan').slice(0,80),
+        planName: String(item.planName || item.plan || 'Plan').slice(0,80),
+        planId: Number(item.planId) || null,
+        rateMin: Number(item.rateMin) || 0,
+        rateMax: Number(item.rateMax) || 0,
+        days,
+        status: String(item.status || 'success').slice(0,24),
+        timestamp: Number.isFinite(timestamp) ? timestamp : Date.now(),
+        createdAt: Number(item.createdAt || timestamp) || Date.now(),
+        startTime: Number(item.startTime || timestamp) || Date.now(),
+        endTime: Number(item.endTime || (timestamp + days * 86400000)) || (Date.now() + days * 86400000),
+        legacyImported: true
+      };
+      // Never import browser-supplied legacy records into orders/plan: that
+      // collection drives real settlement. Keep migrated history display-only.
+      const canonicalSnap = await db.ref(`orders/plan/${orderId}`).once('value');
+      const canonicalOrder = canonicalSnap.val() || null;
+      if (canonicalOrder && String(canonicalOrder.userId || canonicalOrder.uid || '') === uid) continue;
+      clean.settlementEligible = false;
+      clean.legacyImported = true;
+      const result = await db.ref(`users/${uid}/planHistoryLegacy/${orderId}`).transaction(current => {
+        if (current) return;
+        return clean;
+      });
+      if (result.committed) {
+        imported++;
+        broadcastSSE({ type:'plan', userId:uid, order:clean });
+      }
+    }
+    const [snap, legacySnap] = await Promise.all([
+      db.ref('orders/plan').once('value'),
+      db.ref(`users/${uid}/planHistoryLegacy`).once('value')
+    ]);
+    const raw = snap.val() || {};
+    const canonical = (Array.isArray(raw) ? raw : Object.values(raw))
+      .filter(o => o && String(o.userId || o.uid || '') === uid);
+    const legacyRaw = legacySnap.val() || {};
+    const legacy = (Array.isArray(legacyRaw) ? legacyRaw : Object.values(legacyRaw))
+      .filter(o => o && String(o.userId || o.uid || '') === uid);
+    const byId = new Map();
+    canonical.forEach(o => { if (o.orderId) byId.set(String(o.orderId), o); });
+    legacy.forEach(o => { if (o.orderId && !byId.has(String(o.orderId))) byId.set(String(o.orderId), o); });
+    const orders = Array.from(byId.values())
+      .sort((a,b) => Number(b.timestamp || b.createdAt || 0) - Number(a.timestamp || a.createdAt || 0));
+    return res.json({ ok:true, uid, imported, cycleStartedAt:Number((userSnap.val() || {}).planCycleStartedAt || 0), orders });
+  } catch (e) {
+    console.error('/api/plan/orders/sync error', e);
+    return res.status(500).json({ ok:false, error:'plan-orders-sync-failed' });
+  }
+});
+
+// Keep the PLAN purchase-limit cycle consistent across devices.
+app.post('/api/plan/cycle/reset', async (req, res) => {
+  try {
+    const uid = String(req.body.userId || req.body.userid || '').trim();
+    const requestedAt = Number(req.body.resetAt || Date.now());
+    if (!isSafeUid(uid) || !Number.isFinite(requestedAt) || requestedAt <= 0) {
+      return res.status(400).json({ ok:false, error:'invalid-cycle-reset' });
+    }
+    if (!db) return res.status(503).json({ ok:false, error:'database-unavailable' });
+    const userRef = db.ref(`users/${uid}`);
+    const userSnap = await userRef.once('value');
+    if (!userSnap.exists()) return res.status(404).json({ ok:false, error:'user-not-found' });
+    const cycleRef = userRef.child('planCycleStartedAt');
+    const tx = await cycleRef.transaction(current => Math.max(Number(current || 0), requestedAt));
+    const cycleStartedAt = Number(tx.snapshot && tx.snapshot.val() || requestedAt);
+    broadcastSSE({ type:'plan-cycle', userId:uid, cycleStartedAt });
+    return res.json({ ok:true, uid, cycleStartedAt });
+  } catch (e) {
+    console.error('/api/plan/cycle/reset error', e);
+    return res.status(500).json({ ok:false, error:'plan-cycle-reset-failed' });
+  }
+});
+
 // Swap 订单保存接口
 app.post('/api/order/swap', async (req, res) => {
   try {
@@ -1367,13 +1503,14 @@ app.get('/api/user/orders', async (req, res) => {
 
     const match = (o) => o && (String(o.userId) === String(uid) || String(o.user) === String(uid));
 
-    const [rechargeSnap, withdrawSnap, buysellSnap, loansSnap, swapSnap] =
+    const [rechargeSnap, withdrawSnap, buysellSnap, loansSnap, swapSnap, planSnap] =
       await Promise.all([
         db.ref('orders/recharge').once('value'),
         db.ref('orders/withdraw').once('value'),
         db.ref('orders/buysell').once('value'),
         db.ref('orders/loans').once('value'),
-        db.ref('orders/swap').once('value')
+        db.ref('orders/swap').once('value'),
+        db.ref('orders/plan').once('value')
       ]);
 
     const toList = (snap) => {
@@ -1395,7 +1532,8 @@ app.get('/api/user/orders', async (req, res) => {
       withdraw: sortDesc(toList(withdrawSnap)),
       buysell:  sortDesc(toList(buysellSnap)),
       loans:    sortDesc(toList(loansSnap)),
-      swap:     sortDesc(toList(swapSnap))
+      swap:     sortDesc(toList(swapSnap)),
+      plan:     sortDesc(toList(planSnap))
     });
   } catch (e) {
     console.error('/api/user/orders error', e);
@@ -1789,19 +1927,28 @@ app.post('/wallet/:uid/deduct', async (req, res) => {
       });
     } catch(e){}
     // ✅ 保存 PLAN 订单
+const requestedOrderId = String(req.body.orderId || '').trim();
+if (requestedOrderId && (requestedOrderId.length > 160 || /[.#$\[\]\/]/.test(requestedOrderId))) {
+  return res.status(400).json({ ok:false, error:'invalid orderId' });
+}
+const planTimestamp = now();
+const planDays = Math.max(1, Number(req.body.days) || 1);
 const planOrder = {
   userId: uid,
-  orderId: genOrderId('PLAN'),
+  orderId: requestedOrderId || genOrderId('PLAN'),
   amount: Number(amount),
   currency: req.body.currency || 'USDT',
-
-  // ✅ 必须补齐
   plan: req.body.plan,
+  planName: req.body.plan,
+  planId: Number(req.body.planId) || null,
   rateMin: Number(req.body.rateMin),
   rateMax: Number(req.body.rateMax),
-  days: Number(req.body.days),
-
-  timestamp: now()
+  days: planDays,
+  status: 'success',
+  timestamp: planTimestamp,
+  createdAt: planTimestamp,
+  startTime: planTimestamp,
+  endTime: planTimestamp + planDays * 86400000
 };
 
 // 写入数据库（可选但推荐）

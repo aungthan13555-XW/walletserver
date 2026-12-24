@@ -6320,7 +6320,27 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   }
   async function pollQr(){if(!challenge||pollInFlight)return;var activeChallenge=challenge;var generation=qrGeneration;pollInFlight=true;try{var d=await api('/api/qr-login/poll',{challengeId:activeChallenge.challengeId,pollSecret:activeChallenge.pollSecret});
     if(generation!==qrGeneration||challenge!==activeChallenge)return;
-    if(d.status==='approved'&&d.uid){stopPolling();
+    if(d.status==='approved'&&d.uid){
+      // Approval in the isolated QR database is not sufficient by itself.
+      // Confirm the exact same UID exists in the main wallet business database
+      // before changing this browser's active account or redirecting.
+      var syncResult;
+      try {
+        syncResult = await api('/api/users/sync', { userId:String(d.uid), qrLogin:true });
+        if (!syncResult || syncResult.ok !== true || String(syncResult.uid || '') !== String(d.uid) || syncResult.userExists !== true) {
+          throw new Error('wallet-account-sync-mismatch');
+        }
+      } catch (syncError) {
+        var syncReason = syncError && syncError.message ? syncError.message : 'wallet-data-sync-failed';
+        if (syncReason === 'qr-approved-user-not-found-in-business-database' || syncReason === 'wallet-account-sync-mismatch') {
+          stopPolling();
+          setStatus('xw-qr-status','Phone approval succeeded, but this account was not found in the main wallet database. No account was switched. Please contact support.');
+        } else {
+          setStatus('xw-qr-status','Phone approval succeeded. Waiting for the main wallet database to confirm this account…');
+        }
+        return;
+      }
+      stopPolling();
       var scanSecret=String(activeChallenge.qrPayload||'').split(':')[2]||'';
       var sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);
       // Persist an explicit QR identity handoff. The dashboard iframe has its own
@@ -6332,7 +6352,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       localStorage.setItem('has_set_pwd','true');localStorage.setItem('wallet_has_initialized','1');
       localStorage.setItem('xw_qr_session_id',d.sessionId||'');localStorage.setItem('xw_qr_session_token',sessionToken);
       sessionStorage.setItem('xw_passcode_verified','1');
-      setStatus('xw-qr-status','Login approved. Switching to your phone wallet account and syncing data…');
+      setStatus('xw-qr-status','Login Successful! Your computer is signing in and syncing wallet data…');
       setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},650);
     }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');}
   }catch(e){if(generation===qrGeneration)console.warn('[XW QR poll]',e.message);}finally{if(generation===qrGeneration)pollInFlight=false;}}
@@ -6375,8 +6395,8 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       $('xw-qr-password').value='';
       $('xw-qr-password-step').style.display='none';
       $('xw-qr-approval-prompt').style.display='none';
-      setStatus('xw-qr-camera-status','QR scan successful. Your computer is connecting and syncing wallet data.');
-      setTimeout(close,1800);
+      setStatus('xw-qr-camera-status','Login Successful! Your computer is now signing in and syncing wallet data.');
+      // Keep the success state visible; the user may close the scanner manually.
     }catch(e){
       var reason=e.message||'Authorization failed.';
       console.warn('[XW QR approve] failed:',reason);
