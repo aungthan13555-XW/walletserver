@@ -324,11 +324,6 @@ router.post('/approve', async (req, res) => {
 });
 
 router.post('/poll', async (req, res) => {
-  // Poll responses are stateful (pending -> approved -> consumed); never allow
-  // a browser, CDN, or reverse proxy to replay a stale pending/expired result.
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  res.set('Pragma', 'no-cache');
-  res.set('Expires', '0');
   if (!requireDb(res)) return;
   try {
     const { challengeId, pollSecret } = req.body || {};

@@ -6286,8 +6286,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   var $=function(id){return document.getElementById(id);};
   function uid(){return localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';}
   function setStatus(id,msg){var el=$(id);if(el)el.textContent=msg;}
-  function api(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(body||{})}).then(async function(r){var d=await r.json().catch(function(){return {}});if(!r.ok||d.ok===false)throw new Error(d.error||d.message||'Request failed');return d;});}
-  function apiGet(path){return fetch(path,{method:'GET',cache:'no-store',headers:{'Cache-Control':'no-cache'}}).then(async function(r){var d=await r.json().catch(function(){return {}});if(!r.ok||d.ok===false)throw new Error(d.error||d.message||('Request failed ('+r.status+')'));return d;});}
+  function api(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(async function(r){var d=await r.json().catch(function(){return {}});if(!r.ok||d.ok===false)throw new Error(d.error||d.message||'Request failed');return d;});}
   function stopCamera(){if(scanFrame){cancelAnimationFrame(scanFrame);scanFrame=null;}if(cameraStream){cameraStream.getTracks().forEach(function(t){t.stop();});cameraStream=null;}var v=$('xw-qr-video');if(v){v.pause();v.srcObject=null;}}
   function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}if(expiryTimer){clearInterval(expiryTimer);expiryTimer=null;}}
   function close(){stopCamera();stopPolling();modal.style.display='none';modal.setAttribute('aria-hidden','true');if($('xw-qr-password'))$('xw-qr-password').value='';challenge=null;scanToken=null;approvalInFlight=false;}
@@ -6321,65 +6320,41 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   }
   async function pollQr(){if(!challenge||pollInFlight)return;var activeChallenge=challenge;var generation=qrGeneration;pollInFlight=true;try{var d=await api('/api/qr-login/poll',{challengeId:activeChallenge.challengeId,pollSecret:activeChallenge.pollSecret});
     if(generation!==qrGeneration||challenge!==activeChallenge)return;
-    if((d.status==='approved'||d.status==='consumed')&&d.uid){
-      // Stop the poll loop as soon as the phone approval is confirmed. The
-      // consumed state is an idempotent success state, not an expired QR code.
-      stopPolling();
-      setStatus('xw-qr-status','Phone scan successful. Synchronizing your wallet account and records…');
-      // Verify the same UID in the business database before changing accounts.
+    if(d.status==='approved'&&d.uid){
+      // Approval in the isolated QR database is not sufficient by itself.
+      // Confirm the exact same UID exists in the main wallet business database
+      // before changing this browser's active account or redirecting.
       var syncResult;
       try {
         syncResult = await api('/api/users/sync', { userId:String(d.uid), qrLogin:true });
         if (!syncResult || syncResult.ok !== true || String(syncResult.uid || '') !== String(d.uid) || syncResult.userExists !== true) {
           throw new Error('wallet-account-sync-mismatch');
         }
-        // Fetch the authoritative snapshot: balance, portfolio, all historical
-        // and current order types, and user settings. Do not claim sync success
-        // until the business API confirms the exact approved UID and payload.
-        var fullSync = await apiGet('/api/sync/'+encodeURIComponent(String(d.uid)));
-        var requiredOrderTypes=['recharge','withdraw','buysell','swap','plan'];
-        var completeOrderSnapshot=!!(fullSync&&fullSync.orders&&requiredOrderTypes.every(function(type){return Array.isArray(fullSync.orders[type]);}));
-        if (!fullSync || fullSync.ok !== true || String(fullSync.uid || '') !== String(d.uid) || !completeOrderSnapshot || !Number.isFinite(Number(fullSync.balance))) {
-          throw new Error('wallet-full-sync-not-confirmed');
-        }
-        var recordCount=requiredOrderTypes.reduce(function(total,type){return total+fullSync.orders[type].length;},0);
-        try { localStorage.setItem('xw_wallet_full_sync_v1:'+String(d.uid),JSON.stringify({version:1,uid:String(d.uid),syncedAt:Date.now(),recordCount:recordCount,balance:Number(fullSync.balance),portfolio:fullSync.portfolio||{},orders:fullSync.orders,settings:fullSync.settings||{}})); }
-        catch(cacheError) { console.warn('[XW QR sync] browser cache is full; server snapshot was still verified',cacheError&&cacheError.message); }
       } catch (syncError) {
         var syncReason = syncError && syncError.message ? syncError.message : 'wallet-data-sync-failed';
         if (syncReason === 'qr-approved-user-not-found-in-business-database' || syncReason === 'wallet-account-sync-mismatch') {
-          setStatus('xw-qr-status','Phone scan received, but this account was not found in the main wallet database. No account was switched. Please contact support.');
+          stopPolling();
+          setStatus('xw-qr-status','Phone approval succeeded, but this account was not found in the main wallet database. No account was switched. Please contact support.');
         } else {
-          setStatus('xw-qr-status','Phone scan successful. Wallet data is still syncing; please wait…');
-          // The one-time challenge remains consumed but the isolated poll API
-          // returns the approved UID idempotently, so a transient backend error
-          // can be retried without scanning another QR code.
-          pollTimer=setInterval(pollQr,1800);
+          setStatus('xw-qr-status','Phone approval succeeded. Waiting for the main wallet database to confirm this account…');
         }
         return;
       }
+      stopPolling();
       var scanSecret=String(activeChallenge.qrPayload||'').split(':')[2]||'';
       var sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);
+      // Persist an explicit QR identity handoff. The dashboard iframe has its own
+      // UID bootstrap; this marker makes the phone-approved UID authoritative
+      // until the wallet balance endpoint confirms it has loaded that same UID.
       localStorage.setItem('xw_qr_login_sync_pending',d.uid);
       localStorage.setItem('wallet_uid',d.uid);localStorage.setItem('userid',d.uid);localStorage.setItem('nexbit_uid',d.uid);
       if(d.profile&&d.profile.name){localStorage.setItem('KEY_NAME',d.profile.name);localStorage.setItem('wallet_user_name',d.profile.name);}if(d.profile&&d.profile.avatarUrl){localStorage.setItem('KEY_AVATAR',d.profile.avatarUrl);localStorage.setItem('user_avatar_url',d.profile.avatarUrl);}
       localStorage.setItem('has_set_pwd','true');localStorage.setItem('wallet_has_initialized','1');
       localStorage.setItem('xw_qr_session_id',d.sessionId||'');localStorage.setItem('xw_qr_session_token',sessionToken);
       sessionStorage.setItem('xw_passcode_verified','1');
-      setStatus('xw-qr-status','Scan successful! All wallet data synchronized. '+recordCount+' historical and current records confirmed. Closing in 2 seconds…');
-      setStatus('xw-qr-expiry','Account verified · historical and latest records synchronized');
-      setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},2000);
-    }else if(d.status==='locked'){
-      stopPolling();setStatus('xw-qr-status','This QR code was locked after invalid scan attempts. Refresh the QR code and scan the newest code once.');
-    }else if(d.status==='expired'){
-      stopPolling();setStatus('xw-qr-expiry','QR code expired.');setStatus('xw-qr-status','This QR code has expired. Please refresh to create a new code.');
-    }else if(d.status==='consumed'||d.status==='approved'){
-      // A terminal state without its UID is an incomplete server response, not
-      // evidence that the QR code expired. Keep retrying the idempotent poll.
-      setStatus('xw-qr-status','Phone authorization received. Confirming the wallet session…');
-    }else if(d.status==='approving'){
-      setStatus('xw-qr-status','Phone authorization received. Finalizing secure login…');
-    }
+      setStatus('xw-qr-status','Login Successful! Your computer is signing in and syncing wallet data…');
+      setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},650);
+    }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');}
   }catch(e){if(generation===qrGeneration)console.warn('[XW QR poll]',e.message);}finally{if(generation===qrGeneration)pollInFlight=false;}}
   async function startCamera(){
     setStatus('xw-qr-camera-status','Requesting camera access…');
