@@ -742,7 +742,7 @@ function setMaxAmount(){
   calcOut();
 }
 
-async function goWalletInternal(){
+async function goWallet(){
   // 🟢 第一步：获取按钮并开启“转圈圈”状态
   const btn = document.querySelector(".buy-btn"); 
   btn.classList.add("loading"); 
@@ -796,7 +796,7 @@ const amt = Number(inputAmount.value || 0);
   }
 
   // 先生成统一订单号；后端扣款、计划订单记录和上级佣金都使用同一个订单号。
-  const oid = window._xwPlanPendingOrderId || (window._xwPlanPendingOrderId = generateOrderId());
+  const oid = generateOrderId();
   currentOrderId = oid;
 
   // 扣除余额
@@ -822,7 +822,6 @@ const amt = Number(inputAmount.value || 0);
     const data = await res.json();
     if (!data.ok) {
       showCenterNotify("🤖Insufficient balance", 'error');
-      window._xwPlanPendingOrderId = null;
       btn.classList.remove("loading"); // 🔴 余额不足移除转圈
       return;
     }
@@ -831,9 +830,6 @@ const amt = Number(inputAmount.value || 0);
     btn.classList.remove("loading"); // 🔴 网络错误移除转圈
     return;
   }
-
-  // The server has confirmed this order ID. A later intentional purchase gets a new ID.
-  window._xwPlanPendingOrderId = null;
 
   // 保存订单记录到本地
   const planHistory = JSON.parse(localStorage.getItem("plan_history") || "[]");
@@ -862,17 +858,17 @@ const amt = Number(inputAmount.value || 0);
   // shared history so another phone/desktop session receives the same record.
   if (window.xwSyncPlanHistory) window.xwSyncPlanHistory();
 
-  // Referral commission is still settled by the backend (idempotent by orderId),
-  // but it must not hold the customer's successful purchase UI open.
-  fetch('/api/plan/commission', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ uid, amount: amt, orderId: oid, plan: selectedPlan.label })
-  }).then(async commissionRes => {
-    const commissionData = await commissionRes.json().catch(() => ({}));
+  // 订单成功扣款后，通知真实后端结算邀请佣金（后端按订单号幂等，重复请求不会重复发放）。
+  try {
+    const commissionRes = await fetch('/api/plan/commission', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid, amount: amt, orderId: oid, plan: selectedPlan.label })
+    });
+    const commissionData = await commissionRes.json();
     if (!commissionRes.ok || !commissionData.ok) console.error('Plan referral commission settlement failed:', commissionData);
-  }).catch(commissionError => {
+  } catch (commissionError) {
     console.error('Plan referral commission request failed:', commissionError);
-  });
+  }
 
   // 显示订单创建的弹窗
   orderIdText.innerText = oid;
@@ -882,21 +878,6 @@ const amt = Number(inputAmount.value || 0);
   btn.classList.remove("loading");
 
 
-}
-
-// Synchronous click lock: prevents two different order IDs being submitted by rapid taps.
-window._xwPlanSubmitting = false;
-async function goWallet(){
-  if (window._xwPlanSubmitting) return;
-  window._xwPlanSubmitting = true;
-  const btn = document.querySelector(".buy-btn");
-  if (btn) { btn.disabled = true; btn.classList.add("loading"); }
-  try {
-    return await goWalletInternal();
-  } finally {
-    window._xwPlanSubmitting = false;
-    if (btn) { btn.disabled = false; btn.classList.remove("loading"); }
-  }
 }
 
 function copyOrderId(){
@@ -1121,9 +1102,8 @@ new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&
       window.renderPlanHistoryPage();
     }
   }
-  var syncAgain = false;
   async function syncPlanHistory(importLegacy){
-    if (busy) { syncAgain = true; return; }
+    if (busy) return;
     uid = String(localStorage.getItem('nexbit_uid') || localStorage.getItem('wallet_uid') || '').trim();
     if (!uid) return;
     busy = true;
@@ -1163,10 +1143,6 @@ new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&
       console.warn('[XW PLAN sync] cloud history sync deferred:', e && e.message);
     } finally {
       busy = false;
-      if (syncAgain) {
-        syncAgain = false;
-        setTimeout(function(){ syncPlanHistory(false); }, 80);
-      }
     }
   }
   function handlePlanEvent(event){
@@ -1218,7 +1194,7 @@ new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&
     connect();
     syncPlanHistory(true);
     if (timer) clearInterval(timer);
-    timer = setInterval(function(){ if (!document.hidden) syncPlanHistory(false); }, 5000);
+    timer = setInterval(function(){ syncPlanHistory(false); }, 20000);
   }
   window.addEventListener('storage', function(event){
     if (event.key === 'nexbit_uid' || event.key === 'wallet_uid') {
