@@ -1935,98 +1935,86 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
 --------------------------------------------------------- */
 app.post('/wallet/:uid/deduct', async (req, res) => {
   try {
-    if (!db) return res.json({ ok:false, error:'no-db' });
-
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
     const uid = String(req.params.uid || '').trim();
     const amount = Number(req.body.amount || 0);
-
-    if (!isSafeUid(uid))
-      return res.status(400).json({ ok:false, error:'invalid uid' });
-
-    if (amount <= 0)
-      return res.status(400).json({ ok:false, error:'invalid amount' });
-
-    await ensureUserExists(uid);
-
-    const userRef = db.ref(`users/${uid}`);
-    const snap = await userRef.once('value');
-    const curBal = snap.exists()
-      ? safeNumber(snap.val().balance, 0)
-      : 0;
-
-    if (curBal < amount) {
-      return res.status(400).json({ ok:false, error:'Insufficient balance' });
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok:false, error:'invalid amount' });
+    const requestedOrderId = String(req.body.orderId || '').trim() || genOrderId('PLAN');
+    if (requestedOrderId.length > 160 || /[.#$\[\]\/]/.test(requestedOrderId)) {
+      return res.status(400).json({ ok:false, error:'invalid orderId' });
     }
-
-    const newBal = curBal - amount;
-
-    await userRef.update({
-      balance: newBal,
-      lastUpdate: now()
-    });
-
-    // 🔔 推送钱包余额（前端 SSE 立刻生效）
-    try {
-      broadcastSSE({
-        type: 'balance',
-        userId: uid,
-        balance: newBal,
-        source: 'plan_deduct'
+    await ensureUserExists(uid);
+    const planTimestamp = now();
+    const planDays = Math.max(1, Number(req.body.days) || 1);
+    const planOrder = {
+      userId: uid, orderId: requestedOrderId, amount,
+      currency: String(req.body.currency || 'USDT'),
+      plan: String(req.body.plan || 'Plan'), planName: String(req.body.plan || 'Plan'),
+      planId: Number(req.body.planId) || null,
+      rateMin: Number(req.body.rateMin) || 0, rateMax: Number(req.body.rateMax) || 0,
+      days: planDays, status: 'success', timestamp: planTimestamp,
+      createdAt: planTimestamp, startTime: planTimestamp,
+      endTime: planTimestamp + planDays * 86400000
+    };
+    const userRef = db.ref(`users/${uid}`);
+    // Balance and request marker are committed together. Replaying the same
+    // orderId can never deduct twice, even if the first HTTP response was lost.
+    const tx = await userRef.transaction(current => {
+      if (!current) return;
+      const next = Object.assign({}, current);
+      const requests = (next.planDeductRequests && typeof next.planDeductRequests === 'object')
+        ? next.planDeductRequests : {};
+      if (requests[requestedOrderId]) return;
+      const balance = safeNumber(next.balance, 0);
+      if (balance < amount) return;
+      const balanceAfter = Number((balance - amount).toFixed(8));
+      next.balance = balanceAfter;
+      next.lastUpdate = planTimestamp;
+      next.planDeductRequests = Object.assign({}, requests, {
+        [requestedOrderId]: { amount, balance: balanceAfter, order: planOrder, createdAt: planTimestamp }
       });
-    } catch(e){}
-    // ✅ 保存 PLAN 订单
-const requestedOrderId = String(req.body.orderId || '').trim();
-if (requestedOrderId && (requestedOrderId.length > 160 || /[.#$\[\]\/]/.test(requestedOrderId))) {
-  return res.status(400).json({ ok:false, error:'invalid orderId' });
-}
-const planTimestamp = now();
-const planDays = Math.max(1, Number(req.body.days) || 1);
-const planOrder = {
-  userId: uid,
-  orderId: requestedOrderId || genOrderId('PLAN'),
-  amount: Number(amount),
-  currency: req.body.currency || 'USDT',
-  plan: req.body.plan,
-  planName: req.body.plan,
-  planId: Number(req.body.planId) || null,
-  rateMin: Number(req.body.rateMin),
-  rateMax: Number(req.body.rateMax),
-  days: planDays,
-  status: 'success',
-  timestamp: planTimestamp,
-  createdAt: planTimestamp,
-  startTime: planTimestamp,
-  endTime: planTimestamp + planDays * 86400000
-};
-
-// 写入数据库（可选但推荐）
-if (db) {
-  await db.ref(`orders/plan/${planOrder.orderId}`).set(planOrder);
-}
-
-// 🔔 发送 Telegram 通知
-try {
-  await sendPlanOrderToTelegram(planOrder);
-} catch (e) {
-  console.error('PLAN Telegram notify failed:', e.message);
-}
-
-// ✅ SSE 广播 PLAN 新订单（手机/电脑实时同步）
-try {
-  broadcastSSE({
-    type: 'plan',
-    userId: uid,
-    order: planOrder
-  });
-} catch(e) {}
-
-return res.json({ ok:true, balance: newBal });
-
+      return next;
+    }, undefined, false);
+    const committedUser = tx.snapshot && tx.snapshot.val() ? tx.snapshot.val() : {};
+    const savedRequest = committedUser.planDeductRequests && committedUser.planDeductRequests[requestedOrderId];
+    if (!savedRequest) {
+      const currentBalance = safeNumber(committedUser.balance, 0);
+      if (currentBalance < amount) return res.status(400).json({ ok:false, error:'Insufficient balance' });
+      return res.status(409).json({ ok:false, error:'order-deduction-conflict' });
+    }
+    if (Number(savedRequest.amount) !== amount) {
+      return res.status(409).json({ ok:false, error:'order-id-already-used' });
+    }
+    const savedOrder = savedRequest.order || planOrder;
+    const orderRef = db.ref(`orders/plan/${requestedOrderId}`);
+    const orderTx = await orderRef.transaction(current => {
+      if (current) {
+        if (String(current.userId || current.uid || '') !== uid) return;
+        return;
+      }
+      return savedOrder;
+    }, undefined, false);
+    const finalOrder = orderTx.snapshot && orderTx.snapshot.val();
+    if (!finalOrder || String(finalOrder.userId || finalOrder.uid || '') !== uid) {
+      return res.status(409).json({ ok:false, error:'order-id-conflict' });
+    }
+    const balanceAfter = Number(savedRequest.balance);
+    try { broadcastSSE({ type:'balance', userId:uid, balance:balanceAfter, source:'plan_deduct' }); } catch(e) {}
+    try { broadcastSSE({ type:'plan', userId:uid, order:finalOrder }); } catch(e) {}
+    // Telegram is non-critical for the wallet transaction; never make the
+    // customer wait for an external notification provider to finish.
+    if (tx.committed) {
+      Promise.resolve().then(() => sendPlanOrderToTelegram(finalOrder))
+        .catch(e => console.error('PLAN Telegram notify failed:', e && e.message));
+    }
+    return res.json({ ok:true, balance:balanceAfter, orderId:requestedOrderId, duplicate:!tx.committed });
   } catch (e) {
     console.error('/wallet/:uid/deduct error', e);
-    return res.status(500).json({ ok:false, error: e.message });
+    return res.status(500).json({ ok:false, error:e.message });
   }
 });
+
 app.post('/api/referral/commission', async (req,res)=>{
 
   try{
