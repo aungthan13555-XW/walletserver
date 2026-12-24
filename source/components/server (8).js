@@ -617,42 +617,85 @@ app.get('/', (_,res)=> res.send('✅ NEXBIT Backend (RTDB) Running'));
 --------------------------------------------------------- */
 app.post('/api/users/sync', async (req, res) => {
   try {
-    const { userid, userId, invitedBy, qrLogin } = req.body || {};
-    const uid = String(userid || userId || '').trim();
-    if (!uid || /[.#$\[\]]/.test(uid)) return res.status(400).json({ ok:false, error:'invalid-uid' });
-    if (!db) {
-      if (qrLogin === true) return res.status(503).json({ ok:false, error:'firebase-database-unavailable', uid, userExists:false });
-      return res.json({ ok:true, message:'no-db' });
-    }
+    const { userid, userId, invitedBy } = req.body;
+    const uid = userid || userId;
+    if(!uid) return res.json({ ok:false, message:'no uid' });
+    if(!db) return res.json({ ok:true, message:'no-db' });
 
     const userRef = db.ref('users/' + uid);
-    const initialUserSnap = await userRef.once('value');
-    if (qrLogin === true && !initialUserSnap.exists()) {
-      return res.status(404).json({ ok:false, error:'qr-approved-user-not-found-in-business-database', uid, userExists:false });
-    }
     const createdSnap = await userRef.child('created').once('value');
     const createdVal = createdSnap.exists() ? createdSnap.val() : null;
     const created = (createdVal !== null && createdVal !== undefined) ? createdVal : now();
     const balanceSnap = await userRef.child('balance').once('value');
-    const balance = safeNumber(balanceSnap.exists() ? balanceSnap.val() : 0, 0);
-    const userSnap = await userRef.once('value');
-    const oldData = userSnap.val() || {};
-    const updateData = { userid: uid, created, updated: now(), balance, loginTime: now(), lastOnline: now() };
 
-    if (invitedBy && !oldData.invitedBy && invitedBy !== uid) {
-      updateData.invitedBy = invitedBy;
-      console.log('推荐关系绑定成功:', uid, '->', invitedBy);
-    }
-    await userRef.update(updateData);
-    if (invitedBy && !oldData.invitedBy && invitedBy !== uid) {
-      await db.ref(`referrals/${invitedBy}/${uid}`).set({ uid, createdAt: Date.now() });
-      console.log('下级列表创建成功:', invitedBy, '->', uid);
-    }
-    if (qrLogin === true) return res.json({ ok:true, uid, userExists:true });
+    const balance = safeNumber(balanceSnap.exists() ? balanceSnap.val() : 0, 0);
+
+const userSnap = await userRef.once('value');
+const oldData = userSnap.val() || {};
+
+// ===================================
+// ✅ 防止覆盖上级关系
+// ===================================
+
+const updateData = {
+
+  userid: uid,
+
+  created,
+  updated: now(),
+  balance,
+
+  loginTime: now(),
+  lastOnline: now()
+
+};
+
+// 只有第一次才允许绑定上级
+if (
+    invitedBy &&
+    !oldData.invitedBy &&
+    invitedBy !== uid
+) {
+
+    updateData.invitedBy = invitedBy;
+
+    console.log(
+      '推荐关系绑定成功:',
+      uid,
+      '->',
+      invitedBy
+    );
+}
+
+await userRef.update(updateData);
+    // =====================================
+// ✅ 自动创建下级列表
+// =====================================
+if (
+    invitedBy &&
+    !oldData.invitedBy &&
+    invitedBy !== uid
+) {
+
+    await db.ref(`referrals/${invitedBy}/${uid}`).set({
+
+        uid,
+        createdAt: Date.now()
+
+    });
+
+    console.log(
+        '下级列表创建成功:',
+        invitedBy,
+        '->',
+        uid
+    );
+}
+
     return res.json({ ok:true });
-  } catch(e) {
+  } catch(e){
     console.error('users sync error', e);
-    return res.status(500).json({ ok:false, error:'users-sync-failed' });
+    return res.json({ ok:false });
   }
 });
 app.post('/api/users/online', async (req,res)=>{
@@ -1430,17 +1473,15 @@ app.get('/wallet/init', async (req, res) => {
 app.get('/wallet/:uid/balance', async (req, res) => {
   try {
     const uid = String(req.params.uid || '').trim();
-    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
-    if (!db) return res.status(503).json({ ok:false, error:'firebase-database-unavailable', uid, userExists:false });
-    const userSnap = await db.ref(`users/${uid}`).once('value');
-    if (!userSnap.exists()) return res.status(404).json({ ok:false, error:'wallet-user-not-found', uid, userExists:false });
-    const user = userSnap.val() || {};
-    const balance = safeNumber(user.balance, 0);
+    if(!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    if (!db) return res.json({ ok:true, uid, balance: 0, portfolio: {} });
+    const snap = await db.ref(`users/${uid}/balance`).once('value');
+    const balance = safeNumber(snap.exists() ? snap.val() : 0, 0);
     const portfolio = await calcPortfolio(uid);
-    return res.json({ ok:true, uid, userExists:true, balance, portfolio });
+    return res.json({ ok:true, uid, balance, portfolio });
   } catch (e) {
-    console.error('/wallet/:uid/balance error:', e);
-    return res.status(500).json({ ok:false, error:'wallet-balance-sync-failed' });
+    console.error('/wallet/:uid/balance error', e);
+    return res.status(500).json({ ok:false, error: e.message });
   }
 });
 // === 最终修正版：后台点击确认 -> 存入Firebase -> 前端实时跳动 ===

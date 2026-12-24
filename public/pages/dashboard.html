@@ -1413,41 +1413,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 #addressModal .addr-text{background:rgba(7,20,39,.82)!important;border:1px solid rgba(47,158,220,.6)!important;border-radius:14px!important;color:#a9dfff!important;font-size:13px!important;font-weight:600!important;line-height:1.55!important;padding:13px 10px!important}
 #addressModal .close-btn{width:100%!important;font-size:16px!important;font-weight:800!important;padding:14px!important}
 @media(max-width:560px){#addressModal .modal-content{padding:24px 16px!important}#addressModal #modalCoinName{font-size:24px!important}#addressModal .addr-text{font-size:12px!important}}
-</style>
-<style id="xw-detail-page-theme-match">
-/* Match the coin detail view to the X-Wallet application background. */
-#detailPage,
-#detailPage .header,
-#detailPage .balance-section,
-#detailPage .action-group,
-#detailPage .chart-box,
-#detailPage .chart-controls,
-#detailPage #chartCanvas {
-  background-color: #080f20 !important;
-}
-#detailPage .action-btn,
-#detailPage .action-btn:focus,
-#detailPage .action-btn:active {
-  background: transparent !important;
-  color: #eef5ff !important;
-  box-shadow: none !important;
-}
-#detailPage .btn-icon {
-  background: #080f20 !important;
-  border: 1px solid rgba(95, 151, 220, .22) !important;
-  box-shadow: none !important;
-  color: #eef5ff !important;
-}
-#detailPage .chart-box {
-  border-color: rgba(95, 151, 220, .16) !important;
-  box-shadow: none !important;
-}
-#detailPage .chart-controls,
-#detailPage .chart-controls > div {
-  background: #080f20 !important;
-}
-</style>
-</head><body><div id="wallet-widget">
+</style></head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
@@ -1716,7 +1682,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   /* -------- 客户端浏览器指纹 UID（切换WiFi/VPN不变）-------- */
   const BACKEND = "";
   let CURRENT_UID = null;
-  let activeSSE = null;
   async function sha256(str) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -1736,7 +1701,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       // with the business backend before asking it for wallet data. The marker is
       // deliberately retained unless BOTH operations confirm the same UID.
       let userSyncConfirmed = false;
-      let syncRetryable = true;
       try {
         const syncResponse = await fetch(`${BACKEND}/api/users/sync`, {
           method: 'POST',
@@ -1746,9 +1710,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
         });
         const syncData = await syncResponse.json().catch(() => ({}));
         userSyncConfirmed = syncResponse.ok && syncData.ok === true &&
-          String(syncData.uid || '') === String(CURRENT_UID) &&
-          syncData.userExists === true;
-        syncRetryable = syncResponse.status >= 500 || syncResponse.status === 0;
+          String(syncData.uid || CURRENT_UID) === String(CURRENT_UID) &&
+          syncData.userExists !== false;
         if (!userSyncConfirmed) {
           console.error('[XW QR sync] user sync was not confirmed', {
             status: syncResponse.status, requestedUid: CURRENT_UID,
@@ -1756,24 +1719,14 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
           });
         }
       } catch (syncError) {
-        syncRetryable = true;
         console.error('[XW QR sync] user sync request failed; approved UID retained for retry', syncError);
       }
       const synced = userSyncConfirmed ? await pullBalance() : false;
       if (synced) {
         localStorage.removeItem('xw_qr_login_sync_pending');
-        localStorage.removeItem('xw_qr_sync_retry_count');
         console.info('[XW QR sync] completed for approved wallet UID');
-        connectSSE();
-      } else {
-        const retryCount = Number(localStorage.getItem('xw_qr_sync_retry_count') || 0);
-        if ((syncRetryable || (userSyncConfirmed && !synced)) && retryCount < 5) {
-          localStorage.setItem('xw_qr_sync_retry_count', String(retryCount + 1));
-          setTimeout(() => { if (localStorage.getItem('xw_qr_login_sync_pending') === CURRENT_UID) initUID(); }, 2000 * (retryCount + 1));
-        } else if (!syncRetryable) {
-          console.error('[XW QR sync] approved UID does not exist in the business database; marker retained; SSE and wallet data loading are withheld');
-        }
       }
+      connectSSE();
       return;
     }
     // Existing URL-based UID handoff retained for compatibility.
@@ -1879,7 +1832,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       // A matching UID and HTTP 200 are not enough: the backend previously
       // returned {ok:true,balance:0} even when its Firebase connection was down.
       // Keep the QR handoff marker until the backend confirms the real user node.
-      if(data.ok && data.userExists === true && String(data.uid || '') === String(requestedUid)) { 
+      if(data.ok && data.userExists === true && String(data.uid || requestedUid) === String(requestedUid)) { 
         realBalance = Number(data.balance) || 0; 
         if(data.portfolio){
           const items = [];
@@ -1906,10 +1859,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
   }
 
   function connectSSE(){
-    if (activeSSE) { try { activeSSE.close(); } catch(e) {} activeSSE = null; }
-    const sseUid = CURRENT_UID;
-    const es = new EventSource(`${BACKEND}/wallet/${sseUid}/sse`);
-    activeSSE = es;
+    const es = new EventSource(`${BACKEND}/wallet/${CURRENT_UID}/sse`);
     es.addEventListener("balance", evt => {
         try{
             const d = JSON.parse(evt.data || "{}");
@@ -1936,11 +1886,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     es.addEventListener("swap", evt => {
         if (CURRENT_UID) pullBalance();
     });
-    es.onerror = () => {
-      if (activeSSE !== es) return;
-      es.close(); activeSSE = null;
-      setTimeout(() => { if (CURRENT_UID === sseUid) connectSSE(); }, 1500);
-    };
+    es.onerror = () => { es.close(); setTimeout(connectSSE, 1500); };
   }
 
   function drawTrend() {
@@ -2708,7 +2654,7 @@ function initChart() {
     const container = document.getElementById('chartCanvas');
     container.innerHTML = "";
     chart = LightweightCharts.createChart(container, {
-        layout: { background: { color: '#080f20' }, textColor: '#DDD' },
+        layout: { background: { color: 'transparent' }, textColor: '#DDD' },
         grid: { vertLines: { color: 'rgba(255,255,255,0.05)' }, horzLines: { color: 'rgba(255,255,255,0.05)' } },
         localization: { locale: 'en-US', dateFormat: 'yyyy-MM-dd' },
         timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
