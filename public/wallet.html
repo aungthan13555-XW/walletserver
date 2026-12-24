@@ -371,7 +371,7 @@ function closeMainMenuOnOutside() {
     <div id="xw-qr-mobile-view" class="xw-qr-mobile-view" style="display:none">
       <div id="xw-qr-camera-stage" class="xw-qr-camera-stage"><video id="xw-qr-video" playsinline muted></video><canvas id="xw-qr-canvas" hidden></canvas><div class="xw-qr-scan-frame"></div></div>
       <div id="xw-qr-camera-status" class="xw-qr-status">Align the computer QR code inside the frame</div>
-      <button type="button" class="xw-qr-secondary" id="xw-qr-manage-devices" onclick="window.xwShowDeviceManager&&window.xwShowDeviceManager()">Manage Authorized Computers</button>
+      
       <div id="xw-qr-password-step" class="xw-qr-password-step" style="display:none">
         <label for="xw-qr-password" id="xw-qr-password-label" style="display:none">Confirm your wallet login password</label>
         <input id="xw-qr-password" type="password" autocomplete="current-password" placeholder="Enter wallet login password" style="display:none">
@@ -6294,7 +6294,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   window.xwOpenQrLogin=function(){
     modal.style.display='flex';modal.setAttribute('aria-hidden','false');
     $('xw-qr-desktop-view').style.display=isMobile?'none':'block';$('xw-qr-mobile-view').style.display=isMobile?'block':'none';
-    if(isMobile){$('xw-qr-password-step').style.display='none';$('xw-qr-device-list').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='none';$('xw-qr-manage-devices').style.display='block';var dm=$('xw-qr-device-manager-btn');if(dm)dm.style.display='none';$('xw-qr-manage-devices').style.display='block';startCamera();}else createQr();
+    if(isMobile){$('xw-qr-password-step').style.display='none';$('xw-qr-device-list').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='none';var dm=$('xw-qr-device-manager-btn');if(dm)dm.style.display='none';startCamera();}else createQr();
   };
   function createQr(){
     var generation=++qrGeneration;pollInFlight=false;stopPolling();challenge=null;setStatus('xw-qr-status','Generating secure one-time QR code…');$('xw-qr-code').innerHTML='';
@@ -6332,7 +6332,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       localStorage.setItem('has_set_pwd','true');localStorage.setItem('wallet_has_initialized','1');
       localStorage.setItem('xw_qr_session_id',d.sessionId||'');localStorage.setItem('xw_qr_session_token',sessionToken);
       sessionStorage.setItem('xw_passcode_verified','1');
-      setStatus('xw-qr-status','Login approved. Switching to your phone wallet account and syncing data…');
+      setStatus('xw-qr-status','QR scan successful. Phone approved; connecting and syncing the same wallet account…');
       setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},650);
     }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');}
   }catch(e){if(generation===qrGeneration)console.warn('[XW QR poll]',e.message);}finally{if(generation===qrGeneration)pollInFlight=false;}}
@@ -6350,7 +6350,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     function tick(){
       if(!cameraStream||video.readyState<2){scanFrame=requestAnimationFrame(tick);return;}
       canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.drawImage(video,0,0,canvas.width,canvas.height);
-      if(window.jsQR){var data=ctx.getImageData(0,0,canvas.width,canvas.height);var code=window.jsQR(data.data,data.width,data.height,{inversionAttempts:'attemptBoth'});if(code&&/^xwqr:[a-f0-9]{32}:[a-f0-9]{64}$/i.test(code.data)){scanToken=code.data;stopCamera();$('xw-qr-password-step').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='none';$('xw-qr-manage-devices').style.display='none';setStatus('xw-qr-camera-status','Computer QR detected. Signing in and syncing your wallet…');window.xwApproveQr();return;}}
+      if(window.jsQR){var data=ctx.getImageData(0,0,canvas.width,canvas.height);var code=window.jsQR(data.data,data.width,data.height,{inversionAttempts:'attemptBoth'});if(code&&/^xwqr:[a-f0-9]{32}:[a-f0-9]{64}$/i.test(code.data)){scanToken=code.data;stopCamera();$('xw-qr-password-step').style.display='none';$('xw-qr-password-label').style.display='none';$('xw-qr-password').style.display='none';$('xw-qr-approval-prompt').style.display='none';$('xw-qr-approve-btn').style.display='none';setStatus('xw-qr-camera-status','Computer QR detected. Signing in and syncing your wallet…');window.xwApproveQr();return;}}
       scanFrame=requestAnimationFrame(tick);
     }
     scanFrame=requestAnimationFrame(tick);
@@ -6375,7 +6375,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       $('xw-qr-password').value='';
       $('xw-qr-password-step').style.display='none';
       $('xw-qr-approval-prompt').style.display='none';
-      setStatus('xw-qr-camera-status','QR scan successful. Your computer is connecting and syncing wallet data.');
+      setStatus('xw-qr-camera-status','QR scan successful. Computer approved; wallet account synchronization is starting.');
       setTimeout(close,1800);
     }catch(e){
       var reason=e.message||'Authorization failed.';
@@ -6435,7 +6435,26 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
 })();
 </script>
 
-</body>
+<style id="xw-v104-requested-header-outline-fix">
+#custom-header-user .header-trigger,
+#custom-header-user.menu-open .header-trigger,
+#custom-header-user .header-trigger:focus,
+#custom-header-user .header-trigger:focus-visible,
+#custom-header-user.menu-open .header-trigger:focus,
+#custom-header-user.menu-open .header-trigger:focus-visible{
+  background:transparent!important;
+  border:0!important;
+  border-color:transparent!important;
+  outline:0!important;
+  box-shadow:none!important;
+}
+#custom-header-user.menu-open .vip-badge,
+#custom-header-user .vip-badge{
+  border:0!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+</style></body>
 </html>
 
 <style id="strikingly-full-inject">
