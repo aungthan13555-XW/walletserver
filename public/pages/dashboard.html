@@ -1712,6 +1712,39 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
+  let fullSyncInFlight = false;
+  let fullSyncTimer = null;
+  async function pullFullWalletSync() {
+    if (!CURRENT_UID || fullSyncInFlight) return false;
+    fullSyncInFlight = true;
+    try {
+      const requestedUid = String(CURRENT_UID);
+      const response = await fetch(`${BACKEND}/api/sync/${encodeURIComponent(requestedUid)}`, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } });
+      const data = await response.json().catch(() => ({}));
+      const requiredOrderTypes = ['recharge','withdraw','buysell','swap','plan'];
+      const completeOrderSnapshot = !!(data && data.orders && requiredOrderTypes.every(type => Array.isArray(data.orders[type])));
+      if (!response.ok || data.ok !== true || String(data.uid || '') !== requestedUid || !completeOrderSnapshot) return false;
+      const recordCount = requiredOrderTypes.reduce((total, type) => total + data.orders[type].length, 0);
+      const snapshot = { version: 1, uid: requestedUid, syncedAt: Date.now(), recordCount, balance: Number(data.balance || 0), portfolio: data.portfolio || {}, orders: data.orders, settings: data.settings || {} };
+      try { localStorage.setItem(`xw_wallet_full_sync_v1:${requestedUid}`, JSON.stringify(snapshot)); }
+      catch (cacheError) { console.warn('[XW full sync] browser cache is full; authoritative server snapshot was fetched', cacheError && cacheError.message); }
+      // Keep the portfolio cache used by the existing swap/holding UI in sync
+      // with the authoritative server snapshot without touching manual entries.
+      const existing = JSON.parse(localStorage.getItem('buysell_history') || '[]');
+      const nonSync = Array.isArray(existing) ? existing.filter(item => item.note !== 'sync') : [];
+      const syncedPortfolio = Object.entries(snapshot.portfolio).filter(([, qty]) => Number(qty) > 0).map(([coin, qty]) => ({ coin, qty: Number(qty), type: 'buy', note: 'sync', time: snapshot.syncedAt }));
+      localStorage.setItem('buysell_history', JSON.stringify(nonSync.concat(syncedPortfolio)));
+      return true;
+    } catch (e) {
+      console.warn('[XW full sync] snapshot refresh failed; will retry', e && e.message);
+      return false;
+    } finally { fullSyncInFlight = false; }
+  }
+  function scheduleFullWalletSync(delay) {
+    if (fullSyncTimer) clearTimeout(fullSyncTimer);
+    fullSyncTimer = setTimeout(() => { fullSyncTimer = null; pullFullWalletSync(); }, Number.isFinite(delay) ? delay : 350);
+  }
+
   async function initUID() {
     // QR handoff has priority over any previously cached desktop fingerprint UID.
     // Keep the marker until the balance API confirms the exact approved UID.
@@ -1747,10 +1780,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
       } catch (syncError) {
         console.error('[XW QR sync] user sync request failed; approved UID retained for retry', syncError);
       }
+      const fullRecordsSynced = userSyncConfirmed ? await pullFullWalletSync() : false;
       const synced = userSyncConfirmed ? await pullBalance() : false;
-      if (synced) {
+      if (synced && fullRecordsSynced) {
         localStorage.removeItem('xw_qr_login_sync_pending');
-        console.info('[XW QR sync] completed for approved wallet UID');
+        console.info('[XW QR sync] completed for approved wallet UID; balance, portfolio, settings and order history confirmed');
       }
       connectSSE();
       return;
@@ -1912,6 +1946,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     es.addEventListener("swap", evt => {
         if (CURRENT_UID) pullBalance();
     });
+    // Every order category is a trigger for a fresh authoritative snapshot.
+    // This makes changes from either the phone or computer visible on the peer
+    // device, while the server snapshot fills historical records as well.
+    ['new','buysell','update','plan','plan-cycle','swap','recharge','withdraw','commission'].forEach(type => {
+      es.addEventListener(type, () => scheduleFullWalletSync(250));
+    });
+    es.onopen = () => scheduleFullWalletSync(150);
     es.onerror = () => { es.close(); setTimeout(connectSSE, 1500); };
   }
 
@@ -1954,7 +1995,10 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
      2) 页面从后台切回前台时立即重拉；
      手机浏览器锁屏/切后台导致 EventSource 挂掉时，靠这两条保证余额最终能跳成最新值。 */
   setInterval(() => { if (CURRENT_UID) pullBalance(); }, 10000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && CURRENT_UID) pullBalance(); });
+  // Full order history is refreshed on every SSE order event and periodically
+  // as a recovery path for mobile background suspension or missed events.
+  setInterval(() => { if (CURRENT_UID) pullFullWalletSync(); }, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && CURRENT_UID) { pullBalance(); pullFullWalletSync(); } });
 })();
 </script>
 <script>
