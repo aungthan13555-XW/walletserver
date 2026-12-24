@@ -6455,6 +6455,24 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
 })();
 </script>
 
+
+<style id="xw-header-overflow-safe-v1">
+/* Keep the brand and account controls fully visible; navigation scrolls inside its own lane. */
+#xw-app-topbar{overflow:visible!important;min-width:0!important;}
+.xw-brand{flex:0 0 auto!important;min-width:max-content!important;position:relative!important;z-index:2!important;}
+.xw-desktop-links{flex:1 1 auto!important;min-width:0!important;max-width:calc(100vw - 500px)!important;margin:0 238px 0 12px!important;overflow-x:auto!important;overflow-y:visible!important;scrollbar-width:none!important;}
+.xw-desktop-links button,.xw-desktop-links a{flex:0 0 auto!important;white-space:nowrap!important;}
+#custom-header-user{width:max-content!important;max-width:min(220px,28vw)!important;right:14px!important;overflow:visible!important;z-index:1000001!important;}
+#custom-header-user .header-trigger{min-width:max-content!important;overflow:visible!important;}
+#custom-header-user .header-avatar-circle{flex:0 0 34px!important;object-fit:cover!important;}
+#custom-header-user #header-nickname-text,#custom-header-user .vip-badge{flex:0 0 auto!important;white-space:nowrap!important;}
+@media(max-width:1100px) and (min-width:851px){
+ .xw-desktop-links{max-width:calc(100vw - 430px)!important;margin-right:220px!important;gap:0!important;}
+ .xw-desktop-links button,.xw-desktop-links a{padding-left:5px!important;padding-right:5px!important;font-size:11px!important;}
+}
+@media(max-width:850px){.xw-desktop-links{display:none!important}#custom-header-user{max-width:calc(100vw - 130px)!important;right:10px!important}}
+</style>
+
 </body>
 </html>
 
