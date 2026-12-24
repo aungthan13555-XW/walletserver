@@ -1413,7 +1413,33 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 #addressModal .addr-text{background:rgba(7,20,39,.82)!important;border:1px solid rgba(47,158,220,.6)!important;border-radius:14px!important;color:#a9dfff!important;font-size:13px!important;font-weight:600!important;line-height:1.55!important;padding:13px 10px!important}
 #addressModal .close-btn{width:100%!important;font-size:16px!important;font-weight:800!important;padding:14px!important}
 @media(max-width:560px){#addressModal .modal-content{padding:24px 16px!important}#addressModal #modalCoinName{font-size:24px!important}#addressModal .addr-text{font-size:12px!important}}
-</style></head><body><div id="wallet-widget">
+</style><style id="xw-detail-action-chart-theme-final">
+/* Keep the coin-detail actions and K-line panel on the same palette as the
+   main X-WALLET shortcut buttons and application canvas. */
+#detailPage .action-group .action-btn .btn-icon {
+  background: linear-gradient(145deg, #1b304c 0%, #14243c 100%) !important;
+  border: 1px solid rgba(76, 157, 220, .22) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .16) !important;
+  color: #eaf3ff !important;
+}
+#detailPage .action-group .action-btn:hover .btn-icon,
+#detailPage .action-group .action-btn:focus-visible .btn-icon {
+  background: linear-gradient(145deg, #243f60 0%, #192d49 100%) !important;
+  border-color: rgba(65, 169, 235, .48) !important;
+}
+#detailPage .chart-box {
+  background: #080f20 !important;
+  border: 1px solid rgba(76, 157, 220, .22) !important;
+  box-shadow: none !important;
+}
+#detailPage .chart-controls,
+#detailPage .chart-controls > div,
+#detailPage #chartCanvas,
+#detailPage #chartCanvas canvas {
+  background: #080f20 !important;
+}
+</style>
+</head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
