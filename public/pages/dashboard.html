@@ -1417,8 +1417,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 /* Keep the coin-detail actions and K-line panel on the same palette as the
    main X-WALLET shortcut buttons and application canvas. */
 #detailPage .action-group .action-btn .btn-icon {
-  background: linear-gradient(135deg, #1A2B3F 0%, #243A5C 100%) !important;
-  border: 1px solid rgba(76, 157, 220, .28) !important;
+  background: linear-gradient(145deg, #1b304c 0%, #14243c 100%) !important;
+  border: 1px solid rgba(76, 157, 220, .22) !important;
   box-shadow: 0 3px 10px rgba(0, 0, 0, .16) !important;
   color: #eaf3ff !important;
 }
@@ -2680,7 +2680,7 @@ function initChart() {
     const container = document.getElementById('chartCanvas');
     container.innerHTML = "";
     chart = LightweightCharts.createChart(container, {
-        layout: { background: { color: '#080f20' }, textColor: '#DDD' },
+        layout: { background: { color: 'transparent' }, textColor: '#DDD' },
         grid: { vertLines: { color: 'rgba(255,255,255,0.05)' }, horzLines: { color: 'rgba(255,255,255,0.05)' } },
         localization: { locale: 'en-US', dateFormat: 'yyyy-MM-dd' },
         timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
