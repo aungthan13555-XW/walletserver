@@ -456,37 +456,6 @@ async function loadLoanRecords() {
 
 document.getElementById('loanRecordToggle').addEventListener('click', loadLoanRecords);
 </script>
-
-<script id="xw-loan-cross-device-live-sync">
-(function(){
-  var es=null, activeUid='';
-  async function attach(){
-    try {
-      if (typeof resolveUserId === 'function') await resolveUserId();
-      var uid=String(USERID || localStorage.getItem('nexbit_uid') || '').trim();
-      if(!uid || typeof EventSource==='undefined' || uid===activeUid) return;
-      activeUid=uid;
-      if(es)try{es.close();}catch(e){}
-      es=new EventSource('/wallet/'+encodeURIComponent(uid)+'/sse');
-      function refresh(e){
-        try{
-          var d=JSON.parse(e.data||'{}');
-          if(d.order && String(d.order.userId||d.order.user||'')!==uid)return;
-          var box=document.getElementById('loanRecordsContainer');
-          if(box && box.style.display==='block' && typeof loadLoanRecords==='function') loadLoanRecords();
-        }catch(e){}
-      }
-      es.addEventListener('new',function(e){try{var d=JSON.parse(e.data||'{}');if(d.typeName==='loans'||(d.order&&d.order.type==='loan'))refresh(e);}catch(err){}});
-      es.addEventListener('update',function(e){try{var d=JSON.parse(e.data||'{}');if(d.typeName==='loans'||(d.order&&d.order.type==='loan'))refresh(e);}catch(err){}});
-      es.onerror=function(){};
-    }catch(e){}
-  }
-  var timer=setInterval(attach,1200);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){attach();var box=document.getElementById('loanRecordsContainer');if(box&&box.style.display==='block'&&typeof loadLoanRecords==='function')loadLoanRecords();}});
-  window.addEventListener('beforeunload',function(){clearInterval(timer);if(es)try{es.close();}catch(e){}});
-})();
-</script>
-
 <script id="xw-v95-native-language-bridge">
 (function(){
 var DICT={"fr": {"Home": "Accueil", "Wallet": "Portefeuille", "Market": "Marché", "Deposit": "Dépôt", "Withdraw": "Retirer", "Trade": "Échange", "Plan": "Forfait", "Swap": "Échanger", "Loan": "Prêt", "FAQ": "FAQ", "Buy Crypto": "Acheter des cryptomonnaies", "Buy Any Token on 30+ Chains": "Achetez des jetons sur plus de 30 blockchains", "Featured Pools": "Pools en vedette", "All Networks": "Tous les réseaux", "Market Cap": "Capitalisation boursière", "Total Balance": "Solde total", "Price Alerts": "Alertes de prix", "Add Alert": "Ajouter une alerte", "Back": "Retour", "Cancel": "Annuler", "Save": "Enregistrer", "Submit": "Soumettre", "Confirm": "Confirmer", "Search": "Rechercher", "Loading...": "Chargement...", "No data available": "Aucune donnée disponible", "Amount": "Montant", "Price": "Prix", "Balance": "Solde", "Available": "Disponible", "History": "Historique", "Buy": "Acheter", "Sell": "Vendre", "Order Book": "Carnet d’ordres", "Market Trades": "Transactions du marché", "24h Change": "Variation 24 h", "Volume": "Volume", "Network": "Réseau", "Select Network": "Sélectionner le réseau", "Connect Wallet": "Connecter le portefeuille", "Copy": "Copier", "Copied": "Copié", "Refresh": "Actualiser", "Trade History": "Historique des transactions", "Open Orders": "Ordres ouverts", "My Assets": "Mes actifs"}, "ko": {"Home": "홈", "Wallet": "지갑", "Market": "마켓", "Deposit": "입금", "Withdraw": "출금", "Trade": "거래", "Plan": "플랜", "Swap": "스왑", "Loan": "대출", "FAQ": "자주 묻는 질문", "Buy Crypto": "암호화폐 구매", "Buy Any Token on 30+ Chains": "30개 이상의 체인에서 토큰 구매", "Featured Pools": "추천 풀", "All Networks": "전체 네트워크", "Market Cap": "시가총액", "Total Balance": "총 잔액", "Price Alerts": "가격 알림", "Add Alert": "알림 추가", "Back": "뒤로", "Cancel": "취소", "Save": "저장", "Submit": "제출", "Confirm": "확인", "Search": "검색", "Loading...": "로딩 중...", "No data available": "데이터가 없습니다", "Amount": "금액", "Price": "가격", "Balance": "잔액", "Available": "사용 가능", "History": "기록", "Buy": "매수", "Sell": "매도", "Order Book": "호가창", "Market Trades": "시장 거래", "24h Change": "24시간 변동", "Volume": "거래량", "Network": "네트워크", "Select Network": "네트워크 선택", "Connect Wallet": "지갑 연결", "Copy": "복사", "Copied": "복사됨", "Refresh": "새로고침", "Trade History": "거래 내역", "Open Orders": "미체결 주문", "My Assets": "내 자산"}, "it": {"Home": "Home", "Wallet": "Portafoglio", "Market": "Mercato", "Deposit": "Deposito", "Withdraw": "Prelievo", "Trade": "Trading", "Plan": "Piano", "Swap": "Scambia", "Loan": "Prestito", "FAQ": "FAQ", "Buy Crypto": "Acquista criptovalute", "Buy Any Token on 30+ Chains": "Acquista token su oltre 30 blockchain", "Featured Pools": "Pool in evidenza", "All Networks": "Tutte le reti", "Market Cap": "Capitalizzazione di mercato", "Total Balance": "Saldo totale", "Price Alerts": "Avvisi di prezzo", "Add Alert": "Aggiungi avviso", "Back": "Indietro", "Cancel": "Annulla", "Save": "Salva", "Submit": "Invia", "Confirm": "Conferma", "Search": "Cerca", "Loading...": "Caricamento...", "No data available": "Nessun dato disponibile", "Amount": "Importo", "Price": "Prezzo", "Balance": "Saldo", "Available": "Disponibile", "History": "Cronologia", "Buy": "Acquista", "Sell": "Vendi", "Order Book": "Libro ordini", "Market Trades": "Scambi di mercato", "24h Change": "Variazione 24h", "Volume": "Volume", "Network": "Rete", "Select Network": "Seleziona rete", "Connect Wallet": "Collega portafoglio", "Copy": "Copia", "Copied": "Copiato", "Refresh": "Aggiorna", "Trade History": "Cronologia trading", "Open Orders": "Ordini aperti", "My Assets": "I miei asset"}};
@@ -501,5 +470,4 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
-</script>
 </body></html>

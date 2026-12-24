@@ -619,17 +619,10 @@ app.post('/api/users/sync', async (req, res) => {
   try {
     const { userid, userId, invitedBy } = req.body;
     const uid = userid || userId;
-    if(!uid) return res.status(400).json({ ok:false, message:'no uid' });
-    if(!db) {
-      if (req.body && req.body.qrLogin === true) return res.status(503).json({ ok:false, error:'firebase-database-unavailable', uid, userExists:false });
-      return res.json({ ok:true, message:'no-db' });
-    }
+    if(!uid) return res.json({ ok:false, message:'no uid' });
+    if(!db) return res.json({ ok:true, message:'no-db' });
 
     const userRef = db.ref('users/' + uid);
-    const initialUserSnap = await userRef.once('value');
-    if (req.body && req.body.qrLogin === true && !initialUserSnap.exists()) {
-      return res.status(404).json({ ok:false, error:'qr-approved-user-not-found-in-business-database', uid, userExists:false });
-    }
     const createdSnap = await userRef.child('created').once('value');
     const createdVal = createdSnap.exists() ? createdSnap.val() : null;
     const created = (createdVal !== null && createdVal !== undefined) ? createdVal : now();
@@ -699,7 +692,7 @@ if (
     );
 }
 
-    return res.json({ ok:true, uid, userExists:true });
+    return res.json({ ok:true });
   } catch(e){
     console.error('users sync error', e);
     return res.json({ ok:false });
@@ -1295,135 +1288,6 @@ app.post('/api/orders/sync', async (req, res) => {
   }
 });
 
-// PLAN history is stored centrally so every phone/desktop session for the same
-// UID reads the same records. Legacy local-only records are imported idempotently.
-app.get('/api/plan/orders', async (req, res) => {
-  try {
-    const uid = String(req.query.userId || req.headers['x-user-id'] || '').trim();
-    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
-    if (!db) return res.status(503).json({ ok:false, error:'database-unavailable' });
-    const userSnap = await db.ref(`users/${uid}`).once('value');
-    if (!userSnap.exists()) return res.status(404).json({ ok:false, error:'user-not-found' });
-    const [snap, legacySnap] = await Promise.all([
-      db.ref('orders/plan').once('value'),
-      db.ref(`users/${uid}/planHistoryLegacy`).once('value')
-    ]);
-    const raw = snap.val() || {};
-    const canonical = (Array.isArray(raw) ? raw : Object.values(raw))
-      .filter(o => o && String(o.userId || o.uid || '') === uid);
-    const legacyRaw = legacySnap.val() || {};
-    const legacy = (Array.isArray(legacyRaw) ? legacyRaw : Object.values(legacyRaw))
-      .filter(o => o && String(o.userId || o.uid || '') === uid);
-    const byId = new Map();
-    canonical.forEach(o => { if (o.orderId) byId.set(String(o.orderId), o); });
-    legacy.forEach(o => { if (o.orderId && !byId.has(String(o.orderId))) byId.set(String(o.orderId), o); });
-    const orders = Array.from(byId.values())
-      .sort((a,b) => Number(b.timestamp || b.createdAt || 0) - Number(a.timestamp || a.createdAt || 0));
-    return res.json({ ok:true, uid, cycleStartedAt:Number((userSnap.val() || {}).planCycleStartedAt || 0), orders });
-  } catch (e) {
-    console.error('/api/plan/orders error', e);
-    return res.status(500).json({ ok:false, error:'plan-orders-read-failed' });
-  }
-});
-
-app.post('/api/plan/orders/sync', async (req, res) => {
-  try {
-    const uid = String(req.body.userId || req.body.userid || '').trim();
-    const incoming = Array.isArray(req.body.orders) ? req.body.orders : [];
-    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
-    if (!db) return res.status(503).json({ ok:false, error:'database-unavailable' });
-    if (incoming.length > 500) return res.status(413).json({ ok:false, error:'too-many-orders' });
-    const userSnap = await db.ref(`users/${uid}`).once('value');
-    if (!userSnap.exists()) return res.status(404).json({ ok:false, error:'user-not-found' });
-
-    let imported = 0;
-    for (const item of incoming) {
-      if (!item || typeof item !== 'object') continue;
-      const orderId = String(item.orderId || '').trim();
-      if (!orderId || orderId.length > 160 || /[.#$\[\]\/]/.test(orderId)) continue;
-      const amount = Number(item.amount || 0);
-      if (!Number.isFinite(amount) || amount <= 0) continue;
-      const timestamp = Number(item.timestamp || item.startTime || item.createdAt || Date.parse(item.time || '') || Date.now());
-      const days = Math.max(1, Number(item.days) || 1);
-      const clean = {
-        userId: uid,
-        orderId,
-        amount,
-        currency: String(item.currency || item.coin || 'USDT').slice(0,16),
-        plan: String(item.plan || item.planName || 'Plan').slice(0,80),
-        planName: String(item.planName || item.plan || 'Plan').slice(0,80),
-        planId: Number(item.planId) || null,
-        rateMin: Number(item.rateMin) || 0,
-        rateMax: Number(item.rateMax) || 0,
-        days,
-        status: String(item.status || 'success').slice(0,24),
-        timestamp: Number.isFinite(timestamp) ? timestamp : Date.now(),
-        createdAt: Number(item.createdAt || timestamp) || Date.now(),
-        startTime: Number(item.startTime || timestamp) || Date.now(),
-        endTime: Number(item.endTime || (timestamp + days * 86400000)) || (Date.now() + days * 86400000),
-        legacyImported: true
-      };
-      // Never import browser-supplied legacy records into orders/plan: that
-      // collection drives real settlement. Keep migrated history display-only.
-      const canonicalSnap = await db.ref(`orders/plan/${orderId}`).once('value');
-      const canonicalOrder = canonicalSnap.val() || null;
-      if (canonicalOrder && String(canonicalOrder.userId || canonicalOrder.uid || '') === uid) continue;
-      clean.settlementEligible = false;
-      clean.legacyImported = true;
-      const result = await db.ref(`users/${uid}/planHistoryLegacy/${orderId}`).transaction(current => {
-        if (current) return;
-        return clean;
-      });
-      if (result.committed) {
-        imported++;
-        broadcastSSE({ type:'plan', userId:uid, order:clean });
-      }
-    }
-    const [snap, legacySnap] = await Promise.all([
-      db.ref('orders/plan').once('value'),
-      db.ref(`users/${uid}/planHistoryLegacy`).once('value')
-    ]);
-    const raw = snap.val() || {};
-    const canonical = (Array.isArray(raw) ? raw : Object.values(raw))
-      .filter(o => o && String(o.userId || o.uid || '') === uid);
-    const legacyRaw = legacySnap.val() || {};
-    const legacy = (Array.isArray(legacyRaw) ? legacyRaw : Object.values(legacyRaw))
-      .filter(o => o && String(o.userId || o.uid || '') === uid);
-    const byId = new Map();
-    canonical.forEach(o => { if (o.orderId) byId.set(String(o.orderId), o); });
-    legacy.forEach(o => { if (o.orderId && !byId.has(String(o.orderId))) byId.set(String(o.orderId), o); });
-    const orders = Array.from(byId.values())
-      .sort((a,b) => Number(b.timestamp || b.createdAt || 0) - Number(a.timestamp || a.createdAt || 0));
-    return res.json({ ok:true, uid, imported, cycleStartedAt:Number((userSnap.val() || {}).planCycleStartedAt || 0), orders });
-  } catch (e) {
-    console.error('/api/plan/orders/sync error', e);
-    return res.status(500).json({ ok:false, error:'plan-orders-sync-failed' });
-  }
-});
-
-// Keep the PLAN purchase-limit cycle consistent across devices.
-app.post('/api/plan/cycle/reset', async (req, res) => {
-  try {
-    const uid = String(req.body.userId || req.body.userid || '').trim();
-    const requestedAt = Number(req.body.resetAt || Date.now());
-    if (!isSafeUid(uid) || !Number.isFinite(requestedAt) || requestedAt <= 0) {
-      return res.status(400).json({ ok:false, error:'invalid-cycle-reset' });
-    }
-    if (!db) return res.status(503).json({ ok:false, error:'database-unavailable' });
-    const userRef = db.ref(`users/${uid}`);
-    const userSnap = await userRef.once('value');
-    if (!userSnap.exists()) return res.status(404).json({ ok:false, error:'user-not-found' });
-    const cycleRef = userRef.child('planCycleStartedAt');
-    const tx = await cycleRef.transaction(current => Math.max(Number(current || 0), requestedAt));
-    const cycleStartedAt = Number(tx.snapshot && tx.snapshot.val() || requestedAt);
-    broadcastSSE({ type:'plan-cycle', userId:uid, cycleStartedAt });
-    return res.json({ ok:true, uid, cycleStartedAt });
-  } catch (e) {
-    console.error('/api/plan/cycle/reset error', e);
-    return res.status(500).json({ ok:false, error:'plan-cycle-reset-failed' });
-  }
-});
-
 // Swap 订单保存接口
 app.post('/api/order/swap', async (req, res) => {
   try {
@@ -1503,14 +1367,13 @@ app.get('/api/user/orders', async (req, res) => {
 
     const match = (o) => o && (String(o.userId) === String(uid) || String(o.user) === String(uid));
 
-    const [rechargeSnap, withdrawSnap, buysellSnap, loansSnap, swapSnap, planSnap] =
+    const [rechargeSnap, withdrawSnap, buysellSnap, loansSnap, swapSnap] =
       await Promise.all([
         db.ref('orders/recharge').once('value'),
         db.ref('orders/withdraw').once('value'),
         db.ref('orders/buysell').once('value'),
         db.ref('orders/loans').once('value'),
-        db.ref('orders/swap').once('value'),
-        db.ref('orders/plan').once('value')
+        db.ref('orders/swap').once('value')
       ]);
 
     const toList = (snap) => {
@@ -1532,8 +1395,7 @@ app.get('/api/user/orders', async (req, res) => {
       withdraw: sortDesc(toList(withdrawSnap)),
       buysell:  sortDesc(toList(buysellSnap)),
       loans:    sortDesc(toList(loansSnap)),
-      swap:     sortDesc(toList(swapSnap)),
-      plan:     sortDesc(toList(planSnap))
+      swap:     sortDesc(toList(swapSnap))
     });
   } catch (e) {
     console.error('/api/user/orders error', e);
@@ -1887,86 +1749,89 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
 --------------------------------------------------------- */
 app.post('/wallet/:uid/deduct', async (req, res) => {
   try {
-    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
+    if (!db) return res.json({ ok:false, error:'no-db' });
+
     const uid = String(req.params.uid || '').trim();
     const amount = Number(req.body.amount || 0);
-    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
-    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok:false, error:'invalid amount' });
-    const requestedOrderId = String(req.body.orderId || '').trim() || genOrderId('PLAN');
-    if (requestedOrderId.length > 160 || /[.#$\[\]\/]/.test(requestedOrderId)) {
-      return res.status(400).json({ ok:false, error:'invalid orderId' });
-    }
+
+    if (!isSafeUid(uid))
+      return res.status(400).json({ ok:false, error:'invalid uid' });
+
+    if (amount <= 0)
+      return res.status(400).json({ ok:false, error:'invalid amount' });
+
     await ensureUserExists(uid);
-    const planTimestamp = now();
-    const planDays = Math.max(1, Number(req.body.days) || 1);
-    const planOrder = {
-      userId: uid, orderId: requestedOrderId, amount,
-      currency: String(req.body.currency || 'USDT'),
-      plan: String(req.body.plan || 'Plan'), planName: String(req.body.plan || 'Plan'),
-      planId: Number(req.body.planId) || null,
-      rateMin: Number(req.body.rateMin) || 0, rateMax: Number(req.body.rateMax) || 0,
-      days: planDays, status: 'success', timestamp: planTimestamp,
-      createdAt: planTimestamp, startTime: planTimestamp,
-      endTime: planTimestamp + planDays * 86400000
-    };
+
     const userRef = db.ref(`users/${uid}`);
-    // Balance and request marker are committed together. Replaying the same
-    // orderId can never deduct twice, even if the first HTTP response was lost.
-    const tx = await userRef.transaction(current => {
-      if (!current) return;
-      const next = Object.assign({}, current);
-      const requests = (next.planDeductRequests && typeof next.planDeductRequests === 'object')
-        ? next.planDeductRequests : {};
-      if (requests[requestedOrderId]) return;
-      const balance = safeNumber(next.balance, 0);
-      if (balance < amount) return;
-      const balanceAfter = Number((balance - amount).toFixed(8));
-      next.balance = balanceAfter;
-      next.lastUpdate = planTimestamp;
-      next.planDeductRequests = Object.assign({}, requests, {
-        [requestedOrderId]: { amount, balance: balanceAfter, order: planOrder, createdAt: planTimestamp }
+    const snap = await userRef.once('value');
+    const curBal = snap.exists()
+      ? safeNumber(snap.val().balance, 0)
+      : 0;
+
+    if (curBal < amount) {
+      return res.status(400).json({ ok:false, error:'Insufficient balance' });
+    }
+
+    const newBal = curBal - amount;
+
+    await userRef.update({
+      balance: newBal,
+      lastUpdate: now()
+    });
+
+    // 🔔 推送钱包余额（前端 SSE 立刻生效）
+    try {
+      broadcastSSE({
+        type: 'balance',
+        userId: uid,
+        balance: newBal,
+        source: 'plan_deduct'
       });
-      return next;
-    }, undefined, false);
-    const committedUser = (tx.snapshot && tx.snapshot.val()) || (await userRef.once('value')).val() || {};
-    const savedRequest = committedUser.planDeductRequests && committedUser.planDeductRequests[requestedOrderId];
-    if (!savedRequest) {
-      const currentBalance = safeNumber(committedUser.balance, 0);
-      if (currentBalance < amount) return res.status(400).json({ ok:false, error:'Insufficient balance' });
-      return res.status(409).json({ ok:false, error:'order-deduction-conflict' });
-    }
-    if (Number(savedRequest.amount) !== amount) {
-      return res.status(409).json({ ok:false, error:'order-id-already-used' });
-    }
-    const savedOrder = savedRequest.order || planOrder;
-    const orderRef = db.ref(`orders/plan/${requestedOrderId}`);
-    const orderTx = await orderRef.transaction(current => {
-      if (current) {
-        if (String(current.userId || current.uid || '') !== uid) return;
-        return;
-      }
-      return savedOrder;
-    }, undefined, false);
-    const finalOrder = (orderTx.snapshot && orderTx.snapshot.val()) || (await orderRef.once('value')).val();
-    if (!finalOrder || String(finalOrder.userId || finalOrder.uid || '') !== uid) {
-      return res.status(409).json({ ok:false, error:'order-id-conflict' });
-    }
-    const balanceAfter = Number(savedRequest.balance);
-    try { broadcastSSE({ type:'balance', userId:uid, balance:balanceAfter, source:'plan_deduct' }); } catch(e) {}
-    try { broadcastSSE({ type:'plan', userId:uid, order:finalOrder }); } catch(e) {}
-    // Telegram is non-critical for the wallet transaction; never make the
-    // customer wait for an external notification provider to finish.
-    if (tx.committed) {
-      Promise.resolve().then(() => sendPlanOrderToTelegram(finalOrder))
-        .catch(e => console.error('PLAN Telegram notify failed:', e && e.message));
-    }
-    return res.json({ ok:true, balance:balanceAfter, orderId:requestedOrderId, duplicate:!tx.committed });
+    } catch(e){}
+    // ✅ 保存 PLAN 订单
+const planOrder = {
+  userId: uid,
+  orderId: genOrderId('PLAN'),
+  amount: Number(amount),
+  currency: req.body.currency || 'USDT',
+
+  // ✅ 必须补齐
+  plan: req.body.plan,
+  rateMin: Number(req.body.rateMin),
+  rateMax: Number(req.body.rateMax),
+  days: Number(req.body.days),
+
+  timestamp: now()
+};
+
+// 写入数据库（可选但推荐）
+if (db) {
+  await db.ref(`orders/plan/${planOrder.orderId}`).set(planOrder);
+}
+
+// 🔔 发送 Telegram 通知
+try {
+  await sendPlanOrderToTelegram(planOrder);
+} catch (e) {
+  console.error('PLAN Telegram notify failed:', e.message);
+}
+
+// ✅ SSE 广播 PLAN 新订单（手机/电脑实时同步）
+try {
+  broadcastSSE({
+    type: 'plan',
+    userId: uid,
+    order: planOrder
+  });
+} catch(e) {}
+
+return res.json({ ok:true, balance: newBal });
+
   } catch (e) {
     console.error('/wallet/:uid/deduct error', e);
-    return res.status(500).json({ ok:false, error:e.message });
+    return res.status(500).json({ ok:false, error: e.message });
   }
 });
-
 app.post('/api/referral/commission', async (req,res)=>{
 
   try{

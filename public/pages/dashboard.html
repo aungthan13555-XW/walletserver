@@ -1413,33 +1413,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 #addressModal .addr-text{background:rgba(7,20,39,.82)!important;border:1px solid rgba(47,158,220,.6)!important;border-radius:14px!important;color:#a9dfff!important;font-size:13px!important;font-weight:600!important;line-height:1.55!important;padding:13px 10px!important}
 #addressModal .close-btn{width:100%!important;font-size:16px!important;font-weight:800!important;padding:14px!important}
 @media(max-width:560px){#addressModal .modal-content{padding:24px 16px!important}#addressModal #modalCoinName{font-size:24px!important}#addressModal .addr-text{font-size:12px!important}}
-</style><style id="xw-detail-action-chart-theme-final">
-/* Keep the coin-detail actions and K-line panel on the same palette as the
-   main X-WALLET shortcut buttons and application canvas. */
-#detailPage .action-group .action-btn .btn-icon {
-  background: linear-gradient(135deg, #1A2B3F 0%, #243A5C 100%) !important;
-  border: 1px solid rgba(76, 157, 220, .28) !important;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, .16) !important;
-  color: #eaf3ff !important;
-}
-#detailPage .action-group .action-btn:hover .btn-icon,
-#detailPage .action-group .action-btn:focus-visible .btn-icon {
-  background: linear-gradient(145deg, #243f60 0%, #192d49 100%) !important;
-  border-color: rgba(65, 169, 235, .48) !important;
-}
-#detailPage .chart-box {
-  background: #080f20 !important;
-  border: 1px solid rgba(76, 157, 220, .22) !important;
-  box-shadow: none !important;
-}
-#detailPage .chart-controls,
-#detailPage .chart-controls > div,
-#detailPage #chartCanvas,
-#detailPage #chartCanvas canvas {
-  background: #080f20 !important;
-}
-</style>
-</head><body><div id="wallet-widget">
+</style></head><body><div id="wallet-widget">
 <!-- 📢 公告栏：居中对齐 -->
 <div class="notice-wrapper">
 <div class="notice-bar">
@@ -2680,141 +2654,42 @@ function initChart() {
     const container = document.getElementById('chartCanvas');
     container.innerHTML = "";
     chart = LightweightCharts.createChart(container, {
-        layout: { background: { color: '#080f20' }, textColor: '#DDD' },
+        layout: { background: { color: 'transparent' }, textColor: '#DDD' },
         grid: { vertLines: { color: 'rgba(255,255,255,0.05)' }, horzLines: { color: 'rgba(255,255,255,0.05)' } },
         localization: { locale: 'en-US', dateFormat: 'yyyy-MM-dd' },
         timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
     });
-    candleSeries = chart.addCandlestickSeries({
-        upColor: '#0ecb81',
-        downColor: '#f6465d',
-        borderUpColor: '#0ecb81',
-        borderDownColor: '#f6465d',
-        wickUpColor: '#0ecb81',
-        wickDownColor: '#f6465d',
-        priceLineVisible: true,
-        priceLineColor: '#8b93a7',
-        priceLineStyle: 2,
-        priceLineWidth: 1
-    });
+    candleSeries = chart.addCandlestickSeries({ upColor: '#0ecb81', downColor: '#f6465d' });
 }
 
 async function loadHistory() {
-    if (!chart || !candleSeries) {
-        console.warn('[wallet-chart] Chart is not initialized yet.');
-        return;
-    }
+    const res = await fetch(`https://api.binance.us/api/v3/klines?symbol=${currentSym}&interval=${currentInt}&limit=300`);
+    const data = await res.json();
+    
+    candleSeries.setData(data.map(d => ({ 
+        time: d[0] / 1000, 
+        open: +d[1], 
+        high: +d[2], 
+        low: +d[3], 
+        close: +d[4] 
+    })));
 
-    const endpoints = [
-        `https://api.binance.us/api/v3/klines?symbol=${currentSym}&interval=${currentInt}&limit=300`,
-        `https://api.binance.com/api/v3/klines?symbol=${currentSym}&interval=${currentInt}&limit=300`
-    ];
-    let data = null;
-    let lastError = null;
+    if(ws) ws.close();
 
-    for (const endpoint of endpoints) {
-        try {
-            const res = await fetch(endpoint, { cache: 'no-store' });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const result = await res.json();
-            if (!Array.isArray(result) || !result.length) {
-                throw new Error('No historical candle data returned');
-            }
-            data = result;
-            break;
-        } catch (error) {
-            lastError = error;
-            console.warn('[wallet-chart] Historical data endpoint failed:', error.message);
-        }
-    }
-
-    if (!data) {
-        console.error('[wallet-chart] Unable to load historical candles:', lastError);
-        return;
-    }
-
-    const candles = data.map(d => ({
-        time: Number(d[0]) / 1000,
-        open: Number(d[1]),
-        high: Number(d[2]),
-        low: Number(d[3]),
-        close: Number(d[4])
-    })).filter(c =>
-        Number.isFinite(c.time) &&
-        Number.isFinite(c.open) &&
-        Number.isFinite(c.high) &&
-        Number.isFinite(c.low) &&
-        Number.isFinite(c.close)
-    );
-
-    if (!candles.length) {
-        console.error('[wallet-chart] Historical response contained no valid candles.');
-        return;
-    }
-
-    candleSeries.setData(candles);
-    chart.timeScale().fitContent();
-
-    // The detail page is shown inside the wallet iframe; recalculate dimensions
-    // after it becomes visible so the candlesticks are not rendered into a 0px area.
-    requestAnimationFrame(() => {
-        const container = document.getElementById('chartCanvas');
-        if (container && container.clientWidth > 0 && container.clientHeight > 0) {
-            chart.applyOptions({
-                width: container.clientWidth,
-                height: container.clientHeight
-            });
-            chart.timeScale().fitContent();
-        }
-    });
-
-    if (ws) {
-        try { ws.close(); } catch (e) {}
-    }
-
-    const streams = [
-        `wss://stream.binance.us:9443/ws/${currentSym.toLowerCase()}@kline_${currentInt}`,
-        `wss://stream.binance.com:9443/ws/${currentSym.toLowerCase()}@kline_${currentInt}`
-    ];
-    let streamIndex = 0;
-
-    const connectStream = () => {
-        if (streamIndex >= streams.length) return;
-        const activeUrl = streams[streamIndex++];
-        try {
-            ws = new WebSocket(activeUrl);
-            ws.onmessage = (e) => {
-                try {
-                    const k = JSON.parse(e.data).k;
-                    if (!k) return;
-                    const livePrice = '$' + Number(k.c).toLocaleString();
-                    const priceEl = document.getElementById('chartLivePrice');
-                    const headerEl = document.getElementById('livePriceHeader');
-                    if (priceEl) priceEl.innerText = livePrice;
-                    if (headerEl) headerEl.innerText = livePrice;
-                    candleSeries.update({
-                        time: Number(k.t) / 1000,
-                        open: Number(k.o),
-                        high: Number(k.h),
-                        low: Number(k.l),
-                        close: Number(k.c)
-                    });
-                } catch (error) {
-                    console.warn('[wallet-chart] Live candle update failed:', error.message);
-                }
-            };
-            ws.onerror = () => {
-                try { ws.close(); } catch (e) {}
-            };
-            ws.onclose = () => {
-                if (streamIndex < streams.length) connectStream();
-            };
-        } catch (error) {
-            console.warn('[wallet-chart] Live stream connection failed:', error.message);
-            connectStream();
-        }
+    ws = new WebSocket(`wss://stream.binance.us:9443/ws/${currentSym.toLowerCase()}@kline_${currentInt}`);
+    
+    ws.onmessage = (e) => {
+        const k = JSON.parse(e.data).k;
+        document.getElementById("chartLivePrice").innerText = "$" + (+k.c).toLocaleString();
+        document.getElementById("livePriceHeader").innerText = "$" + (+k.c).toLocaleString();
+        candleSeries.update({ 
+            time: k.t / 1000, 
+            open: +k.o, 
+            high: +k.h, 
+            low: +k.l, 
+            close: +k.c 
+        });
     };
-    connectStream();
 }
 // ================= Swap 核心逻辑 =================
 
