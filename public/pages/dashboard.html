@@ -2700,33 +2700,121 @@ function initChart() {
 }
 
 async function loadHistory() {
-    const res = await fetch(`https://api.binance.us/api/v3/klines?symbol=${currentSym}&interval=${currentInt}&limit=300`);
-    const data = await res.json();
-    
-    candleSeries.setData(data.map(d => ({ 
-        time: d[0] / 1000, 
-        open: +d[1], 
-        high: +d[2], 
-        low: +d[3], 
-        close: +d[4] 
-    })));
+    if (!chart || !candleSeries) {
+        console.warn('[wallet-chart] Chart is not initialized yet.');
+        return;
+    }
 
-    if(ws) ws.close();
+    const endpoints = [
+        `https://api.binance.us/api/v3/klines?symbol=${currentSym}&interval=${currentInt}&limit=300`,
+        `https://api.binance.com/api/v3/klines?symbol=${currentSym}&interval=${currentInt}&limit=300`
+    ];
+    let data = null;
+    let lastError = null;
 
-    ws = new WebSocket(`wss://stream.binance.us:9443/ws/${currentSym.toLowerCase()}@kline_${currentInt}`);
-    
-    ws.onmessage = (e) => {
-        const k = JSON.parse(e.data).k;
-        document.getElementById("chartLivePrice").innerText = "$" + (+k.c).toLocaleString();
-        document.getElementById("livePriceHeader").innerText = "$" + (+k.c).toLocaleString();
-        candleSeries.update({ 
-            time: k.t / 1000, 
-            open: +k.o, 
-            high: +k.h, 
-            low: +k.l, 
-            close: +k.c 
-        });
+    for (const endpoint of endpoints) {
+        try {
+            const res = await fetch(endpoint, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const result = await res.json();
+            if (!Array.isArray(result) || !result.length) {
+                throw new Error('No historical candle data returned');
+            }
+            data = result;
+            break;
+        } catch (error) {
+            lastError = error;
+            console.warn('[wallet-chart] Historical data endpoint failed:', error.message);
+        }
+    }
+
+    if (!data) {
+        console.error('[wallet-chart] Unable to load historical candles:', lastError);
+        return;
+    }
+
+    const candles = data.map(d => ({
+        time: Number(d[0]) / 1000,
+        open: Number(d[1]),
+        high: Number(d[2]),
+        low: Number(d[3]),
+        close: Number(d[4])
+    })).filter(c =>
+        Number.isFinite(c.time) &&
+        Number.isFinite(c.open) &&
+        Number.isFinite(c.high) &&
+        Number.isFinite(c.low) &&
+        Number.isFinite(c.close)
+    );
+
+    if (!candles.length) {
+        console.error('[wallet-chart] Historical response contained no valid candles.');
+        return;
+    }
+
+    candleSeries.setData(candles);
+    chart.timeScale().fitContent();
+
+    // The detail page is shown inside the wallet iframe; recalculate dimensions
+    // after it becomes visible so the candlesticks are not rendered into a 0px area.
+    requestAnimationFrame(() => {
+        const container = document.getElementById('chartCanvas');
+        if (container && container.clientWidth > 0 && container.clientHeight > 0) {
+            chart.applyOptions({
+                width: container.clientWidth,
+                height: container.clientHeight
+            });
+            chart.timeScale().fitContent();
+        }
+    });
+
+    if (ws) {
+        try { ws.close(); } catch (e) {}
+    }
+
+    const streams = [
+        `wss://stream.binance.us:9443/ws/${currentSym.toLowerCase()}@kline_${currentInt}`,
+        `wss://stream.binance.com:9443/ws/${currentSym.toLowerCase()}@kline_${currentInt}`
+    ];
+    let streamIndex = 0;
+
+    const connectStream = () => {
+        if (streamIndex >= streams.length) return;
+        const activeUrl = streams[streamIndex++];
+        try {
+            ws = new WebSocket(activeUrl);
+            ws.onmessage = (e) => {
+                try {
+                    const k = JSON.parse(e.data).k;
+                    if (!k) return;
+                    const livePrice = '$' + Number(k.c).toLocaleString();
+                    const priceEl = document.getElementById('chartLivePrice');
+                    const headerEl = document.getElementById('livePriceHeader');
+                    if (priceEl) priceEl.innerText = livePrice;
+                    if (headerEl) headerEl.innerText = livePrice;
+                    candleSeries.update({
+                        time: Number(k.t) / 1000,
+                        open: Number(k.o),
+                        high: Number(k.h),
+                        low: Number(k.l),
+                        close: Number(k.c)
+                    });
+                } catch (error) {
+                    console.warn('[wallet-chart] Live candle update failed:', error.message);
+                }
+            };
+            ws.onerror = () => {
+                try { ws.close(); } catch (e) {}
+            };
+            ws.onclose = () => {
+                if (streamIndex < streams.length) connectStream();
+            };
+        } catch (error) {
+            console.warn('[wallet-chart] Live stream connection failed:', error.message);
+            connectStream();
+        }
     };
+    connectStream();
 }
 // ================= Swap 核心逻辑 =================
 

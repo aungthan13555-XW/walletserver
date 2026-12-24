@@ -6473,6 +6473,28 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
 @media(max-width:850px){.xw-desktop-links{display:none!important}#custom-header-user{max-width:calc(100vw - 130px)!important;right:10px!important}}
 </style>
 
+
+<style id="xw-v104-remove-header-avatar-vip-frame">
+/* Keep the account name, QR action and dropdown; remove only avatar/VIP decoration. */
+#custom-header-user .header-avatar-circle,
+#custom-header-user #header-avatar-img,
+#custom-header-user .vip-badge,
+#custom-header-user #vip-badge {
+    display: none !important;
+}
+#custom-header-user,
+#custom-header-user .header-trigger,
+#custom-header-user .header-trigger:hover,
+#custom-header-user .header-trigger:focus,
+#custom-header-user .header-trigger:focus-visible,
+#custom-header-user.menu-open .header-trigger {
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+</style>
+
 </body>
 </html>
 
