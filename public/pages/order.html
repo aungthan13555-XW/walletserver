@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>X-WALLET Order History</title>
+<style>
+:root{color-scheme:dark;--bg:#080f20;--panel:#111d33;--line:#263b5c;--muted:#91a3bd;--blue:#168cff;--cyan:#12c8e8;--green:#00d68f}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:#edf5ff;font-family:Arial,Helvetica,sans-serif}
+body{padding:18px 16px 28px;overflow-x:hidden}
+.wrap{max-width:1000px;margin:0 auto}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+h1{font-size:23px;margin:0;font-weight:700}
+.sub{font-size:12px;color:var(--muted);margin-top:5px}
+.refresh{border:1px solid #31547b;background:#152944;color:#eaf5ff;border-radius:10px;padding:10px 14px;font-weight:700}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:15px}
+.sum{background:linear-gradient(145deg,#14243b,#101a2c);border:1px solid var(--line);border-radius:13px;padding:13px}
+.sum b{display:block;font-size:19px;color:#fff;overflow-wrap:anywhere}
+.sum span{font-size:11px;color:var(--muted)}
+.tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;margin-bottom:8px;scrollbar-width:thin}
+.tab{white-space:nowrap;border:1px solid #2b4261;border-radius:999px;background:#101d31;color:#c6d5e9;padding:9px 13px;font-size:12px;font-weight:700}
+.tab.active{background:#123c67;border-color:#168cff;color:#fff}
+.list{display:grid;gap:9px}
+.card{border:1px solid #253752;background:#0e192b;border-radius:13px;padding:13px}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.kind{font-weight:700;font-size:14px}
+.amount{font-size:15px;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:7px 14px;margin-top:9px;color:#9eafc8;font-size:11px}
+.status{display:inline-flex;align-items:center;border-radius:999px;padding:4px 8px;background:#25344a;color:#d8e5f6;font-size:10px;font-weight:700;margin-top:7px}
+.status.success{background:#063d32;color:#43e6b0}.status.pending{background:#493a12;color:#ffd56b}.status.failed{background:#4b202b;color:#ff9eae}
+.empty,.notice{border:1px dashed #344967;border-radius:13px;padding:24px;text-align:center;color:#9eafc8;font-size:13px}
+.notice{margin-bottom:12px;padding:10px 12px;text-align:left;font-size:11px}
+.profit{color:#00d68f}.negative{color:#ff647d}
+@media(max-width:600px){body{padding:15px 12px 24px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.sum:last-child{grid-column:1/-1}h1{font-size:20px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><div><h1>Order History</h1><div class="sub">All available account orders · Times shown in New York (ET)</div></div><button class="refresh" id="refresh">Refresh ↻</button></div>
+  <div class="summary">
+    <div class="sum"><b id="totalCount">—</b><span>Total orders loaded</span></div>
+    <div class="sum"><b id="totalIn">$0.00</b><span>Recharge total</span></div>
+    <div class="sum"><b id="totalOut">$0.00</b><span>Withdrawal total</span></div>
+  </div>
+  <div class="notice">Order records are read from the existing account APIs. Plan history is displayed from this device's existing Plan history only; this page does not change Plan storage or create a new Plan sync service.</div>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-filter="all">All</button>
+    <button class="tab" data-filter="recharge">Recharge</button>
+    <button class="tab" data-filter="withdraw">Withdraw</button>
+    <button class="tab" data-filter="swap">Swap</button>
+    <button class="tab" data-filter="buysell">Buy / Sell</button>
+    <button class="tab" data-filter="plan">Plan</button>
+    <button class="tab" data-filter="loans">Loan</button>
+  </div>
+  <div class="list" id="orders"><div class="empty">Loading orders…</div></div>
+</div>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+let allOrders=[],activeFilter='all',currentUid='';
+const money=v=>{const n=Number(v);return Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:8}):'—'};
+const num=v=>{const n=Number(v);return Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:8}):'—'};
+function first(o,keys,fallback='—'){for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null&&o[k]!=='')return o[k]}return fallback}
+function timestamp(o){
+ const v=first(o,['timestamp','createdAt','created_at','time','date','time_us','updatedAt'],0);
+ if(typeof v==='number'||/^\d{10,13}$/.test(String(v))){let n=Number(v);if(n>0&&n<1e12)n*=1000;return n}
+ const p=Date.parse(v);return Number.isFinite(p)?p:0;
+}
+function formatNY(o){const t=timestamp(o);if(!t)return 'Time unavailable';try{return new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true,timeZoneName:'short'}).format(new Date(t))}catch(e){return new Date(t).toISOString()}}
+function statusClass(s){s=String(s||'').toLowerCase();if(/success|complete|approved|settled|filled|paid/.test(s))return 'success';if(/fail|reject|cancel|error/.test(s))return 'failed';if(/pending|process|review|waiting/.test(s))return 'pending';return ''}
+function statusLabel(o){return String(first(o,['status','state','orderStatus','result'],'Recorded'))}
+function orderAmount(o,type){
+ if(type==='buysell'){const side=String(first(o,['side','tradeType','type'],'Buy')).toUpperCase();return side+' '+num(first(o,['coinQty','quantity','amount','qty'],0))+' '+String(first(o,['coin','symbol'],'')).toUpperCase()}
+ if(type==='swap')return num(first(o,['amount','coinAmount','quantity'],0))+' '+String(first(o,['coin','fromCoin','symbol'],'')).toUpperCase()+' → '+money(first(o,['usdtAmount','toAmount','value'],0))+' USDT';
+ if(type==='plan')return money(first(o,['amount','principal','investAmount','quantity'],0))+' USDT';
+ return money(first(o,['amount','amount_usdt','usdtAmount','value','total'],0))+' '+String(first(o,['currency','coin','symbol'],'USDT')).toUpperCase();
+}
+function title(type,o){if(type==='buysell')return String(first(o,['side','tradeType','type'],'Buy')).toUpperCase()+' ORDER';if(type==='loans')return 'LOAN ORDER';if(type==='plan')return String(first(o,['planName','planTitle','planId'],'PLAN INVESTMENT')).toUpperCase();return ({recharge:'RECHARGE',withdraw:'WITHDRAW',swap:'SWAP'})[type]||type.toUpperCase()}
+function makeCard(item){
+ const o=item.data||{},type=item.type;
+ const id=first(o,['orderId','id','tradeId','transactionId'],'—');
+ let details=[];
+ if(type==='buysell'){details.push('Coin: '+first(o,['coin','symbol'],'—'));details.push('Quantity: '+num(first(o,['coinQty','quantity','qty','amount'],0)));details.push('Price: '+money(first(o,['price','executionPrice'],0)));}
+ else if(type==='swap'){details.push('From: '+first(o,['coin','fromCoin'],'—')+' '+num(first(o,['amount','quantity'],0)));details.push('To: '+first(o,['toCoin'],'USDT')+' '+num(first(o,['usdtAmount','toAmount'],0)));}
+ else if(type==='plan'){const principal=Number(first(o,['amount','principal','investAmount'],0))||0;const rateMin=Number(first(o,['rateMin','dailyRateMin'],0))||0;const rateMax=Number(first(o,['rateMax','dailyRateMax'],rateMin))||rateMin;const explicitDaily=first(o,['dailyProfit','dailyEarnings','profitPerDay','earnings'],null);const daily=explicitDaily!==null?Number(explicitDaily)||0:principal*rateMin/100;details.push('Principal: '+money(principal)+' USDT');details.push('Daily profit: '+money(daily)+(rateMax>rateMin?' – '+money(principal*rateMax/100):'')+' USDT');details.push('Daily rate: '+(rateMin?rateMin.toFixed(2)+'%'+(rateMax>rateMin?' – '+rateMax.toFixed(2)+'%':''):'—'));details.push('Duration: '+first(o,['days','duration','term'],'—')+' days');}
+ else if(type==='loans'){details.push('Loan amount: '+money(first(o,['amount','loanAmount','principal'],0)));details.push('Repayment: '+money(first(o,['repaymentAmount','totalRepayment','dueAmount'],0)));}
+ else {details.push('Currency: '+first(o,['currency','coin','symbol'],'USDT'));details.push('Address: '+first(o,['address','walletAddress','toAddress'],'—'));}
+ const div=document.createElement('article');div.className='card';
+ const top=document.createElement('div');top.className='top';
+ const left=document.createElement('div');const kind=document.createElement('div');kind.className='kind';kind.textContent=title(type,o);const sub=document.createElement('div');sub.className='meta';sub.textContent='Order ID: '+id;left.append(kind,sub);
+ const right=document.createElement('div');right.className='amount';right.textContent=orderAmount(o,type);top.append(left,right);
+ const meta=document.createElement('div');meta.className='meta';meta.textContent=formatNY(o);
+ details.forEach(x=>{const s=document.createElement('span');s.textContent=x;meta.appendChild(s)});
+ const status=document.createElement('span');status.className='status '+statusClass(statusLabel(o));status.textContent=statusLabel(o);
+ div.append(top,meta,status);return div;
+}
+function render(){
+ const list=activeFilter==='all'?allOrders:allOrders.filter(x=>x.type===activeFilter);
+ $('orders').replaceChildren();
+ if(!list.length){const e=document.createElement('div');e.className='empty';e.textContent='No '+(activeFilter==='all'?'':activeFilter+' ')+'orders found.';$('orders').append(e);return}
+ list.slice().sort((a,b)=>timestamp(b.data)-timestamp(a.data)).forEach(x=>$('orders').append(makeCard(x)));
+}
+function add(type,arr){if(!Array.isArray(arr))return;arr.forEach(o=>{if(o&&typeof o==='object')allOrders.push({type,data:o})})}
+function safeArray(key){try{const x=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(x)?x:[]}catch(e){return []}}
+async function load(){
+ $('orders').innerHTML='<div class="empty">Loading orders…</div>';
+ currentUid=localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||'';
+ if(!currentUid){$('orders').innerHTML='<div class="empty">Wallet account not found. Please open Wallet and sign in first.</div>';return}
+ allOrders=[];
+ try{
+  const [r1,r2]=await Promise.all([
+   fetch('/api/user/orders?userId='+encodeURIComponent(currentUid),{headers:{'X-User-Id':currentUid},cache:'no-store'}),
+   fetch('/api/sync/'+encodeURIComponent(currentUid),{cache:'no-store'})
+  ]);
+  if(r1.ok){const d=await r1.json();add('recharge',d.recharge);add('withdraw',d.withdraw);add('swap',d.swap);add('buysell',d.buysell);add('loans',d.loans)}
+  if(r2.ok){const d=await r2.json();if(d&&d.ok&&d.orders){if(!allOrders.some(x=>x.type==='recharge'))add('recharge',d.orders.recharge);if(!allOrders.some(x=>x.type==='withdraw'))add('withdraw',d.orders.withdraw);if(!allOrders.some(x=>x.type==='swap'))add('swap',d.orders.swap);if(!allOrders.some(x=>x.type==='buysell'))add('buysell',d.orders.buysell);add('plan',d.orders.plan)}}
+ }catch(e){console.warn('[Order] API read error',e)}
+ // Local device records are only used as fallback for existing locally stored history.
+ const localMap={recharge:'recharge_history',withdraw:'withdraw_history',swap:'convert_history',buysell:'buysell_history'};
+ Object.keys(localMap).forEach(type=>{if(!allOrders.some(x=>x.type===type))add(type,safeArray(localMap[type]))});
+ // Plan is intentionally read-only and device-local; no Plan data is written or changed.
+ const plan=safeArray('plan_history');const planIds=new Set(allOrders.filter(x=>x.type==='plan').map(x=>String(first(x.data,['orderId','id'],'') )));
+ plan.filter(o=>!planIds.has(String(first(o,['orderId','id'],'__local__')))).forEach(o=>allOrders.push({type:'plan',data:o}));
+ // Deduplicate API/local overlaps by stable order id.
+ const seen=new Set();allOrders=allOrders.filter(x=>{const id=String(first(x.data,['orderId','id','tradeId','transactionId'],''));const k=x.type+':'+(id||JSON.stringify(x.data));if(seen.has(k))return false;seen.add(k);return true});
+ $('totalCount').textContent=String(allOrders.length);
+ const inTotal=allOrders.filter(x=>x.type==='recharge').reduce((s,x)=>s+Number(first(x.data,['amount','amount_usdt','usdtAmount','value'],0)||0),0);
+ const outTotal=allOrders.filter(x=>x.type==='withdraw').reduce((s,x)=>s+Number(first(x.data,['amount','amount_usdt','usdtAmount','value'],0)||0),0);
+ $('totalIn').textContent='$'+money(inTotal);$('totalOut').textContent='$'+money(outTotal);
+ render();
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-filter]');if(!b)return;activeFilter=b.dataset.filter;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));render()});
+$('refresh').addEventListener('click',load);
+window.addEventListener('storage',e=>{if(['plan_history','recharge_history','withdraw_history','convert_history','buysell_history'].includes(e.key))load()});
+load();
+setInterval(load,45000);
+})();
+</script>
+</body>
+</html>
