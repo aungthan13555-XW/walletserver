@@ -1440,83 +1440,6 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
   .xw-token-detail-modal{padding:18px;border-radius:16px}
 }
 </style>
-
-<style id="xw-v12-desktop-mobile-surface-match">
-/* Keep desktop Trade surfaces on the same X-WALLET navy palette used on mobile. */
-@media (min-width:769px) {
-  html, body { background:#080f20 !important; color:#eef5ff !important; }
-  .trade-form-container, #chart-section,
-  .orderbook-container, .market-data-container {
-    background:#0c172b !important;
-    border-color:rgba(100,150,210,.18) !important;
-    box-shadow:none !important;
-  }
-  .trade-form-container input:not([type="checkbox"]):not([type="radio"]),
-  .trade-form-container select,
-  #chart-section input:not([type="checkbox"]):not([type="radio"]),
-  #chart-section select,
-  #topbar select, #timebar button {
-    background-color:#111b2e !important;
-    color:#eaf2ff !important;
-    border-color:#263b59 !important;
-    box-shadow:none !important;
-  }
-  .trade-form-container .section,
-  #chart-section .chart-container,
-  #chart-section .tradingview-widget-container {
-    background-color:transparent !important;
-  }
-}
-/* Chart type menu uses the same front-end background on desktop and mobile. */
-#chartTypeDropdown {
-  background:#080f20 !important;
-  color:#eef5ff !important;
-  border:1px solid rgba(44,154,220,.62) !important;
-  border-radius:14px !important;
-  box-shadow:0 16px 42px rgba(0,0,0,.62) !important;
-  overflow:hidden !important;
-  padding:0 0 6px !important;
-}
-#chartTypeDropdownHeader {
-  display:flex !important;
-  align-items:center !important;
-  justify-content:space-between !important;
-  gap:12px !important;
-  padding:10px 12px !important;
-  margin-bottom:4px !important;
-  background:#0c172b !important;
-  color:#eef5ff !important;
-  border-bottom:1px solid rgba(44,154,220,.25) !important;
-  font-size:13px !important;
-  font-weight:700 !important;
-}
-#chartTypeDropdownClose {
-  display:inline-flex !important;
-  align-items:center !important;
-  justify-content:center !important;
-  width:28px !important;
-  height:28px !important;
-  padding:0 !important;
-  border:1px solid #263b59 !important;
-  border-radius:8px !important;
-  background:#111b2e !important;
-  color:#eaf2ff !important;
-  font-size:21px !important;
-  line-height:1 !important;
-  cursor:pointer !important;
-}
-#chartTypeDropdownClose:hover { background:#18304f !important; }
-#chartTypeDropdown .chart-type-option {
-  background:#080f20 !important;
-  color:#dce8f8 !important;
-}
-#chartTypeDropdown .chart-type-option:hover,
-#chartTypeDropdown .chart-type-option.active {
-  background:#14243a !important;
-  color:#eef5ff !important;
-}
-</style>
-
 </head><body><div class="frozen-modal-overlay" id="frozenModalOverlay">
 <div class="frozen-modal-box">
 <h3>Account Frozen</h3>
@@ -1790,11 +1713,6 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 </div>
 <!-- ===== Dynamic Injection: Chart Type Dropdown ===== -->
 <div id="chartTypeDropdown" style="display:none;position:absolute;background:rgba(10,20,30,0.97);border:1px solid rgba(14,203,129,0.35);border-radius:12px;padding:6px 0;z-index:1500;min-width:140px;backdrop-filter:blur(15px);box-shadow:0 0 30px rgba(0,0,0,0.7);">
-<div id="chartTypeDropdownHeader" class="xw-chart-type-header">
-  <span>Chart Type</span>
-  <button type="button" id="chartTypeDropdownClose" aria-label="Close chart type menu"
-    onclick="event.stopPropagation();document.getElementById('chartTypeDropdown').style.display='none';">×</button>
-</div>
 <div class="chart-type-option active" data-type="candlestick" onclick="event.stopPropagation();window._switchChartType('candlestick');document.getElementById('chartTypeDropdown').style.display='none';" style="padding:10px 16px;color:#0ecb81;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:10px;transition:0.15s;">
 <span style="display:inline-block;width:20px;height:14px;position:relative;"><span style="position:absolute;left:2px;top:2px;width:2px;height:10px;background:#0ecb81;"></span><span style="position:absolute;left:7px;top:2px;width:2px;height:6px;background:#0ecb81;"></span><span style="position:absolute;left:12px;top:4px;width:2px;height:8px;background:#0ecb81;"></span></span>Candlestick<span style="margin-left:auto;font-size:11px;">✔</span>
 </div>
