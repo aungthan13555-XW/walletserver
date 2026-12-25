@@ -336,9 +336,24 @@ router.post('/poll', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'invalid-poll-token' });
     }
     if (challenge.status === 'pending' && Number(challenge.expiresAt || 0) <= Date.now()) {
-      await ref.update({ status: 'expired' });
-      qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: 'expired' });
-      return res.json({ ok: true, status: 'expired' });
+      // Expire atomically. A plain update() can overwrite an approval that
+      // commits between the poll read and this write, producing the observed
+      // QR_APPROVE_SUCCESS followed by poll status=expired race.
+      const expiryTx = await ref.transaction(current => {
+        if (current && current.status === 'pending' && Number(current.expiresAt || 0) <= Date.now()) {
+          current.status = 'expired';
+          current.expiredAt = Date.now();
+          return current;
+        }
+        return;
+      });
+      const latest = (expiryTx.snapshot && expiryTx.snapshot.val()) || {};
+      if (expiryTx.committed && latest.status === 'expired') {
+        qrLog('QR_POLL_RESULT', { challengeId: String(challengeId).slice(0, 8), status: 'expired' });
+        return res.json({ ok: true, status: 'expired' });
+      }
+      // Approval won the race; continue using the committed database state.
+      challenge = latest;
     }
     // Resolve an interrupted approval instead of leaving the desktop polling an
     // 'approving' record forever after a container restart or partial write.

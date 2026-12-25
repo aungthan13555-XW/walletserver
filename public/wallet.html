@@ -6137,6 +6137,18 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
 #daily-checkin-panel .checkin-nav .nav-title{display:block!important;line-height:1.35!important}
 #daily-checkin-panel .checkin-day-box,#daily-checkin-panel .checkin-total-row,#daily-checkin-panel .checkin-history-table{background:#10213b!important;border-color:#29466e!important}
 #daily-checkin-panel .checkin-day-box.checked{background:#123b3a!important}
+/* Remove the top-right account trigger blue frame in every state, including browser focus. */
+#custom-header-user .header-trigger,
+#custom-header-user .header-trigger:hover,
+#custom-header-user .header-trigger:active,
+#custom-header-user .header-trigger:focus,
+#custom-header-user .header-trigger:focus-visible,
+#custom-header-user.menu-open .header-trigger,
+#custom-header-user.menu-open .header-trigger:focus,
+#custom-header-user.menu-open .header-trigger:focus-visible{
+  outline:none!important;border:0!important;border-color:transparent!important;
+  box-shadow:none!important;-webkit-tap-highlight-color:transparent!important;
+}
 /* Remove the heavy blue focus frame around the account trigger; keep the menu panel navy. */
 #custom-header-user.menu-open .header-trigger{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
 #custom-header-user.menu-open .vip-badge{border-color:transparent!important;color:#dcecff!important}
@@ -6608,8 +6620,9 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     $('xw-qr-approval-prompt').style.display='none';$('xw-qr-password-label').style.display='block';$('xw-qr-password').style.display='block';
     $('xw-qr-password-label').textContent='Enter your wallet login password to manage authorized computers';
     $('xw-qr-approve-btn').style.display='none';setStatus('xw-qr-camera-status','Password confirmation is required to view or revoke computers.');
-    var old=$('xw-qr-device-manager-btn');if(!old){old=document.createElement('button');old.id='xw-qr-device-manager-btn';old.className='xw-qr-primary';old.type='button';old.textContent='View Authorized Computers';old.onclick=window.xwLoadQrDevices;$('xw-qr-password-step').appendChild(old);}
-    old.style.display='block';
+    // The extra authorized-computer button below the phone scanner was removed
+    // as requested. Keep the device-management API intact for existing admin flows.
+    var old=$('xw-qr-device-manager-btn');if(old)old.remove();
   };
   window.xwLoadQrDevices=async function(){
     var currentUid=uid(),password=$('xw-qr-password').value||'';
