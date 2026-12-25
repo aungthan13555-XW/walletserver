@@ -311,12 +311,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 .xw-order-empty{text-align:center;opacity:.65;padding:14px}
 .xw-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 0;color:#dceaff;font-size:12px}
 .xw-pagination button{padding:7px 12px;border:1px solid #278ed0;border-radius:7px;background:#142b49;color:#fff}.xw-pagination button:disabled{opacity:.35}
-</style></head><body><div class="notice-bar">
-<div class="notice-text">
-    📢 Official Notice: Our company supports online deposits. 🛡Please strictly ensure the security of your account and funds🛡. Any deposit address sent by unauthorized individuals is NOT official and may involve fraud. Do NOT transfer funds without verification. If you receive any suspicious information, please contact our official online customer support immediately: @xwallettonlineservice. Thank you for your cooperation.
-  </div>
-</div>
-<div class="app-container">
+</style></head><body><div class="app-container">
 <div class="container">
 <label>Select Coin</label>
 <div class="select-box" id="coinSelectBox"><span id="coinSelected">Select a coin</span></div>
@@ -1253,4 +1248,44 @@ new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&
 .app-container>.container input:not([type="file"]),
 .app-container>.container select{background:#080f20!important;color:#eef5ff!important}
 #uploadedImage{background:#080f20!important}
+</style>
+
+<style id="xw-deposit-native-theme-20261225">
+/* Deposit page: use the same deep navy surface as the X-WALLET frontend. */
+html, body { background:#080f20 !important; }
+body { padding-top: 8px !important; }
+.app-container { background:#080f20 !important; }
+.container {
+  background:#080f20 !important;
+  border:0 !important;
+  box-shadow:none !important;
+  padding-top:18px !important;
+}
+.container input,
+.container select,
+.container textarea,
+.select-box,
+#coinSelectBox,
+#networkSelectBox,
+#amountInput,
+#currencyInput,
+#walletAddressInput {
+  background-color:#111b2e !important;
+  color:#eaf2ff !important;
+  border:1px solid #263b59 !important;
+  box-shadow:none !important;
+}
+.container input::placeholder,
+.container textarea::placeholder { color:#8ea4c1 !important; }
+.container select option { background:#111b2e !important; color:#eaf2ff !important; }
+.coin-warning { background:#111b2e !important; }
+#uploadLabel { background:#111b2e !important; border:1px dashed #00c8ef !important; }
+#submitBtn { background:#111b2e !important; }
+.dropdown, .xw-order-card, .xw-order-empty, .center-toast-box {
+  background:#111b2e !important;
+  border-color:#263b59 !important;
+  box-shadow:none !important;
+}
+.dropdown div:hover { background:#18304f !important; }
+.xw-pagination button { background:#111b2e !important; }
 </style>

@@ -1533,7 +1533,7 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 <!-- ===== K-line Chart Section ===== -->
 <div class="section" id="chart-section">
 <div id="topbar">
-<select id="symbol"></select>
+<div id="chartSymbolWrap"><img id="chartSymbolIcon" alt="BTC" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/btc.svg"/><select id="symbol" aria-label="Select trading pair"></select></div>
 <div id="price">--</div>
 <button id="notificationBtn" style="background:transparent; border:none; color:#0ecb81; font-size:20px; cursor:pointer; margin-left:10px;">🔔</button>
 </div>
@@ -3590,8 +3590,25 @@ candleSeries.update({
 
 }
 // ===== 切换币种 =====
+function updateChartSymbolIcon(symbol) {
+  const icon = document.getElementById("chartSymbolIcon");
+  if (!icon) return;
+  const key = String(symbol || "").toUpperCase().replace(/USDT$/, "");
+  const slugs = {BTC:"btc",ETH:"eth",BNB:"bnb",SOL:"sol",XRP:"xrp",ADA:"ada",DOGE:"doge",LINK:"link",AVAX:"avax",DOT:"dot",TRX:"trx",LTC:"ltc",MATIC:"matic",USDC:"usdc",USDT:"usdt"};
+  if (key === "XAUUSD") {
+    icon.src = "https://cdn-icons-png.freepik.com/512/8107/8107835.png";
+    icon.alt = "Gold";
+  } else if (slugs[key]) {
+    icon.src = `https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/${slugs[key]}.svg`;
+    icon.alt = key;
+  } else {
+    icon.removeAttribute("src");
+    icon.alt = key || "Coin";
+  }
+}
 document.getElementById("symbol").onchange = (e) => {
   currentSymbol = e.target.value;
+  updateChartSymbolIcon(currentSymbol);
   loadHistory();
 };
 
@@ -5201,5 +5218,94 @@ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!import
  .orderbook-container{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;padding:8px!important;transform:none!important}
  .orderbook-container>.panels>.panel{flex:1 1 50%!important;width:50%!important;max-width:50%!important}
  .market-data-container{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important}
+}
+</style>
+
+<style id="xw-trade-mobile-native-theme-20261225">
+@media (max-width: 600px) {
+  /* K-line market selector: larger touch target and coin logo. */
+  #topbar {
+    display:flex !important; align-items:center !important; gap:10px !important;
+    min-height:58px !important; padding:8px 10px !important;
+    background:#080f20 !important; border:1px solid #1c2c46 !important;
+    border-radius:14px !important;
+  }
+  #chartSymbolWrap {
+    display:flex !important; align-items:center !important; gap:10px !important;
+    flex:1 1 auto !important; min-width:0 !important; min-height:50px !important;
+    padding:6px 12px !important; background:#111b2e !important;
+    border:1px solid #263b59 !important; border-radius:12px !important;
+  }
+  #chartSymbolIcon {
+    display:block !important; width:30px !important; height:30px !important;
+    flex:0 0 30px !important; object-fit:contain !important;
+  }
+  #symbol {
+    display:block !important; flex:1 1 auto !important; min-width:0 !important;
+    width:100% !important; height:42px !important; min-height:42px !important;
+    padding:0 30px 0 2px !important; background:#111b2e !important;
+    color:#eaf2ff !important; border:0 !important; border-radius:8px !important;
+    font-size:16px !important; font-weight:600 !important; outline:none !important;
+  }
+  #symbol option { background:#111b2e !important; color:#eaf2ff !important; }
+  #timebar {
+    display:flex !important; align-items:center !important; gap:8px !important;
+    margin:8px 0 10px !important; padding:8px !important;
+    background:#111b2e !important; border:1px solid #263b59 !important;
+    border-radius:12px !important; overflow-x:auto !important;
+  }
+  #timebar button {
+    flex:0 0 auto !important; min-width:48px !important; min-height:38px !important;
+    padding:7px 12px !important; background:#080f20 !important;
+    color:#c8d7ec !important; border:1px solid #263b59 !important;
+    border-radius:9px !important; box-shadow:none !important;
+  }
+  #timebar button.active {
+    background:#18304f !important; color:#18c8f4 !important;
+    border-color:#168fc5 !important; font-weight:700 !important;
+  }
+  /* ALL / MAJOR category choices, quote-currency chips and token name rows. */
+  .market-data-container, .panel-left, .search-wrap, .search-box,
+  .cat-tabs, .sub-tabs, .token-header, .token-list-wrap,
+  .token-row, .status-bar {
+    background-color:#080f20 !important;
+  }
+  .search-box { border:1px solid #263b59 !important; border-radius:12px !important; }
+  .search-box input { background:#111b2e !important; color:#eaf2ff !important; }
+  .cat-tabs {
+    gap:6px !important; padding:8px !important;
+    border:1px solid #263b59 !important; border-radius:12px !important;
+  }
+  .cat-tab {
+    background:#111b2e !important; color:#aebed3 !important;
+    border:1px solid #263b59 !important; border-radius:9px !important;
+    padding:9px 13px !important;
+  }
+  .cat-tab.active {
+    background:#18304f !important; color:#18c8f4 !important;
+    border:1px solid #168fc5 !important;
+  }
+  .sub-tabs {
+    gap:7px !important; padding:9px 8px !important;
+    background:#080f20 !important;
+  }
+  .sub-tab {
+    background:#111b2e !important; color:#aebed3 !important;
+    border:1px solid #263b59 !important; border-radius:10px !important;
+    padding:8px 14px !important;
+  }
+  .sub-tab.active {
+    background:#18304f !important; color:#18c8f4 !important;
+    border-color:#168fc5 !important;
+  }
+  .token-header {
+    background:#111b2e !important; color:#aebed3 !important;
+    border-top:1px solid #263b59 !important;
+    border-bottom:1px solid #263b59 !important;
+  }
+  .token-row {
+    background:#080f20 !important; border-bottom:1px solid #1c2c46 !important;
+  }
+  .token-row:active, .token-row:hover { background:#111b2e !important; }
 }
 </style>
