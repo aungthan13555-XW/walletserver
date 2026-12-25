@@ -1365,7 +1365,82 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 .orderbook-container .row .vol{text-align:right!important;min-width:0!important}
 @media(min-width:901px){.orderbook-container{width:min(100%,1600px)!important;max-width:1600px!important;margin-left:auto!important;margin-right:auto!important}.orderbook-container>.panels>.panel{min-width:0!important}}
 @media(max-width:900px){body{padding-left:8px!important;padding-right:8px!important}.orderbook-container{width:100%!important;max-width:100%!important;margin:0 auto 12px!important;padding:8px!important;box-sizing:border-box!important}.main-wrapper{width:100%!important;max-width:100%!important;margin-left:auto!important;margin-right:auto!important}.orderbook-container .row{font-size:10px!important;padding:4px 5px!important}.orderbook-container .col-headers{font-size:9px!important;padding:5px 5px!important}}
-</style></head><body><div class="frozen-modal-overlay" id="frozenModalOverlay">
+</style>
+<style id="xw-trade-modal-and-chart-dropdown-v10-fix">
+/* Match every Trade overlay to the main X-WALLET page background. */
+#notificationPanel{
+  background:#080f20!important;
+  border:1px solid rgba(44,154,220,.58)!important;
+  color:#eef5ff!important;
+  backdrop-filter:blur(18px)!important;
+  -webkit-backdrop-filter:blur(18px)!important;
+  box-shadow:0 18px 48px rgba(0,0,0,.58)!important;
+}
+#notificationPanel .alert-type-item,
+#notificationPanel input,
+#notificationPanel select,
+#notificationPanel textarea,
+#notificationPanel .btn-secondary,
+#notificationPanel .back-btn{
+  background:#111b2d!important;
+  color:#dce8f8!important;
+  border-color:rgba(44,154,220,.30)!important;
+}
+#notificationPanel .alert-type-item:hover,
+#notificationPanel .btn-secondary:hover,
+#notificationPanel .back-btn:hover{
+  background:#17263d!important;
+}
+#notificationPanel h3{color:#0ecb81!important}
+#chartTypeDropdown{
+  position:fixed!important;
+  background:#080f20!important;
+  border:1px solid rgba(44,154,220,.62)!important;
+  color:#eef5ff!important;
+  border-radius:12px!important;
+  box-shadow:0 16px 42px rgba(0,0,0,.62)!important;
+  backdrop-filter:blur(18px)!important;
+  -webkit-backdrop-filter:blur(18px)!important;
+  z-index:20000!important;
+  min-width:168px!important;
+}
+#chartTypeDropdown .chart-type-option{
+  background:#080f20!important;
+  color:#dce8f8!important;
+  padding:12px 16px!important;
+  font-size:14px!important;
+}
+#chartTypeDropdown .chart-type-option:hover,
+#chartTypeDropdown .chart-type-option.active{
+  background:#14243a!important;
+  color:#eef5ff!important;
+}
+#chartTypeDropdown .chart-type-option.active{border-left:2px solid #2c9adc!important}
+.xw-token-detail-overlay{
+  position:fixed;inset:0;z-index:30000;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(3,8,18,.76);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+.xw-token-detail-modal{
+  width:min(440px,100%);box-sizing:border-box;padding:20px;
+  border:1px solid rgba(44,154,220,.62);border-radius:18px;
+  background:#080f20;color:#eef5ff;
+  box-shadow:0 22px 60px rgba(0,0,0,.68);
+}
+.xw-token-detail-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid rgba(44,154,220,.25)}
+.xw-token-detail-title{font-size:19px;font-weight:700;letter-spacing:.2px}
+.xw-token-detail-close{width:34px;height:34px;border-radius:10px;border:1px solid rgba(44,154,220,.35);background:#14243a;color:#dce8f8;font-size:24px;line-height:1;cursor:pointer}
+.xw-token-detail-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 2px;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px;color:#9fb1c8}
+.xw-token-detail-row strong{font-size:16px;color:#eef5ff;text-align:right}
+.xw-token-detail-row strong.up{color:#0ecb81}.xw-token-detail-row strong.down{color:#f6465d}
+.xw-token-detail-footer{display:flex;justify-content:flex-end;padding-top:16px}
+.xw-token-detail-footer button{min-width:100px;padding:10px 18px;border:1px solid rgba(44,154,220,.55);border-radius:10px;background:#142b49;color:#eef5ff;font-weight:600;cursor:pointer}
+@media(max-width:600px){
+  #notificationPanel{top:calc(env(safe-area-inset-top,0px) + 58px)!important;right:10px!important;left:10px!important;width:auto!important;max-width:none!important;max-height:72vh!important}
+  #chartTypeDropdown{min-width:168px!important;max-width:calc(100vw - 20px)!important}
+  .xw-token-detail-modal{padding:18px;border-radius:16px}
+}
+</style>
+</head><body><div class="frozen-modal-overlay" id="frozenModalOverlay">
 <div class="frozen-modal-box">
 <h3>Account Frozen</h3>
 <div class="frozen-modal-body">Your account balance has been frozen. Please contact online customer service.</div>
@@ -4286,9 +4361,16 @@ function getCooldownMs(freq) {
     if (!dd || !btn) return;
     if (dd.style.display === 'block') { dd.style.display = 'none'; return; }
     var rect = btn.getBoundingClientRect();
+    dd.style.position = 'fixed';
+    dd.style.zIndex = '20000';
     dd.style.display = 'block';
-    dd.style.top = (rect.bottom + 4) + 'px';
-    dd.style.left = rect.left + 'px';
+    var ddWidth = dd.offsetWidth || 160;
+    var ddHeight = dd.offsetHeight || 180;
+    var left = Math.max(10, Math.min(rect.left, window.innerWidth - ddWidth - 10));
+    var top = rect.bottom + 6;
+    if (top + ddHeight > window.innerHeight - 10) top = Math.max(10, rect.top - ddHeight - 6);
+    dd.style.top = top + 'px';
+    dd.style.left = left + 'px';
     // close on outside click
     setTimeout(function() {
       document.addEventListener('click', closeChartTypeDD, { once: true });
@@ -5014,6 +5096,48 @@ function getCooldownMs(freq) {
     return list;
   }
 
+
+  // Branded token detail modal (replaces the browser's plain alert dialog).
+  function showTokenDetailModal(symbol, quote, data){
+    var old=document.getElementById('xwTokenDetailOverlay');
+    if(old)old.remove();
+    var overlay=document.createElement('div');
+    overlay.id='xwTokenDetailOverlay';
+    overlay.className='xw-token-detail-overlay';
+    var panel=document.createElement('section');
+    panel.className='xw-token-detail-modal';
+    var header=document.createElement('div');
+    header.className='xw-token-detail-header';
+    var title=document.createElement('div');
+    title.className='xw-token-detail-title';
+    title.textContent=symbol+'/'+quote;
+    var close=document.createElement('button');
+    close.type='button';close.className='xw-token-detail-close';close.textContent='×';close.setAttribute('aria-label','Close');
+    close.addEventListener('click',function(){overlay.remove();});
+    header.append(title,close);
+    var priceRow=document.createElement('div');
+    priceRow.className='xw-token-detail-row';
+    var priceLabel=document.createElement('span');priceLabel.textContent='Price';
+    var priceValue=document.createElement('strong');priceValue.textContent='$'+fmtUSD(data.price);
+    priceRow.append(priceLabel,priceValue);
+    var changeRow=document.createElement('div');
+    changeRow.className='xw-token-detail-row';
+    var changeLabel=document.createElement('span');changeLabel.textContent='24h Change';
+    var changeValue=document.createElement('strong');changeValue.textContent=fmtChange(data.change);
+    changeValue.className=(Number(data.change)>=0?'up':'down');
+    changeRow.append(changeLabel,changeValue);
+    var footer=document.createElement('div');
+    footer.className='xw-token-detail-footer';
+    var done=document.createElement('button');done.type='button';done.textContent='Close';
+    done.addEventListener('click',function(){overlay.remove();});
+    footer.appendChild(done);
+    panel.append(header,priceRow,changeRow,footer);
+    overlay.appendChild(panel);
+    overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.remove();});
+    document.addEventListener('keydown',function onKey(e){if(e.key==='Escape'){overlay.remove();document.removeEventListener('keydown',onKey);}});
+    document.body.appendChild(overlay);
+  }
+
   function renderTokens(){
     var list=filteredTokens();
     var el=document.getElementById('tokenList');
@@ -5043,7 +5167,7 @@ function getCooldownMs(freq) {
     [].forEach.call(el.querySelectorAll('.token-row'),function(row){
       row.addEventListener('click',function(){
         var sym=this.dataset.symbol;
-        for(var k=0;k<TOKENS.length;k++){if(TOKENS[k].symbol===sym){var d=coinData[TOKENS[k].cgId];if(d)alert(sym+'/'+activeSub+'\nPrice: $'+fmtUSD(d.price)+'\n24h Change: '+fmtChange(d.change));break;}}
+        for(var k=0;k<TOKENS.length;k++){if(TOKENS[k].symbol===sym){var d=coinData[TOKENS[k].cgId];if(d)showTokenDetailModal(sym,activeSub,d);break;}}
       });
     });
   }

@@ -311,7 +311,19 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 .xw-order-empty{text-align:center;opacity:.65;padding:14px}
 .xw-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 0;color:#dceaff;font-size:12px}
 .xw-pagination button{padding:7px 12px;border:1px solid #278ed0;border-radius:7px;background:#142b49;color:#fff}.xw-pagination button:disabled{opacity:.35}
-</style></head><body><div class="app-container">
+</style>
+<style id="xw-deposit-top-spacing-v10-fix">
+/* Keep the embedded Deposit page close to the fixed X-WALLET header. */
+html,body{padding-top:0!important;margin-top:0!important}
+body{background:#080f20!important}
+.app-container{padding:3px 14px 90px!important;margin-top:0!important}
+.app-container>.container{padding-top:8px!important;margin-top:0!important}
+@media(min-width:769px){
+  .app-container{padding-top:8px!important}
+  .app-container>.container{padding-top:10px!important}
+}
+</style>
+</head><body><div class="app-container">
 <div class="container">
 <label>Select Coin</label>
 <div class="select-box" id="coinSelectBox"><span id="coinSelected">Select a coin</span></div>
