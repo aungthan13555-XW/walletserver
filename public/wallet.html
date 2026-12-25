@@ -281,102 +281,9 @@ function closeMainMenuOnOutside() {
       st.textContent=isAI
         ? 'html,body{width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;background:#080f20!important}body{max-width:100%!important;margin:0!important;padding:0!important;position:relative!important}#ai-bot-chat{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}#ai-bot-chat .chat-header{flex:0 0 66px!important;min-height:66px!important}#ai-bot-chat .chat-body{flex:1 1 0!important;min-height:0!important;height:0!important;overflow-y:auto!important}#ai-bot-chat .chat-footer{display:block!important;position:relative!important;flex:0 0 auto!important;flex-shrink:0!important;width:100%!important;min-height:72px!important;z-index:20!important}#ai-bot-chat .chat-input-row{display:flex!important;width:100%!important;min-width:0!important;align-items:center!important}#ai-bot-chat .chat-input-row input{min-width:0!important;width:0!important;flex:1 1 0!important}img,video,canvas,svg{max-width:100%}'
         : 'html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';
-      if(!d.defaultView.__xwAccountSyncMessageBound){
-        d.defaultView.__xwAccountSyncMessageBound=true;
-        d.defaultView.addEventListener('message',function(event){
-          if(event.origin!==location.origin||!event.data||event.data.type!=='xw-account-sync-refresh')return;
-          var target=d.activeElement;
-          var dirty=!!(target&&/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)&&
-            ((target.type==='file'&&target.files&&target.files.length>0)||
-             (target.value&&target.value!==target.defaultValue)));
-          if(dirty){
-            if(!d.__xwSyncReloadPending){
-              d.__xwSyncReloadPending=true;
-              target.addEventListener('blur',function(){setTimeout(function(){try{d.defaultView.location.reload();}catch(e){}},350);},{once:true});
-            }
-            return;
-          }
-          clearTimeout(d.__xwSyncReloadTimer);
-          d.__xwSyncReloadTimer=setTimeout(function(){try{d.defaultView.location.reload();}catch(e){}},350);
-        });
-      }
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
-  let shellSyncUid='',shellSyncStream=null,shellSyncTimer=null,shellSyncBusy=false,shellSyncQueued=false,shellSyncPollTimer=null;
-  function shellApplySnapshot(snapshot){
-    if(!snapshot||snapshot.ok!==true||!snapshot.orders||!snapshot.portfolio)return false;
-    try{
-      if(typeof window.xwApplyAccountSnapshot==='function')window.xwApplyAccountSnapshot(snapshot);
-      else localStorage.setItem('xw_user_snapshot_v1',JSON.stringify(snapshot));
-      return true;
-    }catch(e){console.warn('[XW shell sync] snapshot cache update failed',e);return false;}
-  }
-  function notifyActiveFrameOfAccountSync(uid){
-    if(!frame||!frame.contentWindow)return;
-    try{frame.contentWindow.postMessage({type:'xw-account-sync-refresh',uid:uid,at:Date.now()},location.origin);}catch(e){}
-  }
-  async function refreshShellSnapshot(uid){
-    if(shellSyncBusy){shellSyncQueued=true;return;}
-    shellSyncBusy=true;
-    try{
-      if(typeof window.xwFetchAccountSnapshot!=='function'){
-        setTimeout(()=>refreshShellSnapshot(uid),500);
-        return;
-      }
-      const snapshot=await window.xwFetchAccountSnapshot(uid);
-      if(snapshot&&snapshot.ok===true&&String(snapshot.uid||'')===String(uid)&&snapshot.userExists===true){
-        shellApplySnapshot(snapshot);
-        if(shellSyncTimer)clearTimeout(shellSyncTimer);
-        shellSyncTimer=setTimeout(()=>notifyActiveFrameOfAccountSync(uid),500);
-      }else{
-        console.warn('[XW shell sync] server snapshot not confirmed',snapshot&&snapshot.error||'invalid-snapshot');
-      }
-    }catch(e){console.warn('[XW shell sync] refresh failed',e.message);}
-    finally{
-      shellSyncBusy=false;
-      if(shellSyncQueued){shellSyncQueued=false;refreshShellSnapshot(uid);}
-    }
-  }
-  function connectShellAccountStream(){
-    const uid=String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();
-    if(!uid||uid===shellSyncUid)return;
-    if(shellSyncStream){try{shellSyncStream.close();}catch(e){}shellSyncStream=null;}
-    shellSyncUid=uid;
-    try{
-      const stream=new EventSource('/wallet/'+encodeURIComponent(uid)+'/sse');
-      shellSyncStream=stream;
-      const handleAccountEvent=function(evt){
-        try{
-          const data=JSON.parse(evt.data||'{}');
-          const eventUid=String(data.userId||uid);
-          if(eventUid!==uid)return;
-        }catch(e){}
-        refreshShellSnapshot(uid);
-      };
-      ['account-sync','balance','new','update','buysell','swap','plan','loan','withdraw','recharge'].forEach(name=>stream.addEventListener(name,handleAccountEvent));
-      stream.addEventListener('message',handleAccountEvent);
-      stream.onerror=function(){try{stream.close();}catch(e){}if(shellSyncStream===stream)shellSyncStream=null;setTimeout(connectShellAccountStream,1800);};
-      // Initial hydration plus a low-frequency fallback. SSE is the fast path;
-      // polling repairs missed events or temporary mobile-network disconnects.
-      refreshShellSnapshot(uid);
-      if(shellSyncPollTimer)clearInterval(shellSyncPollTimer);
-      shellSyncPollTimer=setInterval(function(){
-        const activeUid=String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();
-        if(activeUid&&activeUid===shellSyncUid)refreshShellSnapshot(activeUid);
-        else if(activeUid){shellSyncUid='';connectShellAccountStream();}
-      },15000);
-    }catch(e){console.warn('[XW shell sync] stream unavailable',e.message);}
-  }
-  window.addEventListener('storage',function(e){
-    if(e.key==='wallet_uid'||e.key==='nexbit_uid'||e.key==='userid'){shellSyncUid='';connectShellAccountStream();}
-  });
-  window.addEventListener('xw-account-sync-request',function(){shellSyncUid='';connectShellAccountStream();});
-  document.addEventListener('visibilitychange',function(){
-    if(document.visibilityState!=='visible')return;
-    const activeUid=String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();
-    if(activeUid){if(activeUid!==shellSyncUid){shellSyncUid='';connectShellAccountStream();}else refreshShellSnapshot(activeUid);}
-  });
   function hasPasscode(){var a=localStorage.getItem('KEY_PASS')||'',b=localStorage.getItem('wallet_pass_val')||'';return a.length>=6||b.length>=6||localStorage.getItem('wallet_has_initialized')==='1'||localStorage.getItem('has_set_pwd')==='true';}
   function isVerified(){return sessionStorage.getItem('xw_passcode_verified')==='1'||!!localStorage.getItem('xw_qr_session_token');}
   function showPasscodeGate(p){
@@ -409,7 +316,6 @@ function closeMainMenuOnOutside() {
     var splash=document.getElementById('splash-screen');if(splash){splash.style.opacity='0';setTimeout(function(){splash.style.display='none';},180);}
     document.body.classList.remove('locked-state');
     go(p,false);
-    connectShellAccountStream();
   }
   window.__xwResumePendingRoute=resumePendingRoute;
   window.__xwShowPasscodeGate=showPasscodeGate;
@@ -439,7 +345,7 @@ function closeMainMenuOnOutside() {
   const initial=entryParams.get('view')||'wallet';
   const forceHomePassword=entryParams.get('auth')==='required';
   if(forceHomePassword)sessionStorage.removeItem('xw_passcode_verified');
-  if(isVerified()){go(initial,false);connectShellAccountStream();}else showPasscodeGate(initial);
+  if(isVerified())go(initial,false);else showPasscodeGate(initial);
 })();
 </script>
 <div id="custom-header-user">
@@ -6381,107 +6287,6 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   function uid(){return localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';}
   function setStatus(id,msg){var el=$(id);if(el)el.textContent=msg;}
   function api(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(async function(r){var d=await r.json().catch(function(){return {}});if(!r.ok||d.ok===false)throw new Error(d.error||d.message||'Request failed');return d;});}
-  function clearQrDesktopAccountCaches(){
-    [
-      'wallet_uid','nexbit_uid','userid','USERID','uid','userId','has_set_pwd','wallet_has_initialized',
-      'buysell_history','convert_history','recharge_history','withdraw_history',
-      'plan_history','plan_running_snapshot','loan_history','loan_records',
-      'xw_user_snapshot_v1','xw_user_orders_v1',
-      'KEY_NAME','KEY_AVATAR','wallet_user_name','wallet_user_avatar','user_avatar_url',
-      'approved_wallets','withdraw_password','withdraw_password_updated_at',
-      'daily_checkin_state_v1','roulette_records_v1','roulette_spin_consumed_v1',
-      'nexbit_notifications_v1','invite_bind_done','invite_ref','wallet_last_active_time',
-      'xw_qr_session_id','xw_qr_session_token','xw_qr_login_sync_pending',
-      'KEY_PASS','wallet_pass_val','pass_lock_stage_v4','pass_lock_until_v4',
-      'pass_wrong_count_v4','KEY_LOCK_DUR','KEY_TIME','wallet_lock_duration'
-    ].forEach(function(key){try{localStorage.removeItem(key);}catch(e){}});
-    try{sessionStorage.removeItem('xw_passcode_verified');}catch(e){}
-  }
-  window.xwApplyAccountSnapshot=function(snapshot){
-    if(!snapshot||snapshot.ok!==true||!snapshot.orders||!snapshot.portfolio)throw new Error('Incomplete account snapshot');
-    var orders=snapshot.orders;
-    var required=['recharge','withdraw','buysell','swap','plan','loans'];
-    required.forEach(function(type){if(!Array.isArray(orders[type]))throw new Error('Missing '+type+' account records');});
-    var mappedTrades=orders.buysell.map(function(o){
-      return Object.assign({},o,{
-        type:o.type||o.side||o.tradeType||'buy',
-        qty:Number(o.coinQty||o.qty||0),
-        note:o.note==='sync'?undefined:o.note
-      });
-    });
-    var holdingRows=Object.keys(snapshot.portfolio).map(function(coin){
-      return {type:'buy',coin:coin,qty:Number(snapshot.portfolio[coin]||0),amount:0,estimate:0,
-        tp:null,sl:null,second:null,priceRangePercent:null,time_us:'',status:'COMPLETED',
-        originalAmount:0,orderId:'',note:'sync'};
-    }).filter(function(o){return Number.isFinite(o.qty)&&o.qty>0;});
-    var plans=orders.plan.map(function(o){
-      var label=String(o.planName||o.plan||o.name||'');
-      var upper=label.toUpperCase();
-      var planLetter=(upper.match(/^([A-F])\s+PLAN/)||[])[1];
-      var planNumber={A:1,B:2,C:3,D:4,E:5,F:6}[planLetter];
-      var planId=o.planId!==undefined&&o.planId!==null?Number(o.planId):(planNumber||label);
-      return Object.assign({},o,{planId:planId,planName:label||planId,amount:Number(o.amount||0)});
-    });
-    localStorage.setItem('recharge_history',JSON.stringify(orders.recharge));
-    localStorage.setItem('withdraw_history',JSON.stringify(orders.withdraw));
-    localStorage.setItem('buysell_history',JSON.stringify(mappedTrades.concat(holdingRows)));
-    localStorage.setItem('convert_history',JSON.stringify(orders.swap));
-    localStorage.setItem('plan_history',JSON.stringify(plans));
-    localStorage.setItem('loan_history',JSON.stringify(orders.loans));
-    if(snapshot.settings&&snapshot.settings.approvedWallets!==undefined){
-      localStorage.setItem('approved_wallets',JSON.stringify(snapshot.settings.approvedWallets));
-    }
-    localStorage.setItem('xw_user_orders_v1',JSON.stringify(orders));
-    localStorage.setItem('xw_user_snapshot_v1',JSON.stringify(snapshot));
-    localStorage.setItem('xw_user_snapshot_synced_at',String(snapshot.syncedAt||Date.now()));
-    return true;
-  };
-  window.xwFetchAccountSnapshot=async function(uid){
-    uid=String(uid||'').trim();
-    if(!uid)throw new Error('Missing approved wallet account');
-    var results=await Promise.all([
-      fetch('/api/sync/'+encodeURIComponent(uid),{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}}),
-      fetch('/api/user/orders?userId='+encodeURIComponent(uid),{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}}),
-      fetch('/wallet/'+encodeURIComponent(uid)+'/balance',{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}})
-    ]);
-    var syncData=await results[0].json().catch(function(){return {};});
-    var orderData=await results[1].json().catch(function(){return {};});
-    var balanceData=await results[2].json().catch(function(){return {};});
-    if(!results[0].ok||syncData.ok!==true||String(syncData.uid||'')!==uid||!syncData.orders||
-       !Array.isArray(syncData.orders.recharge)||!Array.isArray(syncData.orders.withdraw)||
-       !Array.isArray(syncData.orders.buysell)||!Array.isArray(syncData.orders.swap)||
-       !Array.isArray(syncData.orders.plan)||!syncData.portfolio||typeof syncData.portfolio!=='object'){
-      throw new Error(syncData.error||'Primary wallet records could not be confirmed');
-    }
-    if(!results[1].ok||orderData.ok!==true||!Array.isArray(orderData.loans)){
-      throw new Error(orderData.error||'Loan order records could not be confirmed');
-    }
-    // The existing Crypto Management /wallet/:uid/balance contract returns
-    // { ok, uid, balance, portfolio }; it does not return userExists.
-    // Validate the fields that the deployed backend actually provides.
-    if(!results[2].ok||balanceData.ok!==true||
-       String(balanceData.uid||'')!==uid||!Number.isFinite(Number(balanceData.balance))){
-      throw new Error(balanceData.error||'The approved wallet account balance could not be confirmed');
-    }
-    var snapshot=Object.assign({},syncData,{
-      uid:uid,userExists:true,balance:Number(balanceData.balance),
-      orders:Object.assign({},syncData.orders,{loans:orderData.loans}),
-      portfolio:syncData.portfolio,
-      syncedAt:Date.now()
-    });
-    return snapshot;
-  };
-  async function confirmApprovedAccountSync(uid){
-    // The deployed /api/users/sync endpoint returns { ok:true } (not uid or
-    // userExists). The UID is independently verified by each read endpoint.
-    var userSync=await api('/api/users/sync',{userId:uid,userid:uid,qrLogin:true});
-    if(userSync.ok!==true)throw new Error(userSync.error||userSync.message||'Wallet account registration was not confirmed');
-    var snapshot=await window.xwFetchAccountSnapshot(uid);
-    if(!snapshot||snapshot.ok!==true||String(snapshot.uid)!==String(uid)||snapshot.userExists!==true)
-      throw new Error('The approved wallet account snapshot could not be verified');
-    window.xwApplyAccountSnapshot(snapshot);
-    return snapshot;
-  }
   function stopCamera(){if(scanFrame){cancelAnimationFrame(scanFrame);scanFrame=null;}if(cameraStream){cameraStream.getTracks().forEach(function(t){t.stop();});cameraStream=null;}var v=$('xw-qr-video');if(v){v.pause();v.srcObject=null;}}
   function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}if(expiryTimer){clearInterval(expiryTimer);expiryTimer=null;}}
   function close(){stopCamera();stopPolling();modal.style.display='none';modal.setAttribute('aria-hidden','true');if($('xw-qr-password'))$('xw-qr-password').value='';challenge=null;scanToken=null;approvalInFlight=false;}
@@ -6515,55 +6320,22 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   }
   async function pollQr(){if(!challenge||pollInFlight)return;var activeChallenge=challenge;var generation=qrGeneration;pollInFlight=true;try{var d=await api('/api/qr-login/poll',{challengeId:activeChallenge.challengeId,pollSecret:activeChallenge.pollSecret});
     if(generation!==qrGeneration||challenge!==activeChallenge)return;
-    if(d.status==='approved'&&d.uid){
-      stopPolling();
-      var approvedUid=String(d.uid);
+    if(d.status==='approved'&&d.uid){stopPolling();
       var scanSecret=String(activeChallenge.qrPayload||'').split(':')[2]||'';
-      var sessionToken=await deriveDesktopSessionToken(scanSecret,approvedUid);
-
-      // A QR approval replaces the old desktop identity. Remove only account-scoped
-      // caches, then hydrate them from the phone-approved UID's server records.
-      clearQrDesktopAccountCaches();
-      var currentAppFrame=document.getElementById('xw-app-frame');
-      if(currentAppFrame){currentAppFrame.style.visibility='hidden';currentAppFrame.setAttribute('aria-hidden','true');}
-      localStorage.setItem('xw_qr_login_sync_pending',approvedUid);
-      localStorage.setItem('wallet_uid',approvedUid);
-      localStorage.setItem('userid',approvedUid);
-      localStorage.setItem('nexbit_uid',approvedUid);
-       setStatus('xw-qr-status','✓ Scan successful. Phone approved. Synchronizing the wallet account…');
-
-      try{
-        await confirmApprovedAccountSync(approvedUid);
-        if(generation!==qrGeneration||challenge!==activeChallenge)return;
-        if(d.profile&&d.profile.name){
-          localStorage.setItem('KEY_NAME',d.profile.name);
-          localStorage.setItem('wallet_user_name',d.profile.name);
-        }
-        if(d.profile&&d.profile.avatarUrl){
-          localStorage.setItem('KEY_AVATAR',d.profile.avatarUrl);
-          localStorage.setItem('user_avatar_url',d.profile.avatarUrl);
-          localStorage.setItem('wallet_user_avatar',d.profile.avatarUrl);
-        }
-        localStorage.setItem('has_set_pwd','true');
-        localStorage.setItem('wallet_has_initialized','1');
-        localStorage.setItem('xw_qr_session_id',d.sessionId||'');
-        localStorage.setItem('xw_qr_session_token',sessionToken);
-         localStorage.removeItem('xw_qr_login_sync_pending');
-         sessionStorage.setItem('xw_passcode_verified','1');
-         setStatus('xw-qr-status','✓ Scan successful. Wallet data synchronized. Connecting live phone/computer sync…');
-         try{window.dispatchEvent(new Event('xw-account-sync-request'));}catch(e){}
-        setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},700);
-      }catch(syncError){
-        console.error('[XW QR full account sync failed]',syncError);
-        localStorage.removeItem('xw_qr_session_id');
-        localStorage.removeItem('xw_qr_session_token');
-        sessionStorage.removeItem('xw_passcode_verified');
-        setStatus('xw-qr-status','QR login failed: account data synchronization could not be confirmed. Refresh the QR code and scan again.');
-      }
-    }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){
-      stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');
-    }
-  }catch(e){if(generation===qrGeneration){console.warn('[XW QR poll]',e.message);setStatus('xw-qr-status','QR login failed: unable to confirm account synchronization. Please refresh the QR code and try again.');}}finally{if(generation===qrGeneration)pollInFlight=false;}}
+      var sessionToken=await deriveDesktopSessionToken(scanSecret,d.uid);
+      // Persist an explicit QR identity handoff. The dashboard iframe has its own
+      // UID bootstrap; this marker makes the phone-approved UID authoritative
+      // until the wallet balance endpoint confirms it has loaded that same UID.
+      localStorage.setItem('xw_qr_login_sync_pending',d.uid);
+      localStorage.setItem('wallet_uid',d.uid);localStorage.setItem('userid',d.uid);localStorage.setItem('nexbit_uid',d.uid);
+      if(d.profile&&d.profile.name){localStorage.setItem('KEY_NAME',d.profile.name);localStorage.setItem('wallet_user_name',d.profile.name);}if(d.profile&&d.profile.avatarUrl){localStorage.setItem('KEY_AVATAR',d.profile.avatarUrl);localStorage.setItem('user_avatar_url',d.profile.avatarUrl);}
+      localStorage.setItem('has_set_pwd','true');localStorage.setItem('wallet_has_initialized','1');
+      localStorage.setItem('xw_qr_session_id',d.sessionId||'');localStorage.setItem('xw_qr_session_token',sessionToken);
+      sessionStorage.setItem('xw_passcode_verified','1');
+      setStatus('xw-qr-status','QR scan successful. Phone approved; connecting and syncing the same wallet account…');
+      setTimeout(function(){close();window.location.replace('/wallet.html?view=wallet&qr_sync=1');},650);
+    }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');}
+  }catch(e){if(generation===qrGeneration)console.warn('[XW QR poll]',e.message);}finally{if(generation===qrGeneration)pollInFlight=false;}}
   async function startCamera(){
     setStatus('xw-qr-camera-status','Requesting camera access…');
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setStatus('xw-qr-camera-status','Camera access requires HTTPS and a supported browser.');return;}
@@ -9053,24 +8825,8 @@ canvas#lr-wheelCanvas {
 #custom-header-user .vip-badge svg{stroke:#42c8ff!important}
 #custom-header-user .vip-badge #vip-badge-text{color:#dcecff!important}
 #custom-header-user .header-trigger{border:1px solid transparent!important;border-radius:12px!important;padding:2px 6px!important;transition:all .18s ease}
-#custom-header-user.menu-open .header-trigger{background:transparent!important;border:0!important;border-color:transparent!important;outline:0!important;box-shadow:none!important}
-#custom-header-user.menu-open .vip-badge{border:0!important;border-color:transparent!important;background:transparent!important;box-shadow:none!important;color:#dcecff!important}
-#custom-header-user,#custom-header-user::before,#custom-header-user::after,
-#custom-header-user .header-trigger,#custom-header-user .header-trigger::before,
-#custom-header-user .header-trigger::after,
-#custom-header-user .header-trigger:focus,
-#custom-header-user .header-trigger:focus-visible,
-#custom-header-user.menu-open .header-trigger,
-#custom-header-user.menu-open .header-trigger:focus,
-#custom-header-user.menu-open .header-trigger:focus-visible{
-  background:transparent!important;border:0!important;border-color:transparent!important;
-  outline:0!important;box-shadow:none!important;
-}
-#custom-header-user .vip-badge,#custom-header-user.menu-open .vip-badge{
-  background:transparent!important;border:0!important;border-color:transparent!important;
-  outline:0!important;box-shadow:none!important;
-}
-
+#custom-header-user.menu-open .header-trigger{background:#102541!important;border:1px solid #39aaff!important;box-shadow:0 0 0 2px rgba(57,170,255,.12)!important}
+#custom-header-user.menu-open .vip-badge{border-color:#39aaff!important;color:#42c8ff!important}
 #custom-header-user.menu-open .vip-badge #vip-badge-text{color:#42c8ff!important}
 #custom-header-user .header-arrow{color:#dcecff!important}
 #main-menu-panel .menu-icon,#main-menu-panel svg{stroke:#42c8ff!important}

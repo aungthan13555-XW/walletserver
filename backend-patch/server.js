@@ -574,7 +574,7 @@ async function calcPortfolio(uid){
     const osnap = await db.ref(`orders/${t}`).once('value');
     const orders = osnap.val() || {};
     for (const [, o] of Object.entries(orders)) {
-      if (String(o.userId || o.user || o.uid || '') !== uid) continue;
+      if (String(o.userId) !== uid) continue;
       if (t === 'buysell') {
         const coin = o.coin || '';
         const qty = Number(o.coinQty || 0);
@@ -907,8 +907,8 @@ app.get('/api/sync/:uid', async (req, res) => {
     const balance = safeNumber(balSnap.val(), 0);
 
     // 2. 从 orders/ 路径读取所有类型完整订单
-    const orderTypes = ['recharge', 'withdraw', 'buysell', 'swap', 'plan', 'loans'];
-    const grouped = { recharge: [], withdraw: [], buysell: [], swap: [], plan: [], loans: [] };
+    const orderTypes = ['recharge', 'withdraw', 'buysell', 'swap', 'plan'];
+    const grouped = { recharge: [], withdraw: [], buysell: [], swap: [], plan: [] };
     const portfolioMap = {};
 
     const snapshots = await Promise.all(
@@ -919,70 +919,53 @@ app.get('/api/sync/:uid', async (req, res) => {
       const t = orderTypes[i];
       const snap = snapshots[i];
       const raw = snap.exists() ? snap.val() : {};
-      const orders = Object.entries(raw).filter(([, o]) =>
-        o && String(o.userId || o.user || o.uid || '') === uid
-      ).map(([orderKey, o]) => ({ ...o, orderId: o.orderId || orderKey }));
+      const orders = Object.values(raw).filter(o => o.userId === uid || o.user === uid);
 
-      for (const original of orders) {
-        const o = { ...original, orderType: t };
+      // 添加 type 标记确保前端能识别
+      for (const o of orders) {
+        o.orderType = t;
+        // buysell 统一 type 字段给前端
         if (t === 'buysell') {
           o.type = o.side || o.tradeType || o.type || 'buy';
-          const coin = String(o.coin || '').toUpperCase();
-          const coinQty = Number(o.coinQty || o.qty || 0);
-          const side = String(o.side || o.tradeType || o.type || 'buy').toLowerCase();
-          if (coin && Number.isFinite(coinQty) && coinQty > 0) {
-            portfolioMap[coin] = (portfolioMap[coin] || 0) + (side === 'buy' ? coinQty : -coinQty);
+          // 聚合持仓
+          const coin = o.coin || '';
+          const coinQty = Number(o.coinQty || 0);
+          const isBuy = (String(o.side || o.tradeType || '').toLowerCase() === 'buy');
+          if (coin && coinQty > 0) {
+            portfolioMap[coin] = (portfolioMap[coin] || 0) + (isBuy ? coinQty : -coinQty);
           }
         }
+        // swap 订单：卖出coin → 获得USDT，反映到持仓
         if (t === 'swap') {
-          const scoin = String(o.coin || '').toUpperCase();
+          const scoin = o.coin || '';
           const samt = Number(o.amount || 0);
           const uamt = Number(o.usdtAmount || 0);
-          if (scoin && Number.isFinite(samt) && samt > 0) {
+          if (scoin && samt > 0) {
             portfolioMap[scoin] = (portfolioMap[scoin] || 0) - samt;
           }
-          if (Number.isFinite(uamt) && uamt > 0) {
+          if (uamt > 0) {
             portfolioMap['USDT'] = (portfolioMap['USDT'] || 0) + uamt;
           }
         }
       }
-      grouped[t] = sortByTimeDesc(orders.map(o => ({ ...o })));
+
+      grouped[t] = sortByTimeDesc(orders);
     }
 
+    // 过滤零持仓
     const portfolio = {};
     for (const [coin, qty] of Object.entries(portfolioMap)) {
-      if (qty > 0.0000001) portfolio[coin] = Number(qty.toFixed(8));
+      if (qty > 0.0000001) portfolio[coin] = Number(qty.toFixed(6));
     }
 
+    // 3. 用户设置（提款密码、批准钱包等）
     let settings = {};
     try {
       const setSnap = await db.ref(`users/${uid}/settings`).once('value');
-      settings = setSnap.exists() ? (setSnap.val() || {}) : {};
+      settings = setSnap.exists() ? setSnap.val() : {};
     } catch(e) {}
 
-    let settledPlans = [];
-    try {
-      const settledSnap = await db.ref('settled_plans').once('value');
-      const settledRaw = settledSnap.val() || {};
-      settledPlans = Object.values(settledRaw).filter(x =>
-        x && String(x.uid || x.userId || '') === uid
-      ).sort((a,b) => Number(b.settleTime || b.timestamp || 0) - Number(a.settleTime || a.timestamp || 0));
-    } catch(e) {}
-
-    const userSnap = await db.ref(`users/${uid}`).once('value');
-    const userData = userSnap.val() || {};
-    const user = {
-      wallet: userData.wallet || '',
-      walletName: userData.walletName || userData.name || '',
-      avatarUrl: userData.avatarUrl || (userData.walletClientProfile && userData.walletClientProfile.avatarUrl) || '',
-      vipLevel: userData.vipLevel || userData.vip || 0,
-      lastUpdate: userData.lastUpdate || 0
-    };
-
-    return res.json({
-      ok: true, uid, userExists: userSnap.exists(), balance, portfolio,
-      orders: grouped, settledPlans, settings, user, syncedAt: Date.now()
-    });
+    return res.json({ ok: true, uid, balance, portfolio, orders: grouped, settings });
 
   } catch (e) {
     console.error('/api/sync error', e);
@@ -1417,16 +1400,15 @@ app.get('/api/user/orders', async (req, res) => {
     if (!uid) return res.status(400).json({ ok: false, error: 'missing userId' });
     if (!isSafeUid(uid)) return res.status(400).json({ ok: false, error: 'invalid uid' });
 
-    const match = (o) => o && (String(o.userId || o.user || o.uid || '') === String(uid));
+    const match = (o) => o && (String(o.userId) === String(uid) || String(o.user) === String(uid));
 
-    const [rechargeSnap, withdrawSnap, buysellSnap, loansSnap, swapSnap, planSnap] =
+    const [rechargeSnap, withdrawSnap, buysellSnap, loansSnap, swapSnap] =
       await Promise.all([
         db.ref('orders/recharge').once('value'),
         db.ref('orders/withdraw').once('value'),
         db.ref('orders/buysell').once('value'),
         db.ref('orders/loans').once('value'),
-        db.ref('orders/swap').once('value'),
-        db.ref('orders/plan').once('value')
+        db.ref('orders/swap').once('value')
       ]);
 
     const toList = (snap) => {
@@ -1448,8 +1430,7 @@ app.get('/api/user/orders', async (req, res) => {
       withdraw: sortDesc(toList(withdrawSnap)),
       buysell:  sortDesc(toList(buysellSnap)),
       loans:    sortDesc(toList(loansSnap)),
-      swap:     sortDesc(toList(swapSnap)),
-      plan:     sortDesc(toList(planSnap))
+      swap:     sortDesc(toList(swapSnap))
     });
   } catch (e) {
     console.error('/api/user/orders error', e);
@@ -4065,34 +4046,8 @@ app.get('/wallet/:uid/sse', async (req, res) => {
 });
 
 /* ---------------------------------------------------------
-   Firebase watchers — cross-device account/order synchronization
+   Firebase watchers
 --------------------------------------------------------- */
-async function broadcastOrderSync(kind, orderId, rawOrder) {
-  try {
-    if (!rawOrder || typeof rawOrder !== 'object') return;
-    const uid = String(rawOrder.userId || rawOrder.user || rawOrder.uid || '').trim();
-    if (!uid || !isSafeUid(uid)) return;
-    const order = { ...rawOrder, orderId: rawOrder.orderId || orderId, orderType: kind };
-    broadcastSSE({
-      type: 'account-sync', userId: uid, typeName: kind,
-      order, updatedAt: Date.now()
-    });
-    if (kind === 'buysell' || kind === 'swap') {
-      const [balanceSnap, portfolio] = await Promise.all([
-        db.ref(`users/${uid}/balance`).once('value'),
-        calcPortfolio(uid)
-      ]);
-      broadcastSSE({
-        type: 'balance', userId: uid,
-        balance: safeNumber(balanceSnap.val(), 0),
-        portfolio, source: 'account_order_sync'
-      });
-    }
-  } catch (e) {
-    console.warn('[account-sync] order broadcast failed:', e.message);
-  }
-}
-
 try {
   if (db) {
     const ordersRef = db.ref('orders');
@@ -4100,43 +4055,16 @@ try {
       try {
         const kind = snap.key;
         const val = snap.val() || {};
-        Object.entries(val).forEach(([id, ord]) => {
-          try {
-            const normalized = { ...ord, userId: ord && (ord.userId || ord.user || ord.uid) };
-            broadcastSSE({ type:'update', typeName: kind, userId: normalized.userId, order:normalized });
-            broadcastOrderSync(kind, id, normalized);
-          } catch(e){}
-        });
+        Object.values(val).forEach(ord => { try { broadcastSSE({ type:'update', typeName: kind, order:ord }); } catch(e){} });
       } catch(e){}
     });
     ordersRef.on('child_added', (snap) => {
       try {
         const kind = snap.key;
         const val = snap.val() || {};
-        Object.entries(val).forEach(([id, ord]) => {
-          try {
-            const normalized = { ...ord, userId: ord && (ord.userId || ord.user || ord.uid) };
-            broadcastSSE({ type: (kind === 'buysell' ? 'buysell' : 'new'), typeName: kind, userId: normalized.userId, order:normalized });
-            broadcastOrderSync(kind, id, normalized);
-          } catch(e){}
-        });
+        Object.values(val).forEach(ord => { try { broadcastSSE({ type: (kind === 'buysell' ? 'buysell' : 'new'), typeName: kind, order:ord }); } catch(e){} });
       } catch(e){}
     });
-
-    const settledPlansRef = db.ref('settled_plans');
-    const onSettledPlanChange = (snap) => {
-      try {
-        const value = snap.val() || {};
-        const uid = String(value.uid || value.userId || '').trim();
-        if (!uid || !isSafeUid(uid)) return;
-        broadcastSSE({
-          type:'account-sync', userId:uid, typeName:'plan-settlement',
-          order:{ ...value, orderId:snap.key }, updatedAt:Date.now()
-        });
-      } catch(e){}
-    };
-    settledPlansRef.on('child_added', onSettledPlanChange);
-    settledPlansRef.on('child_changed', onSettledPlanChange);
 
     const usersRef = db.ref('users');
     usersRef.on('child_changed', async (snap) => {
@@ -4146,7 +4074,6 @@ try {
         if (data.balance !== undefined) {
           const pf = await calcPortfolio(uid);
           broadcastSSE({ type:'balance', userId: uid, balance: safeNumber(data.balance,0), portfolio: pf });
-          broadcastSSE({ type:'account-sync', userId:uid, typeName:'user-balance', updatedAt:Date.now() });
         }
       } catch(e){}
     });
