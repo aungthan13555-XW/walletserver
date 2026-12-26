@@ -522,6 +522,18 @@ function closeMainMenuOnOutside() {
             <img class="opt-avatar" src="https://i.pinimg.com/736x/4f/5d/2c/4f5d2c5f1f8d613051e06480d295f156.jpg" onclick="changeAvatar(this.src)">
             <img class="opt-avatar" src="https://i.pinimg.com/1200x/db/0b/0b/db0b0bba5413ae4ddf9716894e8c146c.jpg" onclick="changeAvatar(this.src)">
         </div>
+        <section id="xw-contact-binding" style="margin:18px 0 14px;padding:14px;border:1px solid rgba(74,145,220,.30);border-radius:16px;background:rgba(8,22,43,.55);text-align:left;">
+          <div style="font-size:15px;font-weight:700;color:#f4f7ff;margin-bottom:12px;">Account Contact Details</div>
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid rgba(148,163,184,.15);">
+            <div style="flex:1;min-width:0;"><div style="font-size:12px;color:#9fb0c8;margin-bottom:4px;">Phone Number</div><div id="xw-bound-phone" style="font-size:14px;color:#eef5ff;overflow-wrap:anywhere;">Not Bound</div></div>
+            <button type="button" onclick="xwEditContact('phone')" style="border:1px solid #397fc5;background:rgba(31,112,190,.16);color:#8fc7ff;border-radius:9px;padding:7px 12px;font-size:12px;">Bind / Change</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 0 2px;">
+            <div style="flex:1;min-width:0;"><div style="font-size:12px;color:#9fb0c8;margin-bottom:4px;">Email Address</div><div id="xw-bound-email" style="font-size:14px;color:#eef5ff;overflow-wrap:anywhere;">Not Bound</div></div>
+            <button type="button" onclick="xwEditContact('email')" style="border:1px solid #397fc5;background:rgba(31,112,190,.16);color:#8fc7ff;border-radius:9px;padding:7px 12px;font-size:12px;">Bind / Change</button>
+          </div>
+          <div style="font-size:10px;color:#8295b1;margin-top:10px;line-height:1.45;">Contact details are saved directly and synchronized with the admin dashboard. No verification code is required.</div>
+        </section>
         <a href="https://t.me/xwallettonlineservice" target="_blank" class="contact-service-btn"><span data-i18n="wallet.contactService">Contact Online Service</span></a>
         <button class="panel-close-btn" onclick="toggleWalletList()"><span data-i18n="wallet.close">Close</span></button>
     </div>
@@ -9355,5 +9367,35 @@ html,body{background:#080f20!important}
   }
   window.addEventListener('pageshow',reconcileGate);
   window.addEventListener('resize',function(){if(frame&&window.matchMedia('(max-width:850px)').matches){frame.style.height='calc(100dvh - 130px)';frame.style.minHeight='0'}});
+})();
+</script>
+
+
+<script id="xw-direct-contact-binding">
+(function(){
+  'use strict';
+  function getUid(){return String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();}
+  function render(p){var ph=document.getElementById('xw-bound-phone'),em=document.getElementById('xw-bound-email');if(ph)ph.textContent=p&&p.phoneBound?(p.phoneMasked||'Bound'):'Not Bound';if(em)em.textContent=p&&p.emailBound?(p.emailMasked||'Bound'):'Not Bound';}
+  async function load(){var uid=getUid();if(!uid)return;try{var r=await fetch('/api/user/contact-profile?uid='+encodeURIComponent(uid),{cache:'no-store'});var j=await r.json();if(r.ok&&j.ok)render(j.profile||{});}catch(e){console.warn('[XW contact] load failed',e.message);}}
+  window.xwEditContact=async function(field){
+    if(field!=='phone'&&field!=='email')return;
+    var uid=getUid();if(!uid){alert('Please log in to your wallet first.');return;}
+    var label=field==='phone'?'phone number':'email address';
+    var value=prompt('Enter your '+label+'. Leave empty to remove it:');
+    if(value===null)return;value=String(value).trim();
+    if(field==='email'&&value&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)){alert('Please enter a valid email address.');return;}
+    if(field==='phone'&&value&&!/^\+?[0-9 ()-]{6,24}$/.test(value)){alert('Please enter a valid phone number with country code.');return;}
+    var password=prompt('For account security, enter your current Wallet Password to save this change:');
+    if(password===null||!password){alert('Wallet password is required to save contact details.');return;}
+    try{
+      var body={uid:uid,field:field,value:value,password:password};
+      var r=await fetch('/api/user/contact-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      var j=await r.json().catch(function(){return {};});
+      if(!r.ok||!j.ok)throw new Error(j.error||j.message||'Unable to save contact details');
+      render(j.profile||{});alert(field==='phone'?'Phone number saved.':'Email address saved.');
+    }catch(e){alert(e.message||'Unable to save contact details.');}
+  };
+  document.addEventListener('DOMContentLoaded',load);load();
+  window.addEventListener('xw-account-sync-request',load);
 })();
 </script>
