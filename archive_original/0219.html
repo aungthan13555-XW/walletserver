@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto.com Trading Terminal</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: transparent;
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== 响应式包装容器 ===== */
+.scene-wrapper {
+  width: 100%;
+  overflow: hidden;
+}
+
+/* ===== 整体场景 ===== */
+.scene {
+  position: relative;
+  margin: 0 auto;
+  width: 1300px;
+  height: 814px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  overflow: visible;
+  transform-origin: top left;
+}
+/* ===== 显示器整体 ===== */
+.monitor {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 屏幕外壳 */
+.screen-bezel {
+  width: 1180px;
+  height: 650px;
+  background: #111115;
+  border-radius: 16px;
+  padding: 10px;
+  box-shadow:
+    0 0 0 2px #2a2a35,
+    0 0 0 5px #0d0d12,
+    0 0 0 6px #3a3a45,
+    0 20px 60px rgba(0,0,0,0.7),
+    inset 0 1px 0 rgba(255,255,255,0.03);
+  position: relative;
+}
+/* 屏幕内容区 */
+.screen-content {
+  width: 100%;
+  height: 100%;
+  background: #0a0a0f;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===== 交易终端 UI ===== */
+.terminal {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #0d0d14;
+}
+
+/* --- 顶部工具栏 --- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  background: #111118;
+  border-bottom: 1px solid #1e1e2a;
+  padding: 0 10px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.toolbar .star-btn {
+  width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  color: #888;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
+  transition: color 0.2s;
+}
+.toolbar .star-btn:hover { color: #f59e0b; }
+.toolbar .tab {
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #aaa;
+  cursor: pointer;
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  transition: all 0.15s;
+}
+.toolbar .tab.active {
+  background: #1e1e2e;
+  color: #fff;
+  font-weight: 500;
+}
+.toolbar .tab:hover { color: #fff; background: #1a1a28; }
+.toolbar .tab-add {
+  padding: 4px 8px;
+  color: #666;
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 16px;
+  border: none;
+  background: transparent;
+  transition: all 0.15s;
+}
+.toolbar .tab-add:hover { color: #aaa; background: #1a1a28; }
+.toolbar .spacer { flex: 1; }
+.toolbar .tool-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: #999;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.toolbar .tool-btn:hover { color: #fff; background: #1e1e2e; }
+.toolbar .balance {
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 0 12px;
+}
+.toolbar .balance-change {
+  color: #00d4aa;
+  font-size: 11px;
+  margin-left: 4px;
+}
+
+/* --- 主区域 --- */
+.main-area {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* 左侧市场面板 */
+.left-panel {
+  width: 210px;
+  background: #0f0f18;
+  border-right: 1px solid #1e1e2a;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.left-panel .pair-header {
+  padding: 12px 14px 8px;
+  border-bottom: 1px solid #1a1a26;
+}
+.left-panel .pair-name {
+  font-size: 13px;
+  color: #aaa;
+  font-weight: 500;
+}
+.left-panel .pair-price {
+  font-size: 20px;
+  font-weight: 700;
+  color: #00d4aa;
+  margin: 2px 0;
+}
+.left-panel .pair-change {
+  font-size: 11px;
+  color: #00d4aa;
+}
+.left-panel .data-group {
+  padding: 6px 14px;
+}
+.left-panel .data-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 0;
+  font-size: 11px;
+}
+.left-panel .data-label { color: #666; }
+.left-panel .data-value { color: #ddd; font-weight: 500; }
+.left-panel .data-value.up { color: #00d4aa; }
+.left-panel .data-value.down { color: #ef5350; }
+
+/* 中央图表区 */
+.chart-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #0a0a0f;
+}
+.chart-toolbar {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 8px;
+  gap: 2px;
+  border-bottom: 1px solid #1a1a26;
+  flex-shrink: 0;
+}
+.chart-toolbar .tf-btn {
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #777;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  transition: all 0.15s;
+}
+.chart-toolbar .tf-btn.active {
+  background: #1e1e30;
+  color: #fff;
+  font-weight: 500;
+}
+.chart-toolbar .tf-btn:hover { color: #ddd; }
+.chart-toolbar .chart-sep { width: 1px; height: 16px; background: #1e1e2a; margin: 0 6px; }
+.chart-toolbar .chart-indicator-btn {
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  color: #666;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  transition: all 0.15s;
+}
+.chart-toolbar .chart-indicator-btn:hover { color: #aaa; }
+.chart-canvas-wrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+.chart-canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 右侧交易面板 */
+.right-panel {
+  width: 270px;
+  background: #0f0f18;
+  border-left: 1px solid #1e1e2a;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: 0 12px;
+}
+.right-panel .order-type-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 0 6px;
+}
+.right-panel .order-type-tab {
+  flex: 1;
+  padding: 6px 0;
+  text-align: center;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid #1e1e2a;
+  background: transparent;
+  color: #888;
+  transition: all 0.15s;
+}
+.right-panel .order-type-tab.active {
+  background: #1a1a2e;
+  color: #fff;
+  border-color: #3a3a50;
+}
+.right-panel .order-type-tab:hover { color: #ddd; }
+.right-panel .buy-sell-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px 0 8px;
+}
+.right-panel .buy-sell-btn {
+  flex: 1;
+  padding: 7px 0;
+  text-align: center;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s;
+}
+.right-panel .buy-sell-btn.buy {
+  background: #00d4aa;
+  color: #000;
+}
+.right-panel .buy-sell-btn.sell {
+  background: #1e1e2a;
+  color: #ef5350;
+  border: 1px solid #3a1e1e;
+}
+.right-panel .buy-sell-btn:hover { filter: brightness(1.1); }
+.right-panel .input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0;
+}
+.right-panel .input-label {
+  font-size: 10px;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 4px;
+}
+.right-panel .input-field {
+  display: flex;
+  align-items: center;
+  background: #14141e;
+  border: 1px solid #1e1e2e;
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: #fff;
+  font-size: 13px;
+}
+.right-panel .input-field input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #fff;
+  outline: none;
+  font-size: 13px;
+  font-family: inherit;
+}
+.right-panel .input-field .suffix {
+  color: #666;
+  font-size: 11px;
+  margin-left: 6px;
+}
+.right-panel .leverage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+.right-panel .leverage-label {
+  font-size: 10px;
+  color: #666;
+  text-transform: uppercase;
+}
+.right-panel .leverage-val {
+  font-size: 12px;
+  color: #fff;
+  font-weight: 500;
+}
+.right-panel .leverage-slider {
+  width: 100%;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: #1e1e2e;
+  border-radius: 4px;
+  outline: none;
+  margin: 2px 0 6px;
+}
+.right-panel .leverage-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: #3b82f6;
+  cursor: pointer;
+}
+.right-panel .toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+.right-panel .toggle-label {
+  font-size: 11px;
+  color: #aaa;
+}
+.right-panel .toggle-switch {
+  width: 36px; height: 20px;
+  background: #1e1e2e;
+  border-radius: 10px;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.2s;
+}
+.right-panel .toggle-switch.on {
+  background: #3b82f6;
+}
+.right-panel .toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 16px; height: 16px;
+  background: #fff;
+  border-radius: 50%;
+  transition: left 0.2s;
+}
+.right-panel .toggle-switch.on::after { left: 18px; }
+.right-panel .place-order-btn {
+  width: 100%;
+  padding: 12px;
+  border-radius: 999px;
+  background: #3b82f6;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  margin: 10px 0 4px;
+  transition: all 0.2s;
+}
+.right-panel .place-order-btn:hover {
+  background: #2563eb;
+  box-shadow: 0 0 20px rgba(59,130,246,0.4);
+}
+.right-panel .place-order-btn:active {
+  transform: scale(0.98);
+}
+.right-panel .order-summary {
+  font-size: 10px;
+  color: #666;
+  padding: 4px 0;
+  line-height: 1.6;
+}
+
+/* --- 底部面板 --- */
+.bottom-panel {
+  height: 140px;
+  background: #0f0f18;
+  border-top: 1px solid #1e1e2a;
+  display: flex;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.bottom-left {
+  flex: 1;
+  border-right: 1px solid #1e1e2a;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bottom-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bottom-header {
+  display: flex;
+  align-items: center;
+  padding: 4px 12px;
+  gap: 8px;
+  border-bottom: 1px solid #1a1a26;
+  height: 28px;
+  flex-shrink: 0;
+}
+.bottom-header .bh-tab {
+  font-size: 11px;
+  color: #888;
+  cursor: pointer;
+  padding: 2px 0;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+}
+.bottom-header .bh-tab.active {
+  color: #fff;
+  border-bottom-color: #3b82f6;
+}
+.bottom-header .bh-spacer { flex: 1; }
+.bottom-header .bh-btn {
+  font-size: 10px;
+  color: #666;
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  transition: all 0.15s;
+}
+.bottom-header .bh-btn:hover { color: #aaa; }
+.bottom-header .bh-btn.cancel-all {
+  color: #ef5350;
+  border: 1px solid #3a1e1e;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-weight: 500;
+}
+.bottom-table-wrap {
+  flex: 1;
+  overflow-y: auto;
+  font-size: 10px;
+}
+.bottom-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.bottom-table th {
+  color: #555;
+  font-weight: 500;
+  padding: 3px 8px;
+  text-align: left;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  background: #0f0f18;
+}
+.bottom-table td {
+  color: #ccc;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.bottom-table tr:hover td { background: #151522; }
+.bottom-table .up { color: #00d4aa; }
+.bottom-table .down { color: #ef5350; }
+
+/* 标题区域 */
+.hero-text {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  margin-bottom: 12px;
+}
+.hero-text .main-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.5px;
+  line-height: 1.3;
+}
+.hero-text .sub-title {
+  font-size: 14px;
+  color: rgba(255,255,255,0.7);
+  font-weight: 400;
+  margin-top: 6px;
+  letter-spacing: 0.2px;
+}
+
+/* 支架 */
+.stand {
+  width: 180px;
+  height: 50px;
+  background: linear-gradient(180deg, #3a3a48 0%, #1e1e28 100%);
+  border-radius: 0 0 10px 10px;
+  margin-top: -2px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
+.stand-neck {
+  width: 45px;
+  height: 30px;
+  background: linear-gradient(180deg, #2a2a38 0%, #1a1a25 100%);
+  margin: 0 auto;
+  border-radius: 0 0 5px 5px;
+}
+.stand-base {
+  width: 220px;
+  height: 12px;
+  background: linear-gradient(180deg, #2a2a38 0%, #14141e 100%);
+  border-radius: 6px;
+  margin: 0 auto;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+}
+
+/* 响应式滚动条 */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2a2a3a; border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: #3a3a4a; }
+</style>
+</head>
+<body>
+<div class="scene-wrapper" id="scene-wrapper"><div class="scene">
+  <div class="hero-text">
+    <div class="main-title">Power meets precision</div>
+    <div class="sub-title">Trade with institutional-grade tools and instant liquidity</div>
+  </div>
+
+  <div class="monitor">
+    <!-- 屏幕外壳 -->
+    <div class="screen-bezel">
+      <div class="screen-content">
+        <div class="terminal">
+          <!-- 顶部工具栏 -->
+          <div class="toolbar">
+            <button class="star-btn" title="Watchlist">&#9733;</button>
+            <button class="tab active" data-pair="BTC/USD">BTC/USD</button>
+            <button class="tab" data-pair="ETH/USD">ETH/USD</button>
+            <button class="tab" data-pair="SOL/USD">SOL/USD</button>
+            <button class="tab" data-pair="XRP/USD">XRP/USD</button>
+            <button class="tab-add">+</button>
+            <div class="spacer"></div>
+            <button class="tool-btn">+ Add widget</button>
+            <button class="tool-btn" style="font-size:15px;">&#9881;</button>
+            <button class="tool-btn" style="font-size:13px;">&#8635;</button>
+            <span class="balance">$175,300.21</span>
+            <span class="balance-change">+0.4%</span>
+          </div>
+
+          <!-- 主区域 -->
+          <div class="main-area">
+            <!-- 左侧市场面板 -->
+            <div class="left-panel">
+              <div class="pair-header">
+                <div class="pair-name">BTC / USD</div>
+                <div class="pair-price" id="btc-price">119,500.07</div>
+                <div class="pair-change" id="btc-change">+5,507.00 (+4.84%)</div>
+              </div>
+              <div class="data-group">
+                <div class="data-row"><span class="data-label">24h High</span><span class="data-value">117,000.00</span></div>
+                <div class="data-row"><span class="data-label">24h Low</span><span class="data-value">110,000.00</span></div>
+                <div class="data-row"><span class="data-label">24h Vol</span><span class="data-value">$2,764,332,800</span></div>
+                <div class="data-row"><span class="data-label">Bid</span><span class="data-value up">119,492.00</span></div>
+                <div class="data-row"><span class="data-label">Ask</span><span class="data-value down">119,502.00</span></div>
+                <div class="data-row"><span class="data-label">Open Interest</span><span class="data-value">500.0 BTC</span></div>
+                <div class="data-row"><span class="data-label">Market Cap</span><span class="data-value">$378,322.00B</span></div>
+                <div class="data-row"><span class="data-label">Circ. Supply</span><span class="data-value">19.8M BTC</span></div>
+                <div class="data-row"><span class="data-label">Max Supply</span><span class="data-value">&#8734;</span></div>
+                <div class="data-row"><span class="data-label">All-time High</span><span class="data-value">$69,044</span></div>
+                <div class="data-row"><span class="data-label">ATH Change</span><span class="data-value up">-69.1%</span></div>
+              </div>
+            </div>
+
+            <!-- 中央K线图 -->
+            <div class="chart-area">
+              <div class="chart-toolbar">
+                <button class="tf-btn">1m</button>
+                <button class="tf-btn">5m</button>
+                <button class="tf-btn">15m</button>
+                <button class="tf-btn active">1H</button>
+                <button class="tf-btn">4H</button>
+                <button class="tf-btn">1D</button>
+                <button class="tf-btn">1W</button>
+                <span class="chart-sep"></span>
+                <button class="chart-indicator-btn">MA</button>
+                <button class="chart-indicator-btn">EMA</button>
+                <button class="chart-indicator-btn">BB</button>
+                <button class="chart-indicator-btn">VOL</button>
+                <button class="chart-indicator-btn">MACD</button>
+                <button class="chart-indicator-btn">RSI</button>
+              </div>
+              <div class="chart-canvas-wrap" id="chart-wrap">
+                <canvas id="chart-canvas"></canvas>
+              </div>
+            </div>
+
+            <!-- 右侧交易面板 -->
+            <div class="right-panel">
+              <div class="order-type-tabs">
+                <button class="order-type-tab active">Limit</button>
+                <button class="order-type-tab">Market</button>
+                <button class="order-type-tab">Stop Limit</button>
+              </div>
+              <div class="buy-sell-tabs">
+                <button class="buy-sell-btn buy active" id="btn-buy">Buy</button>
+                <button class="buy-sell-btn sell" id="btn-sell">Sell</button>
+              </div>
+              <div class="input-group">
+                <span class="input-label">Price (USD)</span>
+                <div class="input-field"><input type="text" value="119,500.07" id="price-input"><span class="suffix">USD</span></div>
+                <span class="input-label">Quantity</span>
+                <div class="input-field"><input type="text" value="0.1" id="qty-input"><span class="suffix">BTC</span></div>
+                <div class="leverage-row">
+                  <span class="leverage-label">Leverage</span>
+                  <span class="leverage-val" id="lev-val">10x</span>
+                </div>
+                <input type="range" class="leverage-slider" min="1" max="125" value="10" id="lev-slider">
+              </div>
+              <div class="toggle-row">
+                <span class="toggle-label">TP / SL</span>
+                <div class="toggle-switch" id="toggle-tpsl"></div>
+              </div>
+              <div class="toggle-row">
+                <span class="toggle-label">Post Only</span>
+                <div class="toggle-switch" id="toggle-postonly"></div>
+              </div>
+              <button class="place-order-btn" id="place-order-btn">Place Order</button>
+              <div class="order-summary">
+                <div>Order Value: <span style="color:#ddd;">$11,950.01</span></div>
+                <div>Fee: <span style="color:#ddd;">0.00 USD</span></div>
+                <div>Margin: <span style="color:#ddd;">$1,195.00</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部面板 -->
+          <div class="bottom-panel">
+            <div class="bottom-left">
+              <div class="bottom-header">
+                <span class="bh-tab active">Open Orders</span>
+                <span class="bh-tab">Positions</span>
+                <span class="bh-tab">Order History</span>
+                <span class="bh-spacer"></span>
+                <button class="bh-btn cancel-all">Cancel All</button>
+              </div>
+              <div class="bottom-table-wrap">
+                <table class="bottom-table">
+                  <thead>
+                    <tr><th>Status</th><th>Side</th><th>Type</th><th>Size</th><th>Entry</th><th>Order Value</th><th>Total</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Working</td><td class="up">Buy</td><td>Limit</td><td>1.00 BTC</td><td>$10,000.00</td><td>$10,000.00</td><td>$10,000.00</td></tr>
+                    <tr><td>Working</td><td class="down">Sell</td><td>Limit</td><td>0.50 BTC</td><td>$12,500.00</td><td>$6,250.00</td><td>$6,250.00</td></tr>
+                    <tr><td>Filled</td><td class="up">Buy</td><td>Market</td><td>2.00 BTC</td><td>$9,800.00</td><td>$19,600.00</td><td>$19,600.00</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="bottom-right">
+              <div class="bottom-header">
+                <span class="bh-tab active">Trade History</span>
+                <span class="bh-spacer"></span>
+                <button class="bh-btn">All Timeframe</button>
+                <button class="bh-btn">All Sides</button>
+              </div>
+              <div class="bottom-table-wrap">
+                <table class="bottom-table">
+                  <thead>
+                    <tr><th>Instrument</th><th>Order</th><th>Trigger Condition</th><th>Side</th><th>Limit Price</th><th>Created Time</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>BTC/USD</td><td>Limit</td><td>GTC</td><td class="up">Buy</td><td>$10,000.00</td><td>2024-09-12 07:07:08</td></tr>
+                    <tr><td>BTC/USD</td><td>Limit</td><td>GTC</td><td class="down">Sell</td><td>$12,000.00</td><td>2024-09-12 10:57:19</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- 支架 -->
+    <div class="stand">
+      <div class="stand-neck"></div>
+    </div>
+    <div class="stand-base"></div>
+  </div>
+</div></div>
+
+<script>
+(function() {
+  // ========== 响应式动态缩放 ==========
+  const SCENE_WIDTH = 1300;
+  const SCENE_HEIGHT = 814;
+  const scene = document.querySelector('.scene');
+  const wrapper = document.getElementById('scene-wrapper');
+
+  function rescale() {
+    const vw = window.innerWidth;
+    const scale = Math.min(vw / SCENE_WIDTH, 1);
+    scene.style.transform = 'scale(' + scale + ')';
+    wrapper.style.height = (SCENE_HEIGHT * scale) + 'px';
+  }
+
+  window.addEventListener('resize', rescale);
+  rescale();
+
+  // ========== 交互功能 ==========
+  // 标签页切换
+  document.querySelectorAll('.toolbar .tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+      document.querySelectorAll('.toolbar .tab').forEach(t => t.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+
+  // 时间周期切换
+  document.querySelectorAll('.tf-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      drawChart();
+    });
+  });
+
+  // Order Type tabs
+  document.querySelectorAll('.order-type-tab').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.order-type-tab').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+
+  // Buy/Sell toggle
+  document.getElementById('btn-buy').addEventListener('click', function() {
+    this.classList.add('active');
+    document.getElementById('btn-sell').classList.remove('active');
+    updatePlaceOrderBtn();
+  });
+  document.getElementById('btn-sell').addEventListener('click', function() {
+    this.classList.add('active');
+    document.getElementById('btn-buy').classList.remove('active');
+    updatePlaceOrderBtn();
+  });
+
+  function updatePlaceOrderBtn() {
+    const btn = document.getElementById('place-order-btn');
+    const isBuy = document.getElementById('btn-buy').classList.contains('active');
+    btn.style.background = isBuy ? '#3b82f6' : '#ef5350';
+    btn.textContent = isBuy ? 'Place Order' : 'Place Sell Order';
+  }
+
+  // Toggle switches
+  ['toggle-tpsl', 'toggle-postonly'].forEach(id => {
+    document.getElementById(id).addEventListener('click', function() {
+      this.classList.toggle('on');
+    });
+  });
+
+  // Leverage slider
+  document.getElementById('lev-slider').addEventListener('input', function() {
+    document.getElementById('lev-val').textContent = this.value + 'x';
+  });
+
+  // Place Order button
+  document.getElementById('place-order-btn').addEventListener('click', function() {
+    const isBuy = document.getElementById('btn-buy').classList.contains('active');
+    const side = isBuy ? 'Buy' : 'Sell';
+    const price = document.getElementById('price-input').value;
+    const qty = document.getElementById('qty-input').value;
+    const btn = this;
+    const origText = btn.textContent;
+
+    btn.textContent = 'Order Placed!';
+    btn.style.background = '#00d4aa';
+    btn.style.color = '#000';
+
+    setTimeout(() => {
+      btn.textContent = origText;
+      updatePlaceOrderBtn();
+      btn.style.color = '#fff';
+    }, 2000);
+  });
+
+  // Bottom panel tabs
+  document.querySelectorAll('.bh-tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+      const parent = this.parentElement;
+      parent.querySelectorAll('.bh-tab').forEach(t => t.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+
+  // ========== K线图绘制 ==========
+  const canvas = document.getElementById('chart-canvas');
+  const wrap = document.getElementById('chart-wrap');
+  let ctx = canvas.getContext('2d');
+
+  function resizeCanvas() {
+    const rect = wrap.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(dpr, dpr);
+    return { w: rect.width, h: rect.height };
+  }
+
+  function generateCandleData(count) {
+    const data = [];
+    let price = 115000 + Math.random() * 8000;
+    for (let i = 0; i < count; i++) {
+      const change = (Math.random() - 0.48) * 1200;
+      const open = price;
+      const close = price + change;
+      const high = Math.max(open, close) + Math.random() * 600;
+      const low = Math.min(open, close) - Math.random() * 600;
+      const volume = Math.random() * 500 + 100 + (Math.abs(change) / 10);
+      data.push({ open, high, low, close, volume });
+      price = close;
+    }
+    return data;
+  }
+
+  let candleData = generateCandleData(80);
+
+  function drawChart() {
+    const { w, h } = resizeCanvas();
+    if (w === 0 || h === 0) return;
+
+    // 布局：上方K线图(70%) + 下方成交量(30%)
+    const chartH = h * 0.72;
+    const volH = h * 0.22;
+    const volY = chartH + 10;
+
+    const padLeft = 55;
+    const padRight = 20;
+    const padTop = 15;
+    const padBottom = 8;
+    const plotW = w - padLeft - padRight;
+    const plotH = chartH - padTop - padBottom;
+
+    const candleCount = candleData.length;
+    const candleW = Math.max(plotW / candleCount, 2);
+    const candleGap = candleW * 0.18;
+
+    // 计算价格范围
+    const allPrices = candleData.flatMap(d => [d.high, d.low]);
+    const minPrice = Math.min(...allPrices);
+    const maxPrice = Math.max(...allPrices);
+    const priceRange = maxPrice - minPrice;
+    const paddedMin = minPrice - priceRange * 0.05;
+    const paddedMax = maxPrice + priceRange * 0.05;
+    const priceSpan = paddedMax - paddedMin;
+
+    function priceToY(p) { return padTop + plotH * (1 - (p - paddedMin) / priceSpan); }
+
+    // 成交量范围
+    const maxVol = Math.max(...candleData.map(d => d.volume));
+    function volToY(v) { return volY + volH * (1 - v / maxVol); }
+
+    // 清除画布
+    ctx.clearRect(0, 0, w, h);
+
+    // 背景
+    ctx.fillStyle = '#0a0a0f';
+    ctx.fillRect(0, 0, w, h);
+
+    // 网格线
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 0.5;
+    const gridLines = 6;
+    for (let i = 0; i <= gridLines; i++) {
+      const y = padTop + (plotH / gridLines) * i;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, y);
+      ctx.lineTo(w - padRight, y);
+      ctx.stroke();
+    }
+    for (let i = 0; i <= 8; i++) {
+      const x = padLeft + (plotW / 8) * i;
+      ctx.beginPath();
+      ctx.moveTo(x, padTop);
+      ctx.lineTo(x, chartH - padBottom);
+      ctx.stroke();
+    }
+
+    // 价格标签
+    ctx.fillStyle = '#555';
+    ctx.font = '9px -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= gridLines; i++) {
+      const price = paddedMin + (priceSpan / gridLines) * (gridLines - i);
+      const y = padTop + (plotH / gridLines) * i;
+      ctx.fillText('$' + price.toFixed(0), padLeft - 8, y + 3);
+    }
+
+    // 均线
+    function calcMA(period) {
+      const result = [];
+      for (let i = period - 1; i < candleData.length; i++) {
+        let sum = 0;
+        for (let j = 0; j < period; j++) sum += candleData[i - j].close;
+        result.push({ idx: i, val: sum / period });
+      }
+      return result;
+    }
+    const ma7 = calcMA(7);
+    const ma25 = calcMA(25);
+
+    function drawMA(data, color, lineWidth) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.beginPath();
+      let started = false;
+      for (const d of data) {
+        const x = padLeft + (d.idx + 0.5) * (plotW / candleCount);
+        const y = priceToY(d.val);
+        if (!started) { ctx.moveTo(x, y); started = true; }
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    drawMA(ma7, 'rgba(245,158,11,0.7)', 1);
+    drawMA(ma25, 'rgba(59,130,246,0.7)', 1);
+
+    // K线
+    for (let i = 0; i < candleCount; i++) {
+      const d = candleData[i];
+      const x = padLeft + i * (plotW / candleCount) + (plotW / candleCount - candleW) / 2;
+      const isUp = d.close >= d.open;
+      const color = isUp ? '#00d4aa' : '#ef5350';
+
+      // 影线
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const highY = priceToY(d.high);
+      const lowY = priceToY(d.low);
+      ctx.moveTo(x + candleW / 2, highY);
+      ctx.lineTo(x + candleW / 2, lowY);
+      ctx.stroke();
+
+      // 实体
+      const bodyTop = priceToY(Math.max(d.open, d.close));
+      const bodyBottom = priceToY(Math.min(d.open, d.close));
+      const bodyH = Math.max(bodyBottom - bodyTop, 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, bodyTop, candleW - candleGap, bodyH);
+    }
+
+    // 十字线跟随鼠标
+    if (crosshairX !== null) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 0.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(crosshairX, padTop);
+      ctx.lineTo(crosshairX, chartH - padBottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const idx = Math.round((crosshairX - padLeft) / (plotW / candleCount));
+      if (idx >= 0 && idx < candleCount) {
+        const d = candleData[idx];
+        const cy = priceToY(d.close);
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(crosshairX, cy, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.arc(crosshairX, cy, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 10px -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        const labelX = crosshairX > w / 2 ? crosshairX - 90 : crosshairX + 10;
+        ctx.fillText('$' + d.close.toFixed(2), labelX, priceToY(d.close) - 6);
+      }
+    }
+
+    // 成交量
+    ctx.fillStyle = 'rgba(255,255,255,0.02)';
+    ctx.fillRect(padLeft, volY, plotW, volH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.beginPath();
+    ctx.moveTo(padLeft, volY);
+    ctx.lineTo(w - padRight, volY);
+    ctx.stroke();
+
+    for (let i = 0; i < candleCount; i++) {
+      const d = candleData[i];
+      const x = padLeft + i * (plotW / candleCount) + (plotW / candleCount - candleW) / 2;
+      const isUp = d.close >= d.open;
+      const color = isUp ? 'rgba(0,212,170,0.5)' : 'rgba(239,83,80,0.5)';
+      const vh = (d.volume / maxVol) * volH * 0.9;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, volY + volH - vh, candleW - candleGap, vh);
+    }
+  }
+
+  let crosshairX = null;
+  canvas.addEventListener('mousemove', function(e) {
+    const rect = canvas.getBoundingClientRect();
+    crosshairX = e.clientX - rect.left;
+    drawChart();
+  });
+  canvas.addEventListener('mouseleave', function() {
+    crosshairX = null;
+    drawChart();
+  });
+
+  window.addEventListener('resize', drawChart);
+  drawChart();
+
+  // 模拟实时价格更新
+  setInterval(function() {
+    const last = candleData[candleData.length - 1];
+    const wiggle = (Math.random() - 0.5) * 50;
+    const newPrice = last.close + wiggle;
+    const newHigh = Math.max(last.high, newPrice + Math.random() * 30);
+    const newLow = Math.min(last.low, newPrice - Math.random() * 30);
+    last.close = newPrice;
+    last.high = newHigh;
+    last.low = newLow;
+    last.volume += Math.random() * 10;
+    document.getElementById('btc-price').textContent = newPrice.toFixed(2);
+
+    const changeVal = (newPrice - 110000).toFixed(2);
+    const changePct = ((newPrice - 110000) / 110000 * 100).toFixed(2);
+    const changeEl = document.getElementById('btc-change');
+    changeEl.textContent = (changeVal >= 0 ? '+' : '') + changeVal + ' (' + (changePct >= 0 ? '+' : '') + changePct + '%)';
+    changeEl.style.color = changeVal >= 0 ? '#00d4aa' : '#ef5350';
+    document.getElementById('btc-price').style.color = changeVal >= 0 ? '#00d4aa' : '#ef5350';
+
+    drawChart();
+  }, 2000);
+
+})();
+</script>
+</body>
+</html>

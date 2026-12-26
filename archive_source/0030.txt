@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Deposit Page</title>
+<style>
+/* ===== 扁平透明公告栏修复 ===== */
+.notice-bar {
+  position: fixed;           /* 保持固定顶部 */
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;             /* 保证在最上层 */
+  width: 95%;
+  max-width: 420px;          /* 限制最大宽度 */
+  height: 36px;              /* 保持扁平 */
+  
+  /* --- 必须添加以下三行，解决文字出界问题 --- */
+  overflow: hidden;          /* 核心：隐藏超出边框的所有内容 */
+  display: flex;             /* 方便文字垂直居中 */
+  align-items: center;       /* 文字垂直居中 */
+
+  /* --- 你的原始视觉样式 --- */
+  background: rgba(0, 0, 0, 0.6); 
+  backdrop-filter: blur(8px);    
+  border: 1.5px solid #00d2ff;   
+  box-shadow: 0 0 12px rgba(0, 210, 255, 0.5); 
+  border-radius: 18px;
+}
+
+.notice-text {
+  white-space: nowrap;       /* 强制不换行 */
+  display: inline-block;     /* */
+  
+  /* --- 修改这里 --- */
+  padding-left: 10px;        /* 初始留一点点边距即可 */
+  animation: scroll-left 25s linear infinite; /* 稍微减慢速度，更清晰 */
+  
+  font-size: 13px;
+  color: #00d2ff; 
+  font-weight: 600;
+  text-shadow: 0 0 8px rgba(0, 210, 255, 0.5);
+}
+
+@keyframes scroll-left {
+  0% { transform: translateX(400px); }   /* 从公告栏的最右侧内部开始 */
+  100% { transform: translateX(-100%); }  /* 滚向左侧直到完全消失 */
+}
+
+/* ===== 2. 基础页面结构优化 ===== */
+/* ===== 2. 基础页面结构优化 ===== */
+body {
+  margin: 0 !important;
+  padding: 0 !important;
+  padding-top: 55px !important; 
+  /* --- 修改这里：去掉黑色，设为透明 --- */
+  background: transparent !important;  
+  overflow-x: hidden !important;
+}
+
+* { box-sizing: border-box !important; }
+
+.app-container { 
+  width: 100% !important; 
+  max-width: 480px !important; 
+  margin: 0 auto !important; 
+  padding: 0 15px !important; 
+}
+
+.container {
+  /* 1. 设置为完全透明，或者极低透明度的白色 */
+  background: rgba(255, 255, 255, 0) !important; 
+  
+  /* 2. 去掉卡片框：移除毛玻璃模糊 */
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important; 
+
+  /* 3. 去掉卡片框：移除边框 */
+  border: none !important;
+
+  width: 95% !important;
+  max-width: 480px !important;
+  margin: 0 auto !important;
+  padding: 24px;
+  padding-top: 64px;
+  border-radius: 0 !important;
+  /* 去掉阴影或调成极淡，否则透明背景下阴影会显得很脏 */
+  box-shadow: none !important; 
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+/* ===== 3. 功能组件样式 ===== */
+/* 修改输入框和选择框 */
+.select-box, input[type=number], input[type=text] {
+  border: 1px solid rgba(0, 210, 255, 0.3) !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #fff !important;
+  padding: 10px 12px;
+  outline: none;
+}
+
+/* 加上聚焦发光效果 */
+input:focus {
+  border-color: #00d2ff !important;
+  box-shadow: 0 0 10px rgba(0, 210, 255, 0.4) !important;
+}
+.coin-warning {
+    background: rgba(255, 193, 7, 0.1); /* 黄色背景 */
+    border-left: 3px solid #ffc107;      /* 黄色边框 */
+    color: #ffc107;                     /* 黄色文字 */
+}
+.dropdown {
+  position: fixed;
+  display: none;
+  z-index: 10001;
+  background: #1a1a1a;
+  border: 1px solid rgba(0, 210, 255, 0.3);
+  border-radius: 12px;
+  max-height: 350px;
+  overflow-y: auto;
+  overflow-x: hidden; /* 加上这一行，更稳稳当当 */
+  box-shadow: 0 8px 32px rgba(0,0,0,0.8);
+}
+
+/* 自定义滚动条，让它看起来更精致 */
+.dropdown::-webkit-scrollbar {
+  width: 6px;
+}
+.dropdown::-webkit-scrollbar-thumb {
+  background: rgba(0, 210, 255, 0.4);
+  border-radius: 10px;
+}
+.dropdown div { 
+  padding: 10px 12px; 
+  cursor: pointer; 
+  display: flex; 
+  align-items: center; 
+  gap: 12px; 
+  border-radius: 6px; 
+  transition: 0.2s; 
+  /* --- 添加下面这一行 --- */
+  color: #ffffff !important; 
+}
+.dropdown div:hover { background: rgba(50,50,50,0.8); }
+.dropdown img { width:24px; height:24px; object-fit:contain; }
+input[type=number], input[type=text] { font-family: inherit; font-size:14px; background: rgba(255,255,255,0.05); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:10px 12px; outline:none; width:100%; box-sizing: border-box; }
+#walletAddressInput { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.25); }
+#uploadFile { display:none !important; }
+#uploadLabel{ display:block; width:fit-content; padding:10px 14px; background:#00b894; color:#fff; border-radius:8px; cursor:pointer; font-size:14px; }
+#uploadedImage{ display:none; width:100px; height:100px; object-fit:contain; margin-bottom:8px; border-radius:6px; border:1px solid rgba(255,255,255,0.3); }
+#submitBtn{ padding:10px; border:none; border-radius:8px; background:#00b894; color:#fff; cursor:pointer; transition:0.3s; font-size:15px; }
+#submitBtn:disabled { background: rgba(100,100,100,0.6); cursor: not-allowed; }
+#successMsg{ display:none; text-align:center; color:#00b894; font-weight:bold; margin-top:10px; }
+#uploadNotice{ color:#f39c12; font-size:12px; }
+#submitBtn.loading { cursor:not-allowed; opacity:0.7; position:relative; }
+#submitBtn.loading::after { content:""; width:18px; height:18px; border:3px solid rgba(255,255,255,0.6); border-top-color:#fff; border-radius:50%; animation:spin 0.8s linear infinite; position:absolute; right:12px; top:50%; transform:translateY(-50%); }
+@keyframes spin { from{transform:translateY(-50%) rotate(0);} to{transform:translateY(-50%) rotate(360deg);} }
+.boost-note { font-size:13px; color:#b9b9b9; margin-top:6px; }
+.boost-expired { font-size:13px; color:#ff6b6b; margin-top:6px; }
+.boost-timer { color:#00ffea; margin-top:6px; font-weight:600; }
+/* 在现有的 CSS 里添加这个样式 */
+/* 默认样式（适用于桌面） */
+.back-button{
+  position:absolute;
+  left:12px;
+  top:12px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 10px;
+  border-radius:10px;
+  background:rgba(30,144,255,0.15);
+  color:#1e90ff;
+  font-size:14px;
+  font-weight:600;
+  cursor:pointer;
+  border:1px solid rgba(30,144,255,0.4);
+  text-decoration:none;
+  z-index:9999;
+}
+
+.back-button:hover{
+  background:rgba(30,144,255,0.25);
+}
+
+/* 📱 手机端：再往上一点 */
+@media (max-width: 768px) {
+  .back-button{
+    top: 2px;
+  }
+}
+/* 🖥 桌面端：防止提交按钮被挤出视口 */
+/* 上传框改为蓝色虚线 */
+label {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 8px;
+  margin-top: 16px;
+  /* --- 必须确保这两行存在 --- */
+  color: #00d2ff !important;           
+  text-shadow: 0 0 8px rgba(0, 210, 255, 0.7) !important; 
+  font-weight: 600;
+}
+
+/* 提交按钮改为蓝色渐变 */
+#submitBtn {
+  /* ... 保留原来的 ... */
+  background: linear-gradient(135deg, #00d2ff 0%, #3a7bd5 100%);
+  box-shadow: 0 4px 15px rgba(0, 210, 255, 0.3);
+  font-weight: bold;
+}
+
+/* 禁用状态下的样式 */
+#submitBtn:disabled {
+  background: #2b2f36;
+  border: 1px solid #3f4753;
+  color: #5e6673;
+}
+/* --- 2. 让金额数值发光 (USDT: 0.00 部分) --- */
+#usdtDisplay, #totalDisplay {
+  font-size: 15px;
+  font-weight: bold;
+  margin-top: 5px;
+  color: #00d2ff !important; 
+  text-shadow: 0 0 10px rgba(0, 210, 255, 0.8) !important;
+}
+
+/* --- 3. 让输入框里的“灰色文字”也变蓝发光 --- */
+input::placeholder {
+  color: rgba(0, 210, 255, 0.6) !important;
+  text-shadow: 0 0 5px rgba(0, 210, 255, 0.4) !important;
+}
+input::-webkit-input-placeholder {
+  color: rgba(0, 210, 255, 0.6) !important;
+  text-shadow: 0 0 5px rgba(0, 210, 255, 0.4) !important;
+}
+
+/* --- 4. 让底部“View Recharge Records”也发光 --- */
+#rechargeRecordToggle {
+  color: #00d2ff !important; 
+  text-shadow: 0 0 8px rgba(0, 210, 255, 0.6) !important;
+  opacity: 1 !important; /* 覆盖你原来的 0.85，让它更亮 */
+}
+
+/* --- 额外修复：让“Upload Screenshot”那个绿框也变蓝 --- */
+#uploadLabel {
+  background: rgba(0, 210, 255, 0.1) !important;
+  border: 1px dashed #00d2ff !important;
+  color: #00d2ff !important;
+  text-shadow: 0 0 8px rgba(0, 210, 255, 0.6) !important;
+}
+  /* 计算等待提示样式 */
+#calcLoadingHint {
+  display: none; /* 默认隐藏 */
+  font-size: 12px;
+  color: #00d2ff;
+  margin-bottom: 4px;
+  text-shadow: 0 0 8px rgba(0, 210, 255, 0.5);
+  font-style: italic;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+
+/* ===== 居中通知弹窗 ===== */
+.center-toast-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  z-index: 99999; display: flex; align-items: center; justify-content: center;
+  background: transparent; animation: toastFadeIn 0.2s ease;
+}
+.center-toast-box {
+  background: rgba(18,22,28,0.96); backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-radius: 16px; padding: 28px 32px 22px; max-width: 400px; width: 88%;
+  border: 1px solid rgba(0,210,255,0.2); text-align: center;
+  box-shadow: 0 12px 48px rgba(0,0,0,0.6);
+}
+.center-toast-box .toast-icon { font-size: 36px; margin-bottom: 10px; }
+.center-toast-box .toast-msg { color: #ccc; font-size: 14px; line-height: 1.7; margin-bottom: 18px; white-space: pre-wrap; }
+.center-toast-box .toast-btn {
+  padding: 8px 48px; border-radius: 8px; border: 1px solid rgba(0,210,255,0.35);
+  background: rgba(0,210,255,0.1); color: #00d2ff; cursor: pointer; font-size: 14px; font-weight: 600;
+  transition: 0.2s;
+}
+.center-toast-box .toast-btn:hover { background: rgba(0,210,255,0.2); }
+@keyframes toastFadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+</style>
+</head>
+
+<body>
+  <!-- ===== 公告栏（固定在顶部） ===== -->
+<div class="notice-bar">
+  <div class="notice-text">
+    📢 Official Notice: Our company supports online deposits. 🛡Please strictly ensure the security of your account and funds🛡. Any deposit address sent by unauthorized individuals is NOT official and may involve fraud. Do NOT transfer funds without verification. If you receive any suspicious information, please contact our official online customer support immediately: @xwallettonlineservice. Thank you for your cooperation.
+  </div>
+</div>
+
+<div class="app-container">
+    <div class="container">
+        <label>Select Coin</label>
+        <div class="select-box" id="coinSelectBox"><span id="coinSelected">Select a coin</span></div>
+       <div class="coin-warning">
+  🤖 You must select a currency for your deposit.  
+  If you do not select a currency when submitting your order, and the funds fail to be credited to your account, you will be responsible for any resulting losses.
+</div>
+
+       <label for="amountInput">Enter Amount (USDT)</label>
+<input type="number" id="amountInput" placeholder="0.00" min="0" step="0.000001">
+<label for="currencyInput">Auto-Calculate Currency Amount</label>
+<!-- 插入以下这行 -->
+<div id="calcLoadingHint">🤖 Please wait 2-3 seconds, calculating currency amount...</div>
+<input type="number" id="currencyInput" placeholder="0.000000" min="0" step="0.00000001" readonly>
+
+
+        <div id="usdtDisplay">USDT: 0.00</div>
+        <div id="totalDisplay">Total: 0.00 USDT</div>
+
+        <label for="walletAddressInput">Wallet Address</label>
+        <input type="text" id="walletAddressInput" placeholder="Enter your wallet address">
+
+        <label id="uploadLabel" for="uploadFile">Upload Screenshot</label>
+        <input type="file" id="uploadFile" accept="image/*">
+        <img id="uploadedImage">
+        <div id="uploadNotice">Please upload a screenshot of your wallet deposit first</div>
+
+        <button id="submitBtn" disabled>Confirm</button>
+
+<!-- ⏳ 剩余提交次数提示（新增） -->
+<div id="submitLimitInfo" style="
+  margin-top:8px;
+  font-size:13px;
+  color:#888;
+  text-align:center;
+">
+  ⏳ Remaining submissions today: 5 / 5
+</div>
+
+<div id="successMsg">Submission Successful!</div>
+
+
+<!-- 👇 就放在这里，Submit 正下方 -->
+<div id="rechargeRecordToggle"
+     style="
+       margin-top:14px;
+       text-align:center;
+       font-size:14px;
+       color:#ffffff;
+       cursor:pointer;
+       opacity:.85;
+     ">
+  📥 View Recharge Records
+</div>
+
+<div id="rechargeHistoryBox"
+     style="
+       display:none;
+       margin-top:10px;
+       font-size:13px;
+       color:#ffffff;
+       text-align:left;
+     ">
+</div>
+
+    </div>
+</div>
+
+<div class="dropdown" id="coinDropdown"></div>
+<script>
+/************************************
+ * 💬 居中通知弹窗
+ ************************************/
+function showCenterNotify(msg, type, duration) {
+  type = type || 'error';
+  duration = duration || 4000;
+  const icons = { error: '⚠️', warning: '⚠️', success: '✅', info: 'ℹ️' };
+  const overlay = document.createElement('div');
+  overlay.className = 'center-toast-overlay';
+  overlay.innerHTML = '<div class="center-toast-box">' +
+    '<div class="toast-icon">' + (icons[type] || icons.info) + '</div>' +
+    '<div class="toast-msg">' + msg + '</div>' +
+    '<button class="toast-btn" onclick="this.closest(\'.center-toast-overlay\').remove()">OK</button>' +
+    '</div>';
+  document.body.appendChild(overlay);
+  if (duration > 0) {
+    setTimeout(function() { if (overlay.parentNode) overlay.remove(); }, duration);
+  }
+  overlay.addEventListener('click', function(e) { if (e.target === overlay) overlay.remove(); });
+}
+const API_BASE = "https://crypto-management-production-5e04.up.railway.app";
+/************************************
+ * 🔁 实时币价（充值页）
+ ************************************/
+let currentPrice = 1;
+let priceWS = null;
+let priceReady = false;
+  
+function connectPriceWS(symbol){
+
+  // ===== XAUUSD 黄金价格 =====
+  if(symbol === "XAUUSD"){
+    fetchGoldPrice();
+    return;
+  }
+
+  if(priceWS){
+    priceWS.close();
+    priceWS = null;
+  }
+  
+  priceReady = true; 
+  currentPrice = 1; 
+
+  if(symbol === "USDT"){
+    updateUSDT();
+    return;
+  }
+
+  // 尝试 WebSocket
+  try {
+    priceWS = new WebSocket("wss://stream.binance.com:9443/ws/" + symbol.toLowerCase() + "usdt@ticker");
+
+    priceWS.onmessage = e => {
+      const d = JSON.parse(e.data);
+      currentPrice = parseFloat(d.c || d.p);
+      refreshInputs();
+    };
+
+    // 如果 WebSocket 报错或关闭，切换到 HTTP 轮询保底
+    priceWS.onerror = () => {
+      console.warn("WS connection failed, switching to HTTP");
+      fetchPriceViaHTTP(symbol);
+    };
+  } catch(e) {
+    fetchPriceViaHTTP(symbol);
+  }
+}
+// ===============================
+// 🟡 黄金 XAUUSD 实时价格
+// ===============================
+let goldTimer = null;
+
+async function fetchGoldPrice(){
+
+  if(goldTimer){
+    clearInterval(goldTimer);
+  }
+
+  async function loadGold(){
+
+    try{
+
+      const r = await fetch(
+        'https://api.gold-api.com/price/XAU'
+      );
+
+      const d = await r.json();
+
+      if(d.price){
+        currentPrice = parseFloat(d.price);
+
+        refreshInputs();
+      }
+
+    }catch(e){
+      console.error('Gold price failed');
+    }
+
+  }
+
+  await loadGold();
+
+  // 每5秒同步
+  goldTimer = setInterval(loadGold, 5000);
+}
+
+
+// 🔥 原来的函数继续保留
+async function fetchPriceViaHTTP(symbol) {
+
+  const pureSymbol = symbol.toUpperCase();
+
+  if (pureSymbol === 'USDT') {
+
+    currentPrice = 1;
+
+    refreshInputs();
+
+    return;
+  }
+
+  // 美国地区可用的备用接口列表
+  const urls = [
+    `https://api.binance.com/api/v3/ticker/price?symbol=${pureSymbol}USDT`, // 原有接口
+    `https://api.coingecko.com/api/v3/simple/price?ids=${getGeckoId(pureSymbol)}&vs_currencies=usd` // 美国保底接口
+  ];
+
+  try {
+    // 自动尝试所有接口，哪个能通就用哪个
+    const price = await Promise.any(urls.map(async (url) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      return url.includes('coingecko') ? data[getGeckoId(pureSymbol)].usd : parseFloat(data.price);
+    }));
+
+    if (price) {
+      currentPrice = parseFloat(price);
+      refreshInputs(); // 拿到价格后立即计算正确的货币数量
+    }
+  } catch (e) {
+    console.error("所有价格接口在美国地区均失效");
+    // 最后的保底手动价格，防止出现 1:1
+    const backup = { 'BTC': 65000, 'ETH': 3400, 'TRX': 0.12 };
+    currentPrice = backup[pureSymbol] || 1;
+    refreshInputs();
+  }
+}
+
+// 辅助函数：将简称转为 CoinGecko 所需的全称
+function getGeckoId(s) {
+  const map = { 'BTC': 'bitcoin', 'ETH': 'ethereum', 'TRX': 'tron', 'SOL': 'solana', 'BNB': 'binancecoin' };
+  return map[s] || s.toLowerCase();
+}
+
+// 提取一个统一的刷新函数
+function refreshInputs() {
+    // --- 新增：计算逻辑触发时，隐藏提示 ---
+    const hint = document.getElementById('calcLoadingHint');
+    if(hint) hint.style.display = 'none';
+    // ------------------------------------
+
+    if (amountInput.value) {
+        updateFromUSDT();
+    } else if (currencyInput.value) {
+        updateFromCurrency();
+    } else {
+        updateUSDT();
+    }
+}
+
+let USERID = null;
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function initUID() {
+  // 优先复用已持久化的 UID（与主余额组件保持一致，避免同设备多账号）
+  // 仅复用新格式 U<ts>_<rand>；历史遗留 UID_xxx 旧格式直接丢弃，统一走指纹通道
+  let existing = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid');
+  if (existing && !/^U\d+_\d+$/.test(existing)) existing = null;
+  if (existing) {
+    USERID = existing;
+    startRechargeSSE();
+    syncRechargeFromServer();
+    return;
+  }
+  const fp = await sha256([
+    screen.width, screen.height, screen.colorDepth,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    navigator.language, navigator.platform,
+    navigator.hardwareConcurrency || 4
+  ].join('|'));
+  try {
+    const res = await fetch(`${API_BASE}/wallet/init?fp=${fp}`);
+    const data = await res.json();
+    if (data.ok && data.uid) {
+      USERID = data.uid;
+      localStorage.setItem('wallet_uid', USERID);
+      localStorage.setItem('nexbit_uid', USERID);
+      startRechargeSSE();
+      syncRechargeFromServer();
+    }
+  } catch(e) { console.error('initUID failed:', e); }
+}
+
+/************************************
+ * 🚫 每日恶意提交次数限制（5 次）
+ ************************************/
+const MAX_DAILY_SUBMIT = 5;
+
+function getTodayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
+function getSubmitLimitKey() {
+  return `recharge_submit_limit_${USERID}_${getTodayKey()}`;
+}
+
+function getTodaySubmitCount() {
+  return Number(localStorage.getItem(getSubmitLimitKey()) || 0);
+}
+
+function increaseSubmitCount() {
+  const key = getSubmitLimitKey();
+  const count = getTodaySubmitCount() + 1;
+  localStorage.setItem(key, count);
+  return count;
+}
+
+function isSubmitLimitExceeded() {
+  return getTodaySubmitCount() >= MAX_DAILY_SUBMIT;
+}
+// ⏳ 更新剩余提交次数显示（新增）
+function updateSubmitLimitUI() {
+  const info = document.getElementById('submitLimitInfo');
+  if (!info) return;
+
+  const used = getTodaySubmitCount();
+  const left = Math.max(0, MAX_DAILY_SUBMIT - used);
+
+  info.textContent = `⏳ Remaining submissions today: ${left} / ${MAX_DAILY_SUBMIT}`;
+
+  // 次数用完变红
+  info.style.color = left <= 0 ? '#e74c3c' : '#888';
+}
+
+
+async function dualPost(path, data){
+    try{ await fetch(`${API_BASE}/proxy/${path}`, { method:'POST', headers:{'Content-Type':'application/json','X-User-Id':USERID}, body:JSON.stringify(data)}); }
+    catch(e){ try{ await fetch(`${API_BASE}/api/order/${path}`, { method:'POST', headers:{'Content-Type':'application/json','X-User-Id':USERID}, body:JSON.stringify(data)}); }catch(e2){} }
+}
+
+function formatUsTime(ts){ return new Date(ts).toLocaleString('en-US',{timeZone:'America/New_York', month:'2-digit', day:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:true}).replace(/,/g, ''); }
+
+let coins = [], selectedCoin = null;
+
+async function fetchSymbolList(){
+
+  try {
+
+    // 1️⃣ 优先尝试后端代理
+    const res = await fetch(`${API_BASE}/proxy/symbols`);
+
+    if (!res.ok) throw new Error('Proxy failed');
+
+    const data = await res.json();
+
+    // 转成数组
+    let list = Array.isArray(data)
+      ? data
+      : [];
+
+    // 🔥 强制插入 XAUUSD
+    if(!list.includes('XAUUSD')){
+      list.unshift('XAUUSD');
+    }
+
+    return list.slice(0, 100);
+
+  } catch(e) {
+
+    console.warn("Using high-quality fallback list");
+
+    try {
+
+      // 2️⃣ Binance API 获取交易对
+      const controller = new AbortController();
+
+      setTimeout(() => controller.abort(), 2000);
+
+      const res = await fetch(
+        'https://api.binance.com/api/v3/ticker/price',
+        { signal: controller.signal }
+      );
+
+      const data = await res.json();
+
+      // 只保留 USDT 交易对
+      let list = data
+        .filter(x => x.symbol.endsWith('USDT'))
+        .map(x => x.symbol);
+
+      // 🔥 强制新增黄金
+      if(!list.includes('XAUUSD')){
+        list.unshift('XAUUSD');
+      }
+
+      return list.slice(0, 100);
+
+    } catch(e2) {
+
+      // 3️⃣ 最终保底
+      return [
+
+        'XAUUSD',
+
+        'USDTUSDT',
+        'BTCUSDT',
+        'ETHUSDT',
+        'BNBUSDT',
+        'SOLUSDT',
+        'XRPUSDT',
+        'ADAUSDT',
+        'AVAXUSDT',
+        'DOGEUSDT',
+        'DOTUSDT',
+        'TRXUSDT',
+        'LINKUSDT',
+        'MATICUSDT',
+        'WBTCUSDT',
+        'SHIBUSDT',
+        'DAIUSDT',
+        'LTCUSDT',
+        'BCHUSDT',
+        'UNIUSDT',
+        'LEOUSDT',
+        'NEARUSDT',
+        'ATOMUSDT',
+        'ICPUSDT',
+        'XLMUSDT',
+        'ETCUSDT',
+        'XMRUSDT',
+        'OPUSDT',
+        'APTUSDT',
+        'LDOUSDT',
+        'ARBUSDT',
+        'FILUSDT',
+        'VETUSDT',
+        'HBARUSDT',
+        'KASUSDT',
+        'STXUSDT',
+        'GRTUSDT',
+        'RNDRUSDT',
+        'INJUSDT',
+        'GALAUSDT',
+        'TIAUSDT',
+        'OKBUSDT',
+        'MKRUSDT',
+        'RUNEUSDT',
+        'THETAUSDT',
+        'EGLDUSDT',
+        'ALGOUSDT',
+        'FLOWUSDT',
+        'SEIUSDT',
+        'AAVEUSDT',
+        'EOSUSDT'
+
+      ];
+    }
+  }
+}
+
+async function renderDropdown(){
+  coins = await fetchSymbolList();
+  const dd = document.getElementById('coinDropdown');
+  dd.innerHTML = '';
+
+  coins.forEach(sym => {
+    const div = document.createElement('div');
+
+    const img = document.createElement('img');
+    if(sym === 'XAUUSD'){
+
+  img.src = 'https://cryptologos.cc/logos/tether-gold-xaut-logo.png';
+
+}else{
+
+  const coinName = sym
+    .replace('USDT','')
+    .toLowerCase();
+
+  img.src =
+    `https://cdn.jsdelivr.net/gh/vadimmalykhin/binance-icons/crypto/${coinName}.svg`;
+}
+    img.onerror = () => { img.src = 'https://via.placeholder.com/24?text=?'; };
+
+    div.appendChild(img);
+    let showName;
+
+if(sym === 'USDTUSDT'){
+  showName = 'USDT';
+}else if(sym === 'XAUUSD'){
+  showName = 'XAUUSD';
+}else{
+  showName = sym.replace('USDT','');
+}
+
+div.appendChild(document.createTextNode(showName));
+
+// 在 renderDropdown 循环中找到 div.onclick 部分
+div.onclick = () => {
+    // 1. 处理币种名称显示
+    let displaySym;
+
+if(sym === 'USDTUSDT'){
+  displaySym = 'USDT';
+}else if(sym === 'XAUUSD'){
+  displaySym = 'XAUUSD';
+}else{
+  displaySym = sym.replace('USDT', '');
+}
+    selectedCoin = displaySym; 
+    document.getElementById('coinSelected').textContent = displaySym;
+    
+    // 2. 隐藏下拉框和警告框
+    dd.style.display = 'none';
+    const warning = document.querySelector('.coin-warning');
+    if (warning) warning.style.display = 'none';
+
+    // 3. 【新增逻辑】如果不是 USDT 且上方已经输入了金额，显示“计算中”提示
+    if(displaySym !== 'USDT' && amountInput.value) {
+        document.getElementById('calcLoadingHint').style.display = 'block';
+    }
+
+    // 4. 连接价格数据 (内部会处理 USDT 为 1:1)
+    connectPriceWS(displaySym);
+
+    // 5. 立即根据当前输入值尝试更新一次计算结果
+    setTimeout(() => {
+        if (amountInput.value) updateFromUSDT();
+        else if (currencyInput.value) updateFromCurrency();
+    }, 0);
+};
+
+
+    dd.appendChild(div);
+  });
+}
+
+document.getElementById('coinSelectBox').onclick=(e)=>{
+    e.stopPropagation();
+    const r = document.getElementById('coinSelectBox').getBoundingClientRect();
+    const cd = document.getElementById('coinDropdown');
+    
+    cd.style.display = (cd.style.display === 'block' ? 'none' : 'block');
+    
+    // 使用 getBoundingClientRect 的原始数值，配合 fixed 定位
+    cd.style.top = r.bottom + 'px'; 
+    cd.style.left = r.left + 'px';
+    cd.style.width = r.width + 'px';
+};
+document.addEventListener('click',(e)=>{ const cd=document.getElementById('coinDropdown'); if(!document.getElementById('coinSelectBox').contains(e.target) && (!cd||!cd.contains(e.target))){ if(cd) cd.style.display='none'; }});
+
+const amountInput = document.getElementById('amountInput');   // USDT
+const currencyInput = document.getElementById('currencyInput'); // 币数量
+const usdtDisplay = document.getElementById('usdtDisplay');
+const totalDisplay=document.getElementById('totalDisplay');
+
+function updateUSDT(){
+  const usdt = parseFloat(amountInput.value) || 0;
+
+  usdtDisplay.textContent = `USDT: ${usdt.toFixed(6)}`;
+
+  // ✅ 不再有任何奖励逻辑
+  totalDisplay.textContent =
+    `Total: ${usdt.toFixed(6)} USDT`;
+}
+
+// ===== 双向同步（新增，不影响原逻辑）=====
+let syncing = false;
+
+// USDT → 币数量
+function updateFromUSDT(){
+  if(syncing) return;
+  syncing = true;
+
+  const usdt = parseFloat(amountInput.value) || 0;
+  const coinAmount = currentPrice > 0 ? usdt / currentPrice : 0;
+
+  currencyInput.value = coinAmount > 0 ? coinAmount.toFixed(8) : '';
+
+  // 🔴 核心：继续走你原来的完整逻辑
+  updateUSDT();
+
+  syncing = false;
+}
+
+// 币数量 → USDT
+function updateFromCurrency(){
+  if(syncing) return;
+  syncing = true;
+
+  const coinAmount = parseFloat(currencyInput.value) || 0;
+  const usdt = coinAmount * currentPrice;
+
+  amountInput.value = usdt > 0 ? usdt.toFixed(6) : '';
+
+  // 🔴 核心：继续走你原来的完整逻辑
+  updateUSDT();
+
+  syncing = false;
+}
+
+amountInput.addEventListener('input',()=>{
+  updateFromUSDT();
+});
+
+currencyInput.addEventListener('input',()=>{
+  updateFromCurrency();
+});
+
+
+const uploadFile=document.getElementById('uploadFile');
+const uploadedImage=document.getElementById('uploadedImage');
+const uploadNotice=document.getElementById('uploadNotice');
+const submitBtn=document.getElementById('submitBtn');
+const successMsg=document.getElementById('successMsg');
+uploadFile.onchange=function(){
+    const f=this.files[0];
+    if(f){ const r=new FileReader(); r.onload=e=>{ uploadedImage.src=e.target.result; uploadedImage.style.display='block'; uploadNotice.style.display='none'; submitBtn.disabled=false; }; r.readAsDataURL(f);}
+};
+
+async function sendToServer(payload){
+    try{ const r=await fetch(`${API_BASE}/proxy/recharge`,{ method:'POST', headers:{ 'Content-Type':'application/json','X-User-Id':USERID }, body:JSON.stringify(payload)}); if(r.ok) return {ok:true}; const t=await r.text(); return {ok:false, error: t}; }
+    catch(e){}
+    try{ const r2=await fetch(`${API_BASE}/api/order/recharge`,{ method:'POST', headers:{ 'Content-Type':'application/json','X-User-Id':USERID }, body:JSON.stringify(payload)}); if(r2.ok) return {ok:true}; const t2=await r2.text(); return {ok:false, error: t2};}catch(e2){}
+    return {ok:false, error:'sendToServer failed'};
+}
+async function sendTelegramToServer(text, file) {
+  const fd = new FormData();
+  fd.append("text", text);
+  if (file) fd.append("photo", file);
+
+  await fetch(`${API_BASE}/api/telegram/recharge`, {
+    method: "POST",
+    headers: {
+      "X-User-Id": USERID
+    },
+    body: fd
+  });
+}
+
+submitBtn.onclick = async () => {
+  try {
+    // 🚫 每日提交次数限制
+    if (isSubmitLimitExceeded()) {
+  updateSubmitLimitUI(); // ⏳ 同步刷新
+  showCenterNotify(
+    'You have reached the maximum of 5 submissions today.\n' +
+    'Please try again tomorrow.',
+    'error'
+  );
+  return;
+}
+
+
+    if (!selectedCoin) {
+      showCenterNotify('Please select a coin', 'error');
+      return;
+    }
+
+    const amt = parseFloat(amountInput.value);
+    if (!amt || amt <= 0) {
+      showCenterNotify('Please enter amount', 'error');
+      return;
+    }
+
+        const wallet=document.getElementById('walletAddressInput').value;
+        const file=uploadFile.files[0];
+        if(!amt || Number(amt)<=0){ showCenterNotify('Please enter amount', 'error'); return; }
+        if(!wallet){ showCenterNotify('Please enter wallet address', 'error'); return; }
+        if(!file){ showCenterNotify('Please upload screenshot', 'error'); return; }
+
+        submitBtn.disabled=true; submitBtn.classList.add('loading'); submitBtn.textContent='Submitting...';
+            // ✅ 记录一次提交（不管真假，防恶意）
+    increaseSubmitCount();
+    updateSubmitLimitUI(); // ⏳ 提交后刷新剩余次数
+
+
+       
+
+       const orderId=`DEP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(100000+Math.random()*900000)}`;
+const timeUS = formatUsTime(Date.now());
+
+// 🔥 1️⃣ 币数量（来自 currencyInput）
+const coinAmount = Number(
+  document.getElementById('currencyInput')?.value || 0
+);
+
+// 🔥 2️⃣ USDT 下单金额（来自 amountInput）
+const usdtAmount = Number(
+  document.getElementById('amountInput')?.value || 0
+);
+
+// ✅ 3️⃣ 与提款完全一致的 payload 结构
+const payload = {
+  userId: USERID,
+  type: "recharge",
+
+  amount: Number(coinAmount.toFixed(8)),
+  estimate: Number(usdtAmount.toFixed(2)),
+
+  coin: String(selectedCoin),
+
+  wallet,
+  orderId,
+  timestamp: Date.now(),
+  time_us: timeUS,
+  status: "pending"
+};
+
+/* 📜 保存充值记录（只存一条，也支持多条） */
+const totalUSDT = document
+  .getElementById("totalDisplay")
+  .textContent
+  .replace("Total:", "")
+  .replace("USDT", "")
+  .trim();
+
+let rechargeHistory = JSON.parse(
+  localStorage.getItem("recharge_history") || "[]"
+);
+
+// ✅ 和提款一样：先算好，再存
+const currencyEl = document.getElementById('currencyInput');
+const amountValue = parseFloat(currencyEl?.value || 0);
+
+// ✅ 从 updateUSDT 已显示的 USDT 里读取
+const estimateValue = parseFloat(
+  document.getElementById('usdtDisplay')
+    .textContent
+    .replace('USDT:', '')
+    .trim()
+) || 0;
+
+// ✅ 从 updateUSDT 已显示的 Total 里读取
+const totalValue = parseFloat(
+  document.getElementById('totalDisplay')
+    .textContent
+    .replace('Total:', '')
+    .replace('USDT', '')
+    .trim()
+) || estimateValue;
+
+rechargeHistory.unshift({
+  orderId,
+  wallet,
+  coin: selectedCoin,
+
+  // 用户输入的数量（币）
+  amount: amountValue.toFixed(8),
+
+  // ✅ 自动计算好的 USDT
+  estimate: estimateValue.toFixed(6),
+
+  // Total（含奖励）
+  total: totalValue.toFixed(6),
+
+  time_us: timeUS,
+  status: 'PENDING'
+});
+
+localStorage.setItem(
+  'recharge_history',
+  JSON.stringify(rechargeHistory)
+);
+
+        const srvRes = await sendToServer(payload);
+        if (!srvRes.ok) {
+          showCenterNotify("Your account has encountered an issue and deposits are temporarily unavailable. Please contact online customer service for assistance.", "error");
+          submitBtn.disabled = false; submitBtn.classList.remove('loading'); submitBtn.textContent = 'Submit';
+          return;
+        }
+
+        // ===== Telegram 通知（最终正确版）=====
+const tgText = `💵 New Recharge✅
+User: ${USERID}
+‼️Order: ${orderId}
+🔥Amount: ${payload.estimate} USDT
+💎Coin: ${payload.amount} ${payload.coin}
+💳Wallet: ${wallet}
+⏱️Time (US): ${timeUS}`;
+
+sendTelegramToServer(tgText, file);
+
+
+
+        successMsg.style.display='block'; submitBtn.textContent='Submitted'; submitBtn.classList.remove('loading'); submitBtn.disabled=true;
+
+        const orderBox=document.createElement('div');
+        orderBox.style.marginTop='10px'; orderBox.style.padding='10px'; orderBox.style.border='1px solid rgba(255,255,255,0.2)'; orderBox.style.borderRadius='8px'; orderBox.style.fontSize='14px'; orderBox.style.color='#fff';
+        const orderText=document.createElement('span'); orderText.innerText=`Order ID: ${orderId}`; orderText.style.userSelect='all';
+        orderBox.appendChild(orderText); document.querySelector('.container').appendChild(orderBox);
+
+    }catch(e){ console.error(e); showCenterNotify('Submission failed, please try again.', 'error'); submitBtn.disabled=false; submitBtn.classList.remove('loading'); submitBtn.textContent='Submit'; }
+};
+
+renderDropdown(); 
+updateUSDT();
+updateSubmitLimitUI(); // ⏳ 初始化显示
+
+/************************************
+ * 📜 充值记录（本地）
+ ************************************/
+async function showRechargeHistory(){
+ const statusMap = {
+  PENDING: '⏳ Processing',
+  processing: '⏳ Processing',
+  pending: '⏳ Processing',
+
+  approved: '✅ Success',
+  confirmed: '✅ Success',
+  SUCCESS: '✅ Success',
+  success: '✅ Success',
+
+  FAILED: '❌ Failed',
+  failed: '❌ Failed',
+  rejected: '❌ Failed'
+};
+
+  const box = document.getElementById("rechargeHistoryBox");
+
+  /* ========== NEW: API 拉取充值历史 ========== */
+  const uid = USERID;
+  if (uid) {
+    try {
+      const res = await fetch(`${API_BASE}/api/sync/${uid}`);
+      const data = await res.json();
+      if (data.ok && data.orders && data.orders.recharge && data.orders.recharge.length > 0) {
+        const orders = data.orders.recharge;
+        box.innerHTML = orders.map(o => {
+          const s = String(o.status || 'pending').toLowerCase();
+          return `<div style="margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:8px;">
+            <div style="font-size:13px;font-weight:600;color:${
+              (s === 'approved' || s === 'confirmed' || s === 'success') ? '#00b894' :
+              (s === 'rejected' || s === 'failed') ? '#e74c3c' : '#f39c12'
+            };">
+              ${statusMap[o.status] || '⏳ Processing'}
+            </div>
+            <div style="font-size:13px;margin-top:4px;">
+              ${o.coin} ${o.amount} ≈ ${(o.estimate ?? o.usdt ?? o.amount ?? 0)} USDT
+            </div>
+            <div style="font-size:13px;margin-top:2px;">
+              Total: ${(o.total ?? o.estimate ?? o.usdt ?? o.amount ?? 0)} USDT
+            </div>
+            ${o.frontNote ? `<div style="font-size:12px;margin-top:3px;color:#f0a500;">Notice: ${o.frontNote}</div>` : ''}
+            <div style="font-size:11px;opacity:.6;">
+              ${o.time_us}
+            </div>
+            <div style="font-size:11px;opacity:.5;">
+              Order: ${o.orderId}
+            </div>
+          </div>`;
+        }).join("");
+        box.style.display = box.style.display === "none" ? "block" : "none";
+        // 同步 remainingSubmissions 计数
+        if (data.remainingSubmissions) {
+          const key = `recharge_submit_limit_${uid}_${getTodayKey()}`;
+          localStorage.setItem(key, String(data.remainingSubmissions.used));
+          updateSubmitLimitUI();
+        }
+        return;
+      }
+    } catch (e) { console.error('拉取充值历史失败:', e.message); }
+  }
+
+  const list = JSON.parse(localStorage.getItem("recharge_history") || "[]");
+
+  if(list.length === 0){
+    box.innerHTML = "<div style='opacity:.6;'>No recharge history.</div>";
+  }else{
+    box.innerHTML = list.map(o => `
+      <div style="margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:8px;">
+
+        <!-- 第一行：状态 -->
+     <div style="font-size:13px;font-weight:600;color:${
+       (o.status === 'approved' || o.status === 'confirmed' || o.status === 'success' || o.status === 'SUCCESS') ? '#00b894' :
+       (o.status === 'rejected' || o.status === 'failed' || o.status === 'FAILED') ? '#e74c3c' :
+       '#f39c12'
+     };">
+  ${statusMap[o.status] || '⏳ Processing'}
+</div>
+
+        <!-- 第二行：金额 -->
+        <div style="font-size:13px;margin-top:4px;">
+          ${o.coin} ${o.amount} ≈ ${(
+  o.estimate ?? o.usdt ?? o.amount ?? 0
+)} USDT
+
+        </div>
+
+        <!-- 第三行：Total -->
+        <div style="font-size:13px;margin-top:2px;">
+         Total: ${(
+  o.total ?? o.estimate ?? o.usdt ?? o.amount ?? 0
+)} USDT
+        </div>
+        ${o.frontNote ? `<div style="font-size:12px;margin-top:3px;color:#f0a500;">Notice: ${o.frontNote}</div>` : ''}
+
+        <!-- 时间 -->
+        <div style="font-size:11px;opacity:.6;">
+          ${o.time_us}
+        </div>
+
+        <!-- 订单号 -->
+        <div style="font-size:11px;opacity:.5;">
+          Order: ${o.orderId}
+        </div>
+
+      </div>
+    `).join("");
+  }
+  box.style.display = box.style.display === "none" ? "block" : "none";
+}
+/************************************
+ * 🔄 更新本地充值记录状态（SSE 用）
+ ************************************/
+function updateRechargeHistory(order){
+  let list = JSON.parse(
+    localStorage.getItem('recharge_history') || '[]'
+  );
+
+  const idx = list.findIndex(
+    o =>
+      o.orderId === order.orderId ||
+      (order.id && o.orderId === order.id)
+  );
+
+  if (idx !== -1) {
+    // ✅ 只更新状态，不动金额/币种/时间（防止SSE数据覆盖本地正确数据）
+    list[idx].status = String(order.status || 'pending').toLowerCase();
+    if (order.frontNote) { list[idx].frontNote = order.frontNote; }
+  }
+  // ❌ 不再从 SSE 创建新记录——所有记录由本地提交时写入，SSE 仅负责更新状态
+
+  localStorage.setItem(
+    'recharge_history',
+    JSON.stringify(list)
+  );
+
+  // 🔄 如果用户正在查看记录，自动刷新
+  const box = document.getElementById('rechargeHistoryBox');
+  if (box && box.style.display !== 'none') {
+    showRechargeHistory();
+  }
+}
+
+
+/* ✅ 绑定点击（你现在缺的就是这个） */
+document.getElementById("rechargeRecordToggle")
+  .addEventListener("click", showRechargeHistory);
+
+/************************************
+ * 🔔 SSE：接收后台充值状态更新
+ * 不影响原有逻辑
+ ************************************/
+function startRechargeSSE(){
+  try {
+    const es = new EventSource(
+      `${API_BASE}/wallet/${USERID}/sse`
+    );
+
+    const handleRechargeEvent = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+
+        // ✅ 监听充值订单：新增→pending / 状态变更→approved或rejected
+        if (data.order && data.typeName === 'recharge') {
+          if (data.type === 'new' || data.type === 'update') {
+            updateRechargeHistory(data.order);
+          }
+        }
+
+      } catch(err){}
+    };
+
+    es.addEventListener('new', handleRechargeEvent);
+    es.addEventListener('update', handleRechargeEvent);
+
+    es.onerror = () => {
+      // 自动重连即可，不处理
+    };
+
+  } catch(e){}
+}
+
+/* ========== NEW: syncRechargeFromServer ========== */
+async function syncRechargeFromServer() {
+  try {
+    const uid = USERID;
+    if (!uid) return;
+    const res = await fetch(`${API_BASE}/api/sync/${uid}`);
+    const data = await res.json();
+    if (!data.ok || !data.orders || !data.orders.recharge) return;
+    const existing = JSON.parse(localStorage.getItem('recharge_history') || '[]');
+    const existingIds = new Set(existing.map(o => o.orderId));
+    let added = 0;
+    for (const o of data.orders.recharge) {
+      if (existingIds.has(o.orderId)) {
+        const found = existing.find(e => e.orderId === o.orderId);
+        if (found && o.frontNote && found.frontNote !== o.frontNote) {
+          found.frontNote = o.frontNote;
+          added++;
+        }
+        continue;
+      }
+      existing.push({
+        orderId: o.orderId,
+        wallet: o.wallet || '',
+        coin: o.coin || '',
+        amount: o.amount || '',
+        estimate: o.estimate || '',
+        total: o.estimate || o.amount || '',
+        time_us: o.time_us || '',
+        status: String(o.status || 'pending').toLowerCase(),
+        frontNote: o.frontNote || ''
+      });
+      existingIds.add(o.orderId);
+      added++;
+    }
+    if (added > 0) {
+      localStorage.setItem('recharge_history', JSON.stringify(existing));
+      console.log('🔄 充值记录已同步:', added, '条');
+    }
+    // 从服务端订单中计数今日提交次数
+    const nowNY = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
+    const todayNY = new Date(nowNY);
+    const todayStr = `${todayNY.getMonth()+1}/${todayNY.getDate()}/${todayNY.getFullYear()}`;
+    let todayCount = 0;
+    for (const o of data.orders.recharge) {
+      const ot = o.time_us || o.time || '';
+      if (ot.includes(todayStr)) todayCount++;
+    }
+    const key = getSubmitLimitKey();
+    localStorage.setItem(key, String(todayCount));
+    updateSubmitLimitUI();
+  } catch (e) { console.error('syncRechargeFromServer失败:', e.message); }
+}
+initUID();
+
+</script>
+</body>
+</html>

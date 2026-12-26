@@ -491,10 +491,10 @@ html, body {
         .balance-label { color: #888; font-size: 14px; }
         .balance-amount { font-size: 32px; font-weight: bold; margin: 5px 0; }
 
-        .action-group { display: flex; flex-wrap: wrap; gap: 22px 25px; justify-content: center; margin-bottom: 30px; max-width: 390px; margin-left:auto; margin-right:auto; }
-        .action-group .action-btn { width: calc((100% - 75px) / 4); min-width: 62px; }
-        .action-group .action-btn.sent-action { width:100%; max-width:90px; margin:0 auto; }
-        .action-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; color: #fff; font-size: 12px; cursor: pointer; border:none; background:none; }
+        .action-group { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; justify-content:stretch; align-items:start; margin:0 auto 30px; width:100%; max-width:560px; }
+        .action-group .action-btn,.action-group .action-btn.sent-action { width:100%; min-width:0; max-width:none; margin:0; text-align:center; }
+        .action-group .action-btn span { display:block; width:100%; text-align:center; line-height:1.18; min-height:28px; }
+        .action-btn { display: flex; flex-direction: column; align-items: center; justify-content:flex-start; gap:8px; text-decoration: none; color: #fff; font-size: 12px; cursor: pointer; border:none; background:none; padding:0 2px; }
         .btn-icon { width: 52px; height: 52px; border-radius: 50%; background: #081225; border: 1px solid rgba(91, 145, 205, 0.28); color: #e8f2ff; display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: none; }
 
         .chart-box { 
@@ -1604,12 +1604,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 <div class="balance-amount">0 <span id="targetSymbol">BTC</span></div>
 <div id="livePriceHeader" style="font-size: 16px; color: var(--neon-green);">$0.00</div>
 </div>
-<div class="action-group">
-<a class="action-btn" href="/wallet.html?view=trade" target="_top"><div class="btn-icon">＋</div><span>Trade</span></a>
+<div class="action-group xw-four-actions">
+<div class="action-btn" onclick="showAddress()"><div class="btn-icon">➔</div><span>Crypto<br>Deposit</span></div>
 <a class="action-btn" href="/wallet.html?view=swap" target="_top"><div class="btn-icon">⇅</div><span>Swap</span></a>
-<div class="action-btn" onclick="showAddress()"><div class="btn-icon">➔</div><span>Crypto Deposit</span></div>
-<div class="action-btn" onclick="showInternalReceive()"><div class="btn-icon">▦</div><span>Receive</span></div>
-<div class="action-btn sent-action" onclick="showInternalSend()"><div class="btn-icon">↗</div><span>Sent</span></div>
+<div class="action-btn" onclick="showInternalReceive()"><div class="btn-icon"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></div><span>Receive</span></div>
+<div class="action-btn sent-action" onclick="showInternalSend()"><div class="btn-icon"><i class="fa-solid fa-camera" aria-hidden="true"></i></div><span>Sent</span></div>
 </div>
 <div class="chart-box">
 <div class="chart-controls">
@@ -3601,16 +3600,24 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 .menu .btn:hover{background:linear-gradient(145deg,#243f60 0%,#192d49 100%)!important;border-color:rgba(65,169,235,.48)!important}
 @media(max-width:620px){.menu{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px!important;padding:9px 10px!important}.menu .btn{min-height:60px!important;height:60px!important;padding:6px 2px!important;font-size:10px!important;gap:4px!important;border-radius:11px!important}.menu .btn i{font-size:16px!important}}
 </style>
-<div id="internalTransferModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:99999;align-items:center;justify-content:center;padding:18px;">
- <div style="width:100%;max-width:390px;background:#101b30;border:1px solid rgba(120,160,210,.3);border-radius:16px;padding:22px;color:#fff;">
+<div id="internalTransferModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:99999;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;">
+ <div style="width:100%;max-width:410px;max-height:88vh;overflow:auto;background:#101b30;border:1px solid rgba(120,160,210,.3);border-radius:16px;padding:22px;color:#fff;box-sizing:border-box;">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><b id="internalModalTitle">Internal Transfer</b><button onclick="closeInternalModal()" style="background:none;border:0;color:#fff;font-size:24px">×</button></div>
-  <div id="internalReceivePanel" style="display:none;text-align:center"><div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Your X-WALLET UID</div><div id="internalMyUid" style="word-break:break-all;padding:14px;background:#081225;border-radius:9px"></div><button onclick="copyInternalUid()" class="close-btn" style="width:100%;margin-top:14px">COPY UID</button><p style="font-size:12px;color:#9aa9bd">Share this UID with another X-WALLET user to receive an internal transfer.</p></div>
+  <div id="internalReceivePanel" style="display:none;text-align:center">
+   <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Scan to receive an internal transfer</div>
+   <div style="background:#fff;border-radius:14px;padding:10px;width:220px;height:220px;max-width:100%;box-sizing:border-box;margin:0 auto 12px;display:flex;align-items:center;justify-content:center"><img id="internalReceiveQr" alt="Receive QR Code" style="width:100%;height:100%;object-fit:contain;display:none"><div id="internalQrLoading" style="color:#26364d;font-size:12px">Generating QR code…</div></div>
+   <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Your X-WALLET UID</div><div id="internalMyUid" style="word-break:break-all;padding:14px;background:#081225;border-radius:9px"></div>
+   <button onclick="copyInternalUid()" class="close-btn" style="width:100%;margin-top:14px">COPY UID</button>
+   <p style="font-size:12px;color:#9aa9bd">Scan this QR code or share your UID with another X-WALLET user.</p>
+  </div>
   <div id="internalSendPanel" style="display:none">
-   <label style="font-size:12px;color:#9aa9bd">Recipient UID</label><input id="internalToUid" autocomplete="off" placeholder="Enter recipient UID" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
-   <label style="font-size:12px;color:#9aa9bd">Asset</label><select id="internalCoin" style="width:100%;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e"></select>
+   <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><button type="button" id="internalStartCamera" onclick="startInternalCamera()" style="flex:1;padding:10px;border:1px solid #2b789f;border-radius:9px;background:#102a43;color:#dff7ff">SCAN QR WITH CAMERA</button><button type="button" onclick="stopInternalCamera()" style="padding:10px;border:1px solid #34445e;border-radius:9px;background:#081225;color:#dff7ff">STOP</button></div>
+   <div id="internalCameraWrap" style="display:none;margin:0 0 12px;background:#050d1b;border:1px solid #2b789f;border-radius:12px;padding:8px"><video id="internalCameraVideo" playsinline muted style="display:block;width:100%;max-height:240px;object-fit:cover;border-radius:8px"></video><div id="internalCameraStatus" style="font-size:12px;color:#9aa9bd;margin-top:7px">Camera is ready.</div></div>
+   <label style="font-size:12px;color:#9aa9bd">Recipient UID</label><input id="internalToUid" autocomplete="off" placeholder="Scan QR or enter recipient UID" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
+   <label style="font-size:12px;color:#9aa9bd">Asset</label><select id="internalCoin" style="width:100%;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e"><option value="">Loading assets…</option></select>
    <div id="internalAvailable" style="font-size:12px;color:#9aa9bd;margin-bottom:12px">Available: —</div>
    <label style="font-size:12px;color:#9aa9bd">Amount</label><input id="internalAmount" type="number" min="0" step="any" placeholder="0.00" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
-   <label style="font-size:12px;color:#9aa9bd">Login Password</label><input id="internalPassword" type="password" autocomplete="current-password" placeholder="Enter login password" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
+   <label style="font-size:12px;color:#9aa9bd">Wallet Login Password</label><input id="internalPassword" type="password" autocomplete="current-password" placeholder="Enter wallet login password" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
    <div id="internalFeeHint" style="font-size:11px;color:#9aa9bd;margin-bottom:12px">Fee: 0.5% / 1% / 1.5% based on USD value.</div>
    <button id="internalSendBtn" onclick="submitInternalTransfer()" style="width:100%;padding:13px;border:0;border-radius:9px;background:#0ecb81;color:#061522;font-weight:bold">CONFIRM TRANSFER</button>
   </div>
@@ -3620,13 +3627,135 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 <script>
 (function(){
  const modal=()=>document.getElementById('internalTransferModal');
- window.closeInternalModal=()=>{modal().style.display='none'};
- window.showInternalReceive=()=>{const uid=localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';document.getElementById('internalModalTitle').textContent='Receive';document.getElementById('internalReceivePanel').style.display='block';document.getElementById('internalSendPanel').style.display='none';document.getElementById('internalMyUid').textContent=uid||'Wallet UID unavailable';document.getElementById('internalMessage').textContent='';modal().style.display='flex'};
- window.copyInternalUid=()=>{const v=document.getElementById('internalMyUid').textContent;if(v&&v!=='Wallet UID unavailable')navigator.clipboard.writeText(v)};
- window.showInternalSend=async()=>{document.getElementById('internalModalTitle').textContent='Send';document.getElementById('internalReceivePanel').style.display='none';document.getElementById('internalSendPanel').style.display='block';document.getElementById('internalMessage').textContent='';document.getElementById('internalToUid').value='';document.getElementById('internalAmount').value='';document.getElementById('internalPassword').value='';modal().style.display='flex';const uid=localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';const sel=document.getElementById('internalCoin');sel.innerHTML='';try{const r=await fetch('/api/sync/'+encodeURIComponent(uid),{cache:'no-store'});const d=await r.json();if(!d.ok)throw new Error('Unable to load available balances');const options=[{coin:'USDT',qty:Number(d.balance)||0},...Object.entries(d.portfolio||{}).filter(([c,q])=>c!=='USDT'&&Number(q)>0).map(([coin,qty])=>({coin,qty:Number(qty)}))];options.forEach(x=>{const o=document.createElement('option');o.value=x.coin;o.textContent=x.coin; o.dataset.qty=String(x.qty);sel.appendChild(o)});if(!options.length)throw new Error('No available balance');updateAvailable();}catch(e){document.getElementById('internalMessage').textContent=e.message||'Unable to load balances'} };
+ let cameraStream=null, cameraTimer=null, barcodeDetector=null, requestId='';
+ const uidNow=()=>String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();
+ const makeRequestId=()=>('ITR_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,14));
+ window.closeInternalModal=()=>{stopInternalCamera();modal().style.display='none'};
+ window.showInternalReceive=async()=>{
+   stopInternalCamera();
+   const uid=uidNow();
+   document.getElementById('internalModalTitle').textContent='Receive';
+   document.getElementById('internalReceivePanel').style.display='block';
+   document.getElementById('internalSendPanel').style.display='none';
+   document.getElementById('internalMyUid').textContent=uid||'Wallet UID unavailable';
+   document.getElementById('internalMessage').textContent='';
+   document.getElementById('internalQrLoading').style.display='block';
+   document.getElementById('internalReceiveQr').style.display='none';
+   modal().style.display='flex';
+   if(!uid){document.getElementById('internalQrLoading').textContent='Wallet UID unavailable';return}
+   try{
+     const r=await fetch('/api/internal-transfer/qr?uid='+encodeURIComponent(uid),{cache:'no-store'});
+     const d=await r.json();
+     if(!r.ok||!d.ok||!d.qrDataUrl)throw new Error(d.error||'Unable to generate receive QR code');
+     const img=document.getElementById('internalReceiveQr');img.src=d.qrDataUrl;img.style.display='block';document.getElementById('internalQrLoading').style.display='none';
+   }catch(e){document.getElementById('internalQrLoading').textContent=e.message||'QR code unavailable';}
+ };
+ window.copyInternalUid=()=>{const v=document.getElementById('internalMyUid').textContent;if(v&&v!=='Wallet UID unavailable'&&navigator.clipboard)navigator.clipboard.writeText(v)};
+ async function loadInternalAssets(){
+   const uid=uidNow(),sel=document.getElementById('internalCoin'),msg=document.getElementById('internalMessage');
+   sel.innerHTML='<option value="">Loading assets…</option>';
+   if(!uid)throw new Error('Please log in to your wallet first.');
+   const r=await fetch('/api/sync/'+encodeURIComponent(uid),{cache:'no-store'});
+   const d=await r.json();if(!r.ok||!d.ok||String(d.uid||uid)!==uid)throw new Error(d.error||'Unable to load Trade holdings');
+   const holdings={};
+   Object.entries(d.portfolio||{}).forEach(([c,q])=>{const qty=Number(q);if(c&&Number.isFinite(qty)&&qty>0)holdings[c.toUpperCase()]=(holdings[c.toUpperCase()]||0)+qty;});
+   // Compatibility fallback: reconstruct holdings from the same server-synced Trade/SWAP records.
+   if(!Object.keys(holdings).length){
+     const orders=d.orders||{};
+     (orders.buysell||[]).forEach(o=>{const c=String(o.coin||'').toUpperCase(),q=Number(o.coinQty||o.qty||o.quantity||0),side=String(o.side||o.tradeType||o.type||'buy').toLowerCase();if(c&&q>0)holdings[c]=(holdings[c]||0)+(side==='sell'?-q:q);});
+     (orders.swap||[]).forEach(o=>{const c=String(o.coin||'').toUpperCase(),q=Number(o.amount||0);if(c&&q>0)holdings[c]=(holdings[c]||0)-q;});
+     (orders.transfers||[]).forEach(o=>{const c=String(o.coin||'').toUpperCase(),q=Number(o.amount||0),f=Number(o.fee||0);if(c&&c!=='USDT'&&q>0)holdings[c]=(holdings[c]||0)+(o.direction==='received'?q:o.direction==='sent'?-(q+f):0);});
+   }
+   const balance=Number(d.balance)||0;
+   const options=[];
+   if(balance>0)options.push({coin:'USDT',qty:balance});
+   Object.entries(holdings).filter(([c,q])=>c!=='USDT'&&q>0.0000001).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([coin,qty])=>options.push({coin,qty}));
+   sel.innerHTML='';
+   if(!options.length){sel.innerHTML='<option value="">No available Trade assets</option>';document.getElementById('internalAvailable').textContent='Available: 0';return;}
+   options.forEach(x=>{const o=document.createElement('option');o.value=x.coin;o.textContent=x.coin;o.dataset.qty=String(x.qty);sel.appendChild(o)});
+   updateAvailable();
+ }
  function updateAvailable(){const s=document.getElementById('internalCoin'),o=s.options[s.selectedIndex];document.getElementById('internalAvailable').textContent=o?'Available: '+Number(o.dataset.qty).toLocaleString('en-US',{maximumFractionDigits:8})+' '+o.value:'Available: —'}
  document.addEventListener('change',e=>{if(e.target&&e.target.id==='internalCoin')updateAvailable()});
- window.submitInternalTransfer=async()=>{const btn=document.getElementById('internalSendBtn'),msg=document.getElementById('internalMessage');const uid=localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';const payload={fromUid:uid,toUid:document.getElementById('internalToUid').value.trim(),coin:document.getElementById('internalCoin').value,amount:Number(document.getElementById('internalAmount').value),password:document.getElementById('internalPassword').value};if(!payload.toUid||!payload.coin||!(payload.amount>0)||!payload.password){msg.textContent='Please complete all fields.';return}btn.disabled=true;btn.textContent='PROCESSING...';msg.textContent='';try{const r=await fetch('/api/internal-transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Transfer failed');msg.style.color='#0ecb81';msg.textContent='Transfer successful. ID: '+d.transferId+' · Fee: '+d.fee+' '+d.coin;document.getElementById('internalAmount').value='';document.getElementById('internalPassword').value='';}catch(e){msg.style.color='#ff7777';msg.textContent=e.message||'Transfer failed'}finally{btn.disabled=false;btn.textContent='CONFIRM TRANSFER'}};
+ window.showInternalSend=async()=>{
+   stopInternalCamera();requestId=makeRequestId();
+   document.getElementById('internalModalTitle').textContent='Send';
+   document.getElementById('internalReceivePanel').style.display='none';
+   document.getElementById('internalSendPanel').style.display='block';
+   document.getElementById('internalMessage').textContent='';
+   document.getElementById('internalToUid').value='';
+   document.getElementById('internalAmount').value='';
+   document.getElementById('internalPassword').value='';
+   document.getElementById('internalCameraWrap').style.display='none';
+   modal().style.display='flex';
+   try{await loadInternalAssets()}catch(e){document.getElementById('internalCoin').innerHTML='<option value="">Assets unavailable</option>';document.getElementById('internalMessage').textContent=e.message||'Unable to load Trade holdings'}
+ };
+ async function ensureJsQR(){
+   if(window.jsQR)return;
+   await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';s.onload=resolve;s.onerror=()=>reject(new Error('QR scanner library could not load'));document.head.appendChild(s)});
+ }
+ window.startInternalCamera=async()=>{
+   const wrap=document.getElementById('internalCameraWrap'),video=document.getElementById('internalCameraVideo'),status=document.getElementById('internalCameraStatus');
+   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent='Camera requires HTTPS and browser permission.';wrap.style.display='block';return}
+   try{
+     wrap.style.display='block';status.textContent='Starting camera…';
+     cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+     video.srcObject=cameraStream;await video.play();
+     if('BarcodeDetector' in window){try{barcodeDetector=new BarcodeDetector({formats:['qr_code']})}catch(e){barcodeDetector=null}}
+     if(!barcodeDetector)await ensureJsQR();
+     status.textContent='Point the camera at the recipient X-WALLET QR code.';
+     scanInternalFrame();
+   }catch(e){status.textContent=e.message||'Unable to access camera.';stopInternalCamera(false)}
+ };
+ async function scanInternalFrame(){
+   if(!cameraStream)return;
+   const video=document.getElementById('internalCameraVideo'),status=document.getElementById('internalCameraStatus');
+   try{
+     if(video.readyState>=2){
+       if(barcodeDetector){
+         const codes=await barcodeDetector.detect(video);
+         if(codes&&codes.length){if(useScannedUid(codes[0].rawValue))return}
+       }else if(window.jsQR){
+         const canvas=scanInternalFrame.canvas||(scanInternalFrame.canvas=document.createElement('canvas')),ctx=canvas.getContext('2d',{willReadFrequently:true});
+         canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.drawImage(video,0,0,canvas.width,canvas.height);
+         const code=window.jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,{inversionAttempts:'dontInvert'});
+         if(code&&useScannedUid(code.data))return;
+       }
+     }
+   }catch(e){}
+   cameraTimer=setTimeout(scanInternalFrame,250);
+ }
+ function useScannedUid(raw){
+   let uid='';
+   try{const parsed=JSON.parse(String(raw));if(parsed&&parsed.type==='xwallet-transfer')uid=String(parsed.uid||'')}catch(e){uid=String(raw||'').trim()}
+   if(!/^[A-Za-z0-9_-]{4,128}$/.test(uid)){document.getElementById('internalCameraStatus').textContent='QR code is not a valid X-WALLET recipient.';return false}
+   if(uid===uidNow()){document.getElementById('internalCameraStatus').textContent='This is your own wallet QR code.';return false}
+   document.getElementById('internalToUid').value=uid;
+   document.getElementById('internalCameraStatus').textContent='Recipient UID scanned successfully.';
+   stopInternalCamera();return true;
+ }
+ window.stopInternalCamera=(hide=true)=>{
+   if(cameraTimer){clearTimeout(cameraTimer);cameraTimer=null}
+   if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}
+   const video=document.getElementById('internalCameraVideo');if(video)video.srcObject=null;
+   if(hide){const wrap=document.getElementById('internalCameraWrap');if(wrap)wrap.style.display='none'}
+ };
+ window.submitInternalTransfer=async()=>{
+   const btn=document.getElementById('internalSendBtn'),msg=document.getElementById('internalMessage');
+   const payload={fromUid:uidNow(),toUid:document.getElementById('internalToUid').value.trim(),coin:document.getElementById('internalCoin').value,amount:Number(document.getElementById('internalAmount').value),password:document.getElementById('internalPassword').value,requestId:requestId||makeRequestId()};
+   if(!payload.toUid||!payload.coin||!(payload.amount>0)||!payload.password){msg.textContent='Please complete all fields.';return}
+   if(payload.toUid===payload.fromUid){msg.textContent='You cannot transfer to your own wallet.';return}
+   btn.disabled=true;btn.textContent='PROCESSING…';msg.textContent='';
+   try{
+     const r=await fetch('/api/internal-transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+     const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Transfer failed');
+     msg.style.color='#0ecb81';msg.textContent='Transfer successful. ID: '+d.transferId+' · Fee: '+d.fee+' '+d.coin;
+     document.getElementById('internalAmount').value='';document.getElementById('internalPassword').value='';requestId=makeRequestId();
+     await loadInternalAssets();
+     try{window.parent&&window.parent.dispatchEvent(new Event('xw-account-sync-request'))}catch(e){}
+   }catch(e){msg.style.color='#ff7777';msg.textContent=e.message||'Transfer failed'}
+   finally{btn.disabled=false;btn.textContent='CONFIRM TRANSFER'}
+ };
 })();
 </script>
 
@@ -3710,4 +3839,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 
 <style id="xw-dashboard-no-notice-20261225">
 .notice-wrapper { display:none !important; }
+</style>
+
+<style id="xw-internal-transfer-four-action-layout">
+.action-group.xw-four-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important;width:100%!important;max-width:560px!important;margin-left:auto!important;margin-right:auto!important;align-items:start!important}
+.action-group.xw-four-actions .action-btn{width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;text-align:center!important;align-items:center!important}
+.action-group.xw-four-actions .action-btn span{display:block!important;width:100%!important;text-align:center!important;white-space:normal!important;line-height:1.15!important;min-height:28px!important}
+.action-group.xw-four-actions .btn-icon{margin-left:auto!important;margin-right:auto!important}
 </style>
