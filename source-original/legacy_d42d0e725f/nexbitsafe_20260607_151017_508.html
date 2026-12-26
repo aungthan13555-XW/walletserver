@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>X-WALLET - Your Trusted NEXBIT Gateway</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: transparent;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Background decorations */
+.bg-blob {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(100px);
+  pointer-events: none;
+  z-index: 0;
+}
+.bg-blob-1 {
+  width: 700px;
+  height: 700px;
+  background: transparent;
+  top: -300px;
+  right: -200px;
+}
+.bg-blob-2 {
+  width: 500px;
+  height: 500px;
+  background: transparent;
+  bottom: -150px;
+  left: -150px;
+}
+
+/* ── Navigation ── */
+.nav {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px 32px;
+  background: rgba(255,255,255,0.8);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(226,232,240,0.6);
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.nav-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.nav-text {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+}
+
+/* ── Hero ── */
+.hero {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 64px 24px 48px;
+}
+
+.hero h1 {
+  font-size: 48px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #0F172A;
+  line-height: 1.15;
+  margin-bottom: 16px;
+}
+
+.hero p {
+  font-size: 17px;
+  color: #64748B;
+  max-width: 540px;
+  margin: 0 auto 32px;
+  line-height: 1.6;
+}
+
+.btn-learn-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 32px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  color: #0F172A;
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  transition: all 0.2s;
+  letter-spacing: -0.01em;
+}
+
+.btn-learn-more:hover {
+  background: #F1F5F9;
+  border-color: #94A3B8;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+}
+
+.btn-arrow {
+  font-size: 16px;
+  transition: transform 0.2s;
+}
+.btn-learn-more:hover .btn-arrow {
+  transform: translateX(3px);
+}
+
+/* ── Phone Showcase ── */
+.phone-section {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding: 16px 24px 56px;
+}
+
+.phone-mockup {
+  position: relative;
+  width: 296px;
+  height: 604px;
+  background: #1E1E2E;
+  border-radius: 40px;
+  padding: 11px;
+  box-shadow:
+    0 40px 80px rgba(15,23,42,0.12),
+    0 16px 40px rgba(15,23,42,0.08),
+    0 4px 12px rgba(15,23,42,0.04),
+    inset 0 0 0 1px rgba(255,255,255,0.05);
+}
+
+.phone-notch {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 110px;
+  height: 26px;
+  background: #1E1E2E;
+  border-radius: 0 0 16px 16px;
+  z-index: 3;
+}
+
+.phone-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #FFFFFF;
+  border-radius: 30px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Status bar */
+.status-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px 6px;
+  flex-shrink: 0;
+}
+
+.status-time {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1E1E2E;
+}
+
+.status-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-icons svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Wallet header */
+.wallet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 18px 12px;
+  flex-shrink: 0;
+}
+
+.wallet-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+}
+
+.wallet-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.wallet-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #F1F5F9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #64748B;
+  cursor: pointer;
+  border: none;
+}
+
+/* Balance card */
+.balance-card {
+  margin: 0 14px;
+  padding: 14px 16px;
+  background: #F8FAFC;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+
+.balance-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #94A3B8;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+
+.balance-amount {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.balance-change {
+  font-size: 12px;
+  color: #10B981;
+  font-weight: 500;
+  margin-top: 4px;
+}
+
+/* Welcome bonus banner (claim button) */
+.welcome-bonus-banner {
+  /* 按参考组件：撑满父容器宽度，与下方按键（底部导航）左右长度一致；手机/电脑统一同宽 */
+  margin: 0;
+  width: 100%;
+  padding: 10px 12px;
+  background: transparent;
+  border-radius: 12px;
+  border: 1.5px solid rgba(56,189,248,0.55);
+  box-shadow: 0 0 16px rgba(56,189,248,0.35), inset 0 0 10px rgba(56,189,248,0.10);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+.welcome-bonus-banner:hover {
+  box-shadow: 0 0 24px rgba(56,189,248,0.55), inset 0 0 12px rgba(56,189,248,0.16);
+  transform: translateY(-1px);
+}
+
+.welcome-bonus-banner.claimed {
+  border-color: rgba(148,163,184,0.5);
+  box-shadow: none;
+  cursor: default;
+  opacity: 0.6;
+}
+
+.welcome-bonus-banner.claimed:hover {
+  transform: none;
+}
+
+.bonus-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.bonus-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0369A1;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.bonus-text .btn-hint {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #0EA5E9;
+  margin-top: 3px;
+  letter-spacing: 0.02em;
+}
+
+/* Bonus modal */
+/* 按参考组件：全屏挂载弹窗，手机/电脑弹窗尺寸一致 */
+.bonus-modal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15,23,42,0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 9999;
+}
+
+.bonus-modal-card {
+  width: 82%;
+  max-width: 340px;
+  background: #FFFFFF;
+  border-radius: 18px;
+  padding: 22px 18px 18px;
+  box-shadow: 0 20px 44px rgba(15,23,42,0.28);
+  text-align: center;
+  position: relative;
+  animation: bonus-pop 0.3s ease;
+}
+
+@keyframes bonus-pop {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.bonus-modal-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: #F1F5F9;
+  color: #64748B;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bonus-modal-close:hover { background: #E2E8F0; }
+
+.bonus-modal-emoji { font-size: 40px; margin-bottom: 8px; }
+
+.bonus-modal-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 6px;
+  letter-spacing: -0.02em;
+}
+
+.bonus-modal-sub {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.55;
+  margin-bottom: 14px;
+}
+
+.bonus-modal-sub .amt {
+  font-weight: 800;
+  color: #0EA5E9;
+}
+
+.bonus-modal-claim {
+  width: 100%;
+  padding: 12px 0;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0EA5E9, #6366F1);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(14,165,233,0.4);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.bonus-modal-claim:hover { transform: translateY(-1px); }
+
+.bonus-modal-claim.disabled {
+  background: #CBD5E1;
+  box-shadow: none;
+  color: #F8FAFC;
+  cursor: default;
+  transform: none;
+}
+
+.bonus-modal-record {
+  display: none;
+  margin-top: 14px;
+  border-top: 1px dashed #E2E8F0;
+  padding-top: 10px;
+}
+
+.bonus-record-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94A3B8;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 7px;
+}
+
+.bonus-record-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+}
+
+.bonus-record-amt {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.bonus-record-time {
+  font-size: 10px;
+  color: #94A3B8;
+}
+
+/* Section title */
+.section-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px 8px;
+  flex-shrink: 0;
+}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.section-see-all {
+  font-size: 11px;
+  font-weight: 500;
+  color: #3B82F6;
+  text-decoration: none;
+}
+
+/* Token list */
+.token-list {
+  flex: 1;
+  overflow: hidden;
+  padding: 0 14px;
+}
+
+.token-row {
+  display: flex;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.token-row:last-child {
+  border-bottom: none;
+}
+
+.token-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  margin-right: 10px;
+  object-fit: cover;
+}
+
+.token-icon.btc { background: #F7931A; }
+.token-icon.eth { background: #627EEA; }
+.token-icon.sol { background: linear-gradient(135deg, #9945FF, #14F195); }
+.token-icon.doge { background: #C2A633; }
+.token-icon.xrp { background: #23292F; }
+
+.token-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.token-symbol {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.token-name {
+  font-size: 10px;
+  color: #94A3B8;
+}
+
+.token-balance {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.token-balance-amount {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.token-balance-usd {
+  font-size: 10px;
+  color: #94A3B8;
+}
+
+.token-change {
+  width: 58px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.token-change.up { color: #10B981; }
+.token-change.down { color: #EF4444; }
+
+/* Bottom nav */
+.phone-bottom-nav {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 10px 16px 18px;
+  border-top: 1px solid #F1F5F9;
+  flex-shrink: 0;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  opacity: 0.4;
+  transition: opacity 0.15s;
+}
+
+.nav-item.active {
+  opacity: 1;
+}
+
+.nav-item-icon {
+  font-size: 16px;
+}
+
+.nav-item-label {
+  font-size: 9px;
+  font-weight: 600;
+  color: #0F172A;
+  letter-spacing: 0.03em;
+}
+
+/* ── Features Section ── */
+.features {
+  position: relative;
+  z-index: 2;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px 80px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+}
+
+.feature-card {
+  text-align: center;
+  padding: 28px 20px;
+  background: #FFFFFF;
+  border-radius: 16px;
+  border: 1px solid #E2E8F0;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+
+.feature-card:hover {
+  box-shadow: 0 8px 24px rgba(15,23,42,0.06);
+  transform: translateY(-2px);
+}
+
+.feature-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  margin: 0 auto 14px;
+}
+
+.feature-icon.self-custody { background: #EFF6FF; color: #3B82F6; }
+.feature-icon.multi-chain { background: #F0FDF4; color: #10B981; }
+.feature-icon.defi { background: #FEF3C7; color: #F59E0B; }
+.feature-icon.access { background: #F3E8FF; color: #8B5CF6; }
+
+.feature-card h3 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0F172A;
+  margin-bottom: 8px;
+  letter-spacing: -0.01em;
+}
+
+.feature-card p {
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.6;
+}
+
+/* ── Footer ── */
+.footer {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 24px 24px 40px;
+  font-size: 12px;
+  color: #94A3B8;
+  border-top: 1px solid #E2E8F0;
+}
+
+.footer a {
+  color: #3B82F6;
+  text-decoration: none;
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .hero h1 { font-size: 32px; }
+  .hero p { font-size: 15px; }
+  .phone-mockup {
+    width: 260px;
+    height: 530px;
+    border-radius: 34px;
+  }
+  .phone-screen { border-radius: 26px; }
+  .features {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero { padding: 48px 20px 32px; }
+  .hero h1 { font-size: 26px; }
+  .features { grid-template-columns: 1fr; }
+  .phone-mockup {
+    width: 240px;
+    height: 490px;
+    border-radius: 30px;
+  }
+  .phone-screen { border-radius: 22px; }
+  .phone-notch { width: 90px; height: 22px; top: 11px; }
+  .balance-amount { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Background decorations -->
+<div class="bg-blob bg-blob-1"></div>
+<div class="bg-blob bg-blob-2"></div>
+
+<!-- Navigation -->
+<nav class="nav">
+  <a href="#" class="nav-brand">
+    <img class="nav-icon"
+         src="https://custom-images.strikinglycdn.com/res/hrscywv4p/image/upload/c_limit,fl_lossy,h_300,w_300,f_auto,q_auto/13252794/144331_746746.png"
+         alt="NEXBITSAFE"
+         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+    <div style="display:none; width:34px; height:34px; border-radius:8px; background:linear-gradient(135deg,#1E40AF,#3B82F6); align-items:center; justify-content:center; color:#fff; font-size:13px; font-weight:800;">N</div>
+    <span class="nav-text">X-WALLET</span>
+  </a>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <h1>Your Trusted X-Wallet Gateway</h1>
+  <p>Take private control of your crypto. Manage all your assets in one secure wallet — trusted by millions, powered by X-Wallet.</p>
+  <a href="https://www.appyourplatform.info/" class="btn-learn-more" target="_blank" rel="noopener">
+    Learn More
+    <span class="btn-arrow">→</span>
+  </a>
+</section>
+
+<!-- Phone Showcase -->
+<section class="phone-section">
+  <div class="phone-mockup">
+    <div class="phone-notch"></div>
+    <div class="phone-screen">
+
+      <!-- Status bar -->
+      <div class="status-bar">
+        <span class="status-time">9:41</span>
+        <span class="status-icons">
+          <svg viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.5"/><rect x="3.5" y="5" width="2.5" height="7" rx="0.5"/><rect x="7" y="3" width="2.5" height="9" rx="0.5"/><rect x="10.5" y="0" width="2.5" height="12" rx="0.5"/></svg>
+          <span style="font-size:10px;font-weight:600;margin-left:1px;">5G</span>
+          <svg viewBox="0 0 24 12" width="20" height="10"><rect x="0" y="0" width="19" height="11" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="2" y="2" width="15" height="7" rx="1" fill="currentColor"/><rect x="21" y="2.5" width="2" height="6" rx="1" fill="currentColor"/></svg>
+        </span>
+      </div>
+
+      <!-- Wallet header -->
+      <div class="wallet-header">
+        <span class="wallet-name">Wallet 1</span>
+        <div class="wallet-actions">
+          <button class="wallet-icon-btn">+</button>
+          <button class="wallet-icon-btn">⋮</button>
+        </div>
+      </div>
+
+      <!-- Balance card -->
+      <div class="balance-card">
+        <div class="balance-label">Total Balance</div>
+        <div class="balance-amount">$48,392.50</div>
+        <div class="balance-change">+$1,245.30 (+2.64%) · 24H</div>
+      </div>
+
+      <!-- Welcome bonus banner -->
+      <div class="welcome-bonus-banner" id="welcomeBonusBanner">
+        <span class="bonus-icon">🎁</span>
+        <span class="bonus-text">Get Up to $25 Welcome Bonus!<span class="btn-hint">Claim Now →</span></span>
+      </div>
+
+      <!-- Token section -->
+      <div class="section-title-row">
+        <span class="section-title">Most Traded</span>
+        <a href="#" class="section-see-all">See All →</a>
+      </div>
+
+      <!-- Token list -->
+      <div class="token-list">
+        <div class="token-row">
+          <img class="token-icon" src="https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons/32/color/btc.png" alt="BTC" />
+          <div class="token-info">
+            <div class="token-symbol">BTC</div>
+            <div class="token-name">Bitcoin</div>
+          </div>
+          <div class="token-balance">
+            <div class="token-balance-amount">0.4821</div>
+            <div class="token-balance-usd">$28,410</div>
+          </div>
+          <div class="token-change up">+1.24%</div>
+        </div>
+        <div class="token-row">
+          <img class="token-icon" src="https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons/32/color/eth.png" alt="ETH" />
+          <div class="token-info">
+            <div class="token-symbol">ETH</div>
+            <div class="token-name">Ethereum</div>
+          </div>
+          <div class="token-balance">
+            <div class="token-balance-amount">4.820</div>
+            <div class="token-balance-usd">$13,725</div>
+          </div>
+          <div class="token-change up">+3.18%</div>
+        </div>
+        <div class="token-row">
+          <img class="token-icon" src="https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons/32/color/sol.png" alt="SOL" />
+          <div class="token-info">
+            <div class="token-symbol">SOL</div>
+            <div class="token-name">Solana</div>
+          </div>
+          <div class="token-balance">
+            <div class="token-balance-amount">22.50</div>
+            <div class="token-balance-usd">$3,412</div>
+          </div>
+          <div class="token-change up">+8.52%</div>
+        </div>
+        <div class="token-row">
+          <img class="token-icon" src="https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons/32/color/doge.png" alt="DOGE" />
+          <div class="token-info">
+            <div class="token-symbol">DOGE</div>
+            <div class="token-name">Dogecoin</div>
+          </div>
+          <div class="token-balance">
+            <div class="token-balance-amount">12,400</div>
+            <div class="token-balance-usd">$1,985</div>
+          </div>
+          <div class="token-change up">+1.87%</div>
+        </div>
+        <div class="token-row">
+          <img class="token-icon" src="https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons/32/color/xrp.png" alt="XRP" />
+          <div class="token-info">
+            <div class="token-symbol">XRP</div>
+            <div class="token-name">Ripple</div>
+          </div>
+          <div class="token-balance">
+            <div class="token-balance-amount">1,820</div>
+            <div class="token-balance-usd">$860</div>
+          </div>
+          <div class="token-change down">-2.48%</div>
+        </div>
+      </div>
+
+      <!-- Bottom nav -->
+      <div class="phone-bottom-nav">
+        <div class="nav-item">
+          <span class="nav-item-icon">⌂</span>
+          <span class="nav-item-label">HOME</span>
+        </div>
+        <div class="nav-item active">
+          <span class="nav-item-icon">◈</span>
+          <span class="nav-item-label">TRADE</span>
+        </div>
+        <div class="nav-item">
+          <span class="nav-item-icon">◎</span>
+          <span class="nav-item-label">DEPOSIT</span>
+        </div>
+        <div class="nav-item">
+          <span class="nav-item-icon">☰</span>
+          <span class="nav-item-label">SWAP</span>
+        </div>
+      </div>
+
+      <!-- Welcome bonus modal -->
+      <div class="bonus-modal" id="bonusModal">
+        <div class="bonus-modal-card">
+          <button class="bonus-modal-close" id="bonusModalClose" title="Close">✕</button>
+          <div class="bonus-modal-emoji">🎊</div>
+          <div class="bonus-modal-title">Congratulations!</div>
+          <div class="bonus-modal-sub">You've received a new user bonus of <span class="amt" id="bonusAmountDisplay">$0.00</span> 🎉</div>
+          <button class="bonus-modal-claim" id="bonusClaimBtn">Claim Now</button>
+          <div class="bonus-modal-record" id="bonusRecordArea">
+            <div class="bonus-record-title">Claimed Bonus Record</div>
+            <div id="bonusRecordList"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- Features Section -->
+<section class="features">
+  <div class="feature-card">
+    <div class="feature-icon self-custody">🔐</div>
+    <h3>Self-custody control</h3>
+    <p>Maintain full control of your private keys and assets</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon multi-chain">🔗</div>
+    <h3>Multi-chain access</h3>
+    <p>Bridge and transact seamlessly across multiple chains</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon defi">⚡</div>
+    <h3>DeFi integration</h3>
+    <p>Access hundreds of dApps and protocols in one place</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon access">📱</div>
+    <h3>Choose your access</h3>
+    <p>Get started on mobile or through the browser extension</p>
+  </div>
+</section>
+<script>
+(function () {
+  var LS_KEY = 'xwallet_welcome_bonus';
+  var state = null;
+  try { state = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) { state = null; }
+  if (!state) state = { pending: null, claimed: false, amount: 0, time: '' };
+
+  var modal = document.getElementById('bonusModal');
+  var closeBtn = document.getElementById('bonusModalClose');
+  var claimBtn = document.getElementById('bonusClaimBtn');
+  var amountDisplay = document.getElementById('bonusAmountDisplay');
+  var recordArea = document.getElementById('bonusRecordArea');
+  var recordList = document.getElementById('bonusRecordList');
+  var banner = document.getElementById('welcomeBonusBanner');
+  var balanceEl = document.querySelector('.balance-amount');
+
+  function save() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function fmtMoney(n) {
+    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtNY(d) {
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        month: 'short', day: 'numeric', year: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true
+      }).format(d) + ' (NY)';
+    } catch (e) {
+      return d.toLocaleString('en-US');
+    }
+  }
+
+  function currentBalance() {
+    if (!balanceEl) return 0;
+    return parseFloat((balanceEl.textContent || '').replace(/[^0-9.]/g, '')) || 0;
+  }
+
+  function renderRecord() {
+    if (!state.claimed) { recordArea.style.display = 'none'; return; }
+    recordArea.style.display = 'block';
+    recordList.innerHTML = '';
+    var item = document.createElement('div');
+    item.className = 'bonus-record-item';
+    var amt = document.createElement('span');
+    amt.className = 'bonus-record-amt';
+    amt.textContent = fmtMoney(state.amount);
+    var time = document.createElement('span');
+    time.className = 'bonus-record-time';
+    time.textContent = state.time;
+    item.appendChild(amt);
+    item.appendChild(time);
+    recordList.appendChild(item);
+  }
+
+  function updateClaimBtn() {
+    if (state.claimed) {
+      claimBtn.disabled = true;
+      claimBtn.classList.add('disabled');
+      claimBtn.textContent = 'Claimed';
+    } else {
+      claimBtn.disabled = false;
+      claimBtn.classList.remove('disabled');
+      claimBtn.textContent = 'Claim Now';
+    }
+  }
+
+  function openModal() {
+    /* 每个用户只随机一次并固定保存，之后重复打开金额不再变化 */
+    if (!state.claimed && state.pending === null) {
+      state.pending = Math.round((10 + Math.random() * 15.0001) * 100) / 100; /* $10.00 ~ $25.00 */
+      save();
+    }
+    var amount = state.claimed ? state.amount : state.pending;
+    amountDisplay.textContent = fmtMoney(amount);
+    updateClaimBtn();
+    renderRecord();
+    modal.style.display = 'flex';
+  }
+
+  function closeModal() {
+    modal.style.display = 'none';
+  }
+
+  function claimNow() {
+    if (state.claimed) return;
+    if (state.pending === null || state.pending <= 0) return;
+    /* 领取后奖金自动同步进主余额 .balance-amount */
+    if (balanceEl) {
+      balanceEl.textContent = fmtMoney(currentBalance() + state.pending);
+    }
+    state = { pending: null, claimed: true, amount: state.pending, time: fmtNY(new Date()) };
+    save();
+    updateClaimBtn();
+    renderRecord();
+  }
+
+  banner.addEventListener('click', openModal);
+  closeBtn.addEventListener('click', closeModal);
+  claimBtn.addEventListener('click', claimNow);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal.style.display === 'flex') {
+      closeModal();
+    }
+  });
+
+  /* 已领取用户仍可点横幅打开查看金额与记录，仅 Claim Now 为灰色 */
+  updateClaimBtn();
+})();
+</script>
+</body>
+</html>

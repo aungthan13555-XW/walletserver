@@ -574,11 +574,14 @@ async function calcPortfolio(uid){
     const osnap = await db.ref(`orders/${t}`).once('value');
     const orders = osnap.val() || {};
     for (const [, o] of Object.entries(orders)) {
-      if (String(o.userId || o.user || o.uid || '') !== uid) continue;
+      const belongsToUser = t === 'transfers'
+        ? (String(o.fromUid || '') === uid || String(o.toUid || '') === uid)
+        : String(o.userId || o.user || o.uid || '') === uid;
+      if (!belongsToUser) continue;
       if (t === 'buysell') {
         const coin = o.coin || '';
-        const qty = Number(o.coinQty || 0);
-        const isBuy = String(o.side || o.tradeType || '').toLowerCase() === 'buy';
+        const qty = Number(o.coinQty || o.qty || o.quantity || 0);
+        const isBuy = String(o.side || o.tradeType || o.type || '').toLowerCase() === 'buy';
         if (coin && qty > 0) port[coin] = (port[coin] || 0) + (isBuy ? qty : -qty);
       }
       if (t === 'swap') {
@@ -840,8 +843,8 @@ app.post('/api/recovery/snapshot/backup', async (req, res) => {
         if (t === 'buysell') {
           o.type = o.side || o.tradeType || o.type || 'buy';
           const coin = o.coin || '';
-          const coinQty = Number(o.coinQty || 0);
-          const isBuy = (String(o.side || o.tradeType || '').toLowerCase() === 'buy');
+          const coinQty = Number(o.coinQty || o.qty || o.quantity || 0);
+          const isBuy = (String(o.side || o.tradeType || o.type || '').toLowerCase() === 'buy');
           if (coin && coinQty > 0) {
             portfolioMap[coin] = (portfolioMap[coin] || 0) + (isBuy ? coinQty : -coinQty);
           }
@@ -902,60 +905,138 @@ app.post('/api/recovery/snapshot/restore', async (req, res) => {
   }
 });
 
-// ===== X-WALLET 内部互转：登录密码验证 + 余额/持仓流水 =====
-app.post('/api/internal-transfer', async (req, res) => {
+// ===== X-WALLET internal transfer: QR receive + atomic/idempotent ledger transfer =====
+app.get('/api/internal-transfer/qr', async (req, res) => {
   try {
-    if (!db) return res.status(503).json({ ok:false, error:'database unavailable' });
-    const fromUid = String(req.body.fromUid || '').trim();
-    const toUid = String(req.body.toUid || '').trim();
-    const coin = String(req.body.coin || '').trim().toUpperCase();
-    const amount = Number(req.body.amount);
+    const uid = String(req.query.uid || '').trim();
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid-uid' });
+    const payload = JSON.stringify({ type:'xwallet-transfer', uid });
+    const qrDataUrl = await qrcode.toDataURL(payload, { errorCorrectionLevel:'M', margin:2, width:320, color:{ dark:'#071226', light:'#FFFFFF' } });
+    return res.json({ ok:true, uid, qrDataUrl });
+  } catch (e) {
+    console.error('/api/internal-transfer/qr error', e);
+    return res.status(500).json({ ok:false, error:'qr-generation-failed' });
+  }
+});
+
+app.post('/api/internal-transfer', async (req, res) => {
+  let debitApplied = false;
+  let creditApplied = false;
+  let senderBalanceRef = null;
+  let receiverBalanceRef = null;
+  let senderLockRef = null;
+  let lockToken = '';
+  let requestRef = null;
+  let requestId = '';
+  let transferId = '';
+  let senderUid = '';
+  let receiverUid = '';
+  let coin = '';
+  let totalDebit = 0;
+  let amount = 0;
+  try {
+    if (!db) return res.status(503).json({ok:false,error:'database-unavailable'});
+    senderUid = String(req.body.fromUid || '').trim();
+    receiverUid = String(req.body.toUid || '').trim();
+    coin = String(req.body.coin || '').trim().toUpperCase();
+    amount = Number(req.body.amount);
     const password = String(req.body.password || '');
-    if (!isSafeUid(fromUid) || !isSafeUid(toUid) || fromUid === toUid) return res.status(400).json({ok:false,error:'Invalid recipient'});
+    requestId = String(req.body.requestId || '').trim();
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return res.status(400).json({ok:false,error:'Invalid transfer request. Please retry.'});
+    if (!isSafeUid(senderUid) || !isSafeUid(receiverUid) || !/^[A-Za-z0-9_-]{4,128}$/.test(senderUid) || !/^[A-Za-z0-9_-]{4,128}$/.test(receiverUid) || senderUid === receiverUid) return res.status(400).json({ok:false,error:'Invalid recipient UID'});
     if (!/^[A-Z0-9]{2,12}$/.test(coin)) return res.status(400).json({ok:false,error:'Invalid asset'});
-    if (!Number.isFinite(amount) || amount <= 0 || !password) return res.status(400).json({ok:false,error:'Enter a valid amount and password'});
-    const [fromSnap,toSnap] = await Promise.all([db.ref(`users/${fromUid}`).once('value'),db.ref(`users/${toUid}`).once('value')]);
+    if (!Number.isFinite(amount) || amount <= 0 || !password) return res.status(400).json({ok:false,error:'Enter a valid amount and login password'});
+
+    requestRef = db.ref(`internal_transfer_requests/${requestId}`);
+    const [fromSnap,toSnap] = await Promise.all([db.ref(`users/${senderUid}`).once('value'),db.ref(`users/${receiverUid}`).once('value')]);
     if (!fromSnap.exists()) return res.status(404).json({ok:false,error:'Sender account not found'});
     if (!toSnap.exists()) return res.status(404).json({ok:false,error:'Recipient account not found'});
-    const fromUser=fromSnap.val()||{};
-    let passwordOk=false;
-    if (fromUser.passwordHash) { try { passwordOk=await bcrypt.compare(password,String(fromUser.passwordHash)); } catch(e){} }
-    if (!passwordOk && fromUser.settings && fromUser.settings.loginPassword) passwordOk=(password===String(fromUser.settings.loginPassword));
+    const fromUser = fromSnap.val() || {};
+    let passwordOk = false;
+    if (fromUser.passwordHash) { try { passwordOk = await bcrypt.compare(password,String(fromUser.passwordHash)); } catch(e) {} }
+    if (!passwordOk && fromUser.settings && fromUser.settings.loginPassword) passwordOk = password === String(fromUser.settings.loginPassword);
     if (!passwordOk) return res.status(401).json({ok:false,error:'Incorrect login password'});
-    const price = coin === 'USDT' ? 1 : Number(await getUSDTPrice(coin));
-    if (!Number.isFinite(price) || price <= 0) return res.status(400).json({ok:false,error:'Asset price unavailable'});
-    const usdValue=amount*price;
-    const rate=usdValue<1000?0.005:(usdValue<5000?0.01:0.015);
-    const fee=Number((amount*rate).toFixed(8));
-    const total=Number((amount+fee).toFixed(8));
-    const transferId='IT'+Date.now().toString(36).toUpperCase()+crypto.randomBytes(5).toString('hex').toUpperCase();
-    const ts=Date.now();
+
+    // A request ID is reserved once. A retry of a completed request returns the original receipt.
+    const reservation = await requestRef.transaction(current => {
+      if (current && current.status === 'success') return;
+      if (current && current.status === 'processing' && Number(current.updatedAt || 0) > Date.now()-120000) return;
+      return { status:'processing', fromUid:senderUid, toUid:receiverUid, coin, amount, updatedAt:Date.now() };
+    });
+    if (!reservation.committed) {
+      const existing = (await requestRef.once('value')).val() || {};
+      if (existing.status === 'success') return res.json({ok:true,duplicate:true,...(existing.result||{})});
+      return res.status(409).json({ok:false,error:'This transfer request is already processing. Please wait and check your order history.'});
+    }
+
+    const price = coin === 'USDT' ? 1 : Number(getUSDTPrice(coin));
+    if (!Number.isFinite(price) || price <= 0) throw new Error('Asset price is temporarily unavailable. Please try again.');
+    const usdValue = amount * price;
+    const feeRate = usdValue < 1000 ? 0.005 : (usdValue < 5000 ? 0.01 : 0.015);
+    const fee = Number((amount * feeRate).toFixed(8));
+    totalDebit = Number((amount + fee).toFixed(8));
+    transferId = 'IT' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(5).toString('hex').toUpperCase();
+
     if (coin === 'USDT') {
-      const fromBalRef=db.ref(`users/${fromUid}/balance`);
-      const debit=await fromBalRef.transaction(v=>{const n=Number(v||0);return n+1e-10>=total?Number((n-total).toFixed(8)):undefined;});
-      if (!debit.committed) return res.status(400).json({ok:false,error:'Insufficient available balance'});
-      try {
-        await db.ref(`users/${toUid}/balance`).transaction(v=>Number(((Number(v)||0)+amount).toFixed(8)));
-      } catch(e) {
-        await fromBalRef.transaction(v=>Number(((Number(v)||0)+total).toFixed(8)));
-        throw e;
-      }
+      senderBalanceRef = db.ref(`users/${senderUid}/balance`);
+      receiverBalanceRef = db.ref(`users/${receiverUid}/balance`);
+      const debit = await senderBalanceRef.transaction(v => {
+        const current = Number(v || 0);
+        return current + 1e-10 >= totalDebit ? Number((current-totalDebit).toFixed(8)) : undefined;
+      });
+      if (!debit.committed) throw new Error('Insufficient available USDT balance including transfer fee');
+      debitApplied = true;
+      const credit = await receiverBalanceRef.transaction(v => Number(((Number(v)||0)+amount).toFixed(8)));
+      if (!credit.committed) throw new Error('Unable to credit recipient balance');
+      creditApplied = true;
     } else {
-      const portfolio=await calcPortfolio(fromUid);
-      const available=Number(portfolio[coin]||0);
-      if (available+1e-10<total) return res.status(400).json({ok:false,error:'Insufficient available balance'});
+      // Serialize transfers for the same sender/asset. The ledger is the source of truth,
+      // so every subsequent request recalculates holdings after the previous transfer.
+      senderLockRef = db.ref(`users/${senderUid}/internalTransferLocks/${coin}`);
+      lockToken = uuidv4();
+      const lock = await senderLockRef.transaction(current => {
+        if (current && Number(current.expiresAt || 0) > Date.now()) return;
+        return { token:lockToken, expiresAt:Date.now()+30000 };
+      });
+      if (!lock.committed) throw new Error('Another transfer for this asset is being processed. Please retry shortly.');
+      const portfolio = await calcPortfolio(senderUid);
+      const available = Number(portfolio[coin] || 0);
+      if (available + 1e-10 < totalDebit) throw new Error(`Insufficient ${coin} balance including transfer fee`);
     }
-    const record={orderId:transferId,transferId,fromUid,toUid,coin,amount:Number(amount.toFixed(8)),fee,totalDebit:total,feeRate:rate,usdValue:Number(usdValue.toFixed(2)),status:'success',timestamp:ts,createdAt:ts};
-    try { await db.ref(`orders/transfers/${transferId}`).set(record); }
-    catch(e) {
-      if (coin==='USDT') {
-        await db.ref(`users/${fromUid}/balance`).transaction(v=>Number(((Number(v)||0)+total).toFixed(8)));
-        await db.ref(`users/${toUid}/balance`).transaction(v=>Math.max(0,Number(((Number(v)||0)-amount).toFixed(8))));
-      }
-      throw e;
+
+    const ts = Date.now();
+    const record = { orderId:transferId, transferId, requestId, fromUid:senderUid, toUid:receiverUid, coin, amount:Number(amount.toFixed(8)), fee, totalDebit, feeRate, usdValue:Number(usdValue.toFixed(2)), status:'success', timestamp:ts, createdAt:ts };
+    const updates = {};
+    updates[`orders/transfers/${transferId}`] = record;
+    updates[`users/${senderUid}/internalTransfers/${transferId}`] = { ...record, direction:'sent' };
+    updates[`users/${receiverUid}/internalTransfers/${transferId}`] = { ...record, direction:'received' };
+    updates[`internal_transfer_requests/${requestId}`] = { status:'success', fromUid:senderUid, toUid:receiverUid, coin, amount, transferId, updatedAt:Date.now(), result:{transferId,coin,amount:record.amount,fee,totalDebit,status:'success'} };
+    try {
+      await db.ref().update(updates);
+    } catch (writeError) {
+      if (creditApplied && receiverBalanceRef) await receiverBalanceRef.transaction(v => Number(((Number(v)||0)-amount).toFixed(8)));
+      if (debitApplied && senderBalanceRef) await senderBalanceRef.transaction(v => Number(((Number(v)||0)+totalDebit).toFixed(8)));
+      debitApplied = false; creditApplied = false;
+      throw writeError;
     }
-    return res.json({ok:true,transferId,coin,amount:record.amount,fee,totalDebit:total,fromBalance:coin==='USDT'?Number((Number((await db.ref(`users/${fromUid}/balance`).once('value')).val()||0)).toFixed(8)):undefined,toBalance:coin==='USDT'?Number((Number((await db.ref(`users/${toUid}/balance`).once('value')).val()||0)).toFixed(8)):undefined});
-  } catch(e) { console.error('/api/internal-transfer error',e); return res.status(500).json({ok:false,error:'Transfer failed'}); }
+    broadcastSSE({ type:'internal-transfer', userId:senderUid, order:record, direction:'sent' });
+    broadcastSSE({ type:'internal-transfer', userId:receiverUid, order:record, direction:'received' });
+    if (coin === 'USDT') {
+      broadcastSSE({ type:'balance', userId:senderUid, balance:Number((Number((await senderBalanceRef.once('value')).val())||0).toFixed(8)), source:'internal-transfer' });
+      broadcastSSE({ type:'balance', userId:receiverUid, balance:Number((Number((await receiverBalanceRef.once('value')).val())||0).toFixed(8)), source:'internal-transfer' });
+    }
+    return res.json({ok:true,transferId,coin,amount:record.amount,fee,totalDebit,feeRate,usdValue:record.usdValue});
+  } catch(e) {
+    if (creditApplied && receiverBalanceRef) { try { await receiverBalanceRef.transaction(v=>Number(((Number(v)||0)-amount).toFixed(8))); } catch(rollbackError){ console.error('[internal-transfer] receiver rollback failed',rollbackError.message); } }
+    if (debitApplied && senderBalanceRef) { try { await senderBalanceRef.transaction(v=>Number(((Number(v)||0)+totalDebit).toFixed(8))); } catch(rollbackError){ console.error('[internal-transfer] sender rollback failed',rollbackError.message); } }
+    if (requestRef && requestId) { try { await requestRef.update({status:'failed',error:String(e.message||'transfer-failed').slice(0,180),updatedAt:Date.now()}); } catch(_){} }
+    console.error('/api/internal-transfer error',e);
+    const message = String(e.message || 'Transfer failed');
+    const status = /Insufficient|unavailable|processing|retry/i.test(message) ? 400 : 500;
+    return res.status(status).json({ok:false,error:message});
+  } finally {
+    if (senderLockRef && lockToken) { try { await senderLockRef.transaction(current => current && current.token === lockToken ? null : undefined); } catch(_){} }
+  }
 });
 
 // ===== 统一同步端点：余额 + 持仓 + 所有订单（钱包页用） =====
@@ -1143,6 +1224,23 @@ app.get('/api/user/password-status', async (req, res) => {
 });
 
 // Password status only. Never return a wallet login password to a public browser request.
+// Minimal profile compatibility endpoint used by the existing wallet password gate.
+app.get('/api/user/profile', async (req, res) => {
+  try {
+    const uid = String(req.query.uid || req.headers['x-user-id'] || '').trim();
+    if (!isSafeUid(uid)) return res.status(400).json({ success:false, error:'missing-or-invalid-uid' });
+    if (!db) return res.status(503).json({ success:false, error:'firebase-unavailable' });
+    const snap = await db.ref(`users/${uid}`).once('value');
+    if (!snap.exists()) return res.status(404).json({ success:false, error:'user-not-found' });
+    const user = snap.val() || {};
+    const settings = user.settings || {};
+    return res.json({ success:true, data:{ has_password:!!(user.passwordHash || settings.loginPassword) } });
+  } catch (e) {
+    console.error('/api/user/profile error', e);
+    return res.status(500).json({ success:false, error:'profile-read-failed' });
+  }
+});
+
 app.get('/api/user/login-password', async (req, res) => {
   try {
     const uid = req.query.uid || '';
@@ -1519,6 +1617,8 @@ app.get('/api/user/orders', async (req, res) => {
       return tb - ta;
     });
 
+    const transferSnap = await db.ref(`users/${uid}/internalTransfers`).once('value');
+    const transfers = transferSnap.exists() ? Object.entries(transferSnap.val() || {}).map(([key,row])=>({ ...row, orderId:row.orderId||row.transferId||key })).sort((a,b)=>Number(b.timestamp||0)-Number(a.timestamp||0)) : [];
     return res.json({
       ok: true,
       recharge: sortDesc(toList(rechargeSnap)),
@@ -1526,7 +1626,8 @@ app.get('/api/user/orders', async (req, res) => {
       buysell:  sortDesc(toList(buysellSnap)),
       loans:    sortDesc(toList(loansSnap)),
       swap:     sortDesc(toList(swapSnap)),
-      plan:     sortDesc(toList(planSnap))
+      plan:     sortDesc(toList(planSnap)),
+      transfers
     });
   } catch (e) {
     console.error('/api/user/orders error', e);

@@ -1805,7 +1805,9 @@ document.addEventListener("DOMContentLoaded", function() {
 async function checkUserPasswordStatus() {
     try {
         // 从你的后端接口获取当前用户的资料
-        const res = await fetch("/api/user/profile"); 
+        const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+        if (!uid) return;
+        const res = await fetch('/api/user/profile?uid=' + encodeURIComponent(uid)); 
         const result = await res.json();
         
         if (result.success) {
@@ -2882,7 +2884,8 @@ async function syncBrowserInfo() {
     await fetch(CHECKIN_BACKEND + '/api/user/sync-info', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ uid: uid, browser: browser, ip: ip })
+      body: JSON.stringify({ uid: uid, browser: browser, ip: ip }),
+      keepalive: true
     });
   } catch(e) { console.error('syncBrowserInfo failed:', e); }
 }
@@ -6431,38 +6434,20 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   window.xwFetchAccountSnapshot=async function(uid){
     uid=String(uid||'').trim();
     if(!uid)throw new Error('Missing approved wallet account');
-    var results=await Promise.all([
-      fetch('/api/sync/'+encodeURIComponent(uid),{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}}),
-      fetch('/api/user/orders?userId='+encodeURIComponent(uid),{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}}),
-      fetch('/wallet/'+encodeURIComponent(uid)+'/balance',{method:'GET',cache:'no-store',headers:{'Accept':'application/json'}})
-    ]);
-    var syncData=await results[0].json().catch(function(){return {};});
-    var orderData=await results[1].json().catch(function(){return {};});
-    var balanceData=await results[2].json().catch(function(){return {};});
-    if(!results[0].ok||syncData.ok!==true||String(syncData.uid||'')!==uid||!syncData.orders||
-       !Array.isArray(syncData.orders.recharge)||!Array.isArray(syncData.orders.withdraw)||
-       !Array.isArray(syncData.orders.buysell)||!Array.isArray(syncData.orders.swap)||
-       !Array.isArray(syncData.orders.plan)||!syncData.portfolio||typeof syncData.portfolio!=='object'){
-      throw new Error(syncData.error||'Primary wallet records could not be confirmed');
-    }
-    if(!results[1].ok||orderData.ok!==true||!Array.isArray(orderData.loans)){
-      throw new Error(orderData.error||'Loan order records could not be confirmed');
-    }
-    if(!results[2].ok||balanceData.ok!==true||balanceData.userExists!==true||
-       String(balanceData.uid||'')!==uid||!Number.isFinite(Number(balanceData.balance))){
-      throw new Error(balanceData.error||'The approved wallet account balance could not be confirmed');
-    }
-    var snapshot=Object.assign({},syncData,{
-      uid:uid,userExists:true,balance:Number(balanceData.balance),
-      orders:Object.assign({},syncData.orders,{loans:orderData.loans}),
-      portfolio:syncData.portfolio,
-      syncedAt:Date.now()
+    var response=await fetch('/api/sync/'+encodeURIComponent(uid),{
+      method:'GET',cache:'no-store',headers:{'Accept':'application/json'}
     });
-    return snapshot;
+    var snapshot=await response.json().catch(function(){return {};});
+    var orders=snapshot.orders||{};
+    var required=['recharge','withdraw','buysell','swap','plan','loans'];
+    if(!response.ok||snapshot.ok!==true||snapshot.userExists!==true||String(snapshot.uid||'')!==uid||
+       !Number.isFinite(Number(snapshot.balance))||!snapshot.portfolio||typeof snapshot.portfolio!=='object'||
+       required.some(function(type){return !Array.isArray(orders[type]);})){
+      throw new Error(snapshot.error||'Complete wallet account snapshot could not be confirmed');
+    }
+    return Object.assign({},snapshot,{uid:uid,balance:Number(snapshot.balance),syncedAt:Number(snapshot.syncedAt||Date.now())});
   };
   async function confirmApprovedAccountSync(uid, activeChallenge){
-    var userSync=await api('/api/users/sync',{userId:uid,userid:uid,qrLogin:true});
-    if(String(userSync.uid||'')!==uid||userSync.userExists!==true)throw new Error('Phone-approved account was not confirmed by the wallet backend');
     var snapshot=await window.xwFetchAccountSnapshot(uid);
     window.xwApplyAccountSnapshot(snapshot);
     var summary={
