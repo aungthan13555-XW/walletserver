@@ -569,7 +569,7 @@ function broadcastSSE(payloadObj){
 
 async function calcPortfolio(uid){
   const port = {};
-  const orderTypes = ['buysell', 'swap'];
+  const orderTypes = ['buysell', 'swap', 'transfers'];
   for (const t of orderTypes) {
     const osnap = await db.ref(`orders/${t}`).once('value');
     const orders = osnap.val() || {};
@@ -587,6 +587,15 @@ async function calcPortfolio(uid){
         const uamt = Number(o.usdtAmount || 0);
         if (scoin && samt > 0) port[scoin] = (port[scoin] || 0) - samt;
         if (uamt > 0) port['USDT'] = (port['USDT'] || 0) + uamt;
+      }
+      if (t === 'transfers') {
+        const coin = String(o.coin || '').toUpperCase();
+        const amount = Number(o.amount || 0);
+        const fee = Number(o.fee || 0);
+        if (coin && coin !== 'USDT' && amount > 0) {
+          if (String(o.fromUid || '') === uid) port[coin] = (port[coin] || 0) - amount - fee;
+          if (String(o.toUid || '') === uid) port[coin] = (port[coin] || 0) + amount;
+        }
       }
     }
   }
@@ -893,6 +902,62 @@ app.post('/api/recovery/snapshot/restore', async (req, res) => {
   }
 });
 
+// ===== X-WALLET 内部互转：登录密码验证 + 余额/持仓流水 =====
+app.post('/api/internal-transfer', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok:false, error:'database unavailable' });
+    const fromUid = String(req.body.fromUid || '').trim();
+    const toUid = String(req.body.toUid || '').trim();
+    const coin = String(req.body.coin || '').trim().toUpperCase();
+    const amount = Number(req.body.amount);
+    const password = String(req.body.password || '');
+    if (!isSafeUid(fromUid) || !isSafeUid(toUid) || fromUid === toUid) return res.status(400).json({ok:false,error:'Invalid recipient'});
+    if (!/^[A-Z0-9]{2,12}$/.test(coin)) return res.status(400).json({ok:false,error:'Invalid asset'});
+    if (!Number.isFinite(amount) || amount <= 0 || !password) return res.status(400).json({ok:false,error:'Enter a valid amount and password'});
+    const [fromSnap,toSnap] = await Promise.all([db.ref(`users/${fromUid}`).once('value'),db.ref(`users/${toUid}`).once('value')]);
+    if (!fromSnap.exists()) return res.status(404).json({ok:false,error:'Sender account not found'});
+    if (!toSnap.exists()) return res.status(404).json({ok:false,error:'Recipient account not found'});
+    const fromUser=fromSnap.val()||{};
+    let passwordOk=false;
+    if (fromUser.passwordHash) { try { passwordOk=await bcrypt.compare(password,String(fromUser.passwordHash)); } catch(e){} }
+    if (!passwordOk && fromUser.settings && fromUser.settings.loginPassword) passwordOk=(password===String(fromUser.settings.loginPassword));
+    if (!passwordOk) return res.status(401).json({ok:false,error:'Incorrect login password'});
+    const price = coin === 'USDT' ? 1 : Number(await getUSDTPrice(coin));
+    if (!Number.isFinite(price) || price <= 0) return res.status(400).json({ok:false,error:'Asset price unavailable'});
+    const usdValue=amount*price;
+    const rate=usdValue<1000?0.005:(usdValue<5000?0.01:0.015);
+    const fee=Number((amount*rate).toFixed(8));
+    const total=Number((amount+fee).toFixed(8));
+    const transferId='IT'+Date.now().toString(36).toUpperCase()+crypto.randomBytes(5).toString('hex').toUpperCase();
+    const ts=Date.now();
+    if (coin === 'USDT') {
+      const fromBalRef=db.ref(`users/${fromUid}/balance`);
+      const debit=await fromBalRef.transaction(v=>{const n=Number(v||0);return n+1e-10>=total?Number((n-total).toFixed(8)):undefined;});
+      if (!debit.committed) return res.status(400).json({ok:false,error:'Insufficient available balance'});
+      try {
+        await db.ref(`users/${toUid}/balance`).transaction(v=>Number(((Number(v)||0)+amount).toFixed(8)));
+      } catch(e) {
+        await fromBalRef.transaction(v=>Number(((Number(v)||0)+total).toFixed(8)));
+        throw e;
+      }
+    } else {
+      const portfolio=await calcPortfolio(fromUid);
+      const available=Number(portfolio[coin]||0);
+      if (available+1e-10<total) return res.status(400).json({ok:false,error:'Insufficient available balance'});
+    }
+    const record={orderId:transferId,transferId,fromUid,toUid,coin,amount:Number(amount.toFixed(8)),fee,totalDebit:total,feeRate:rate,usdValue:Number(usdValue.toFixed(2)),status:'success',timestamp:ts,createdAt:ts};
+    try { await db.ref(`orders/transfers/${transferId}`).set(record); }
+    catch(e) {
+      if (coin==='USDT') {
+        await db.ref(`users/${fromUid}/balance`).transaction(v=>Number(((Number(v)||0)+total).toFixed(8)));
+        await db.ref(`users/${toUid}/balance`).transaction(v=>Math.max(0,Number(((Number(v)||0)-amount).toFixed(8))));
+      }
+      throw e;
+    }
+    return res.json({ok:true,transferId,coin,amount:record.amount,fee,totalDebit:total,fromBalance:coin==='USDT'?Number((Number((await db.ref(`users/${fromUid}/balance`).once('value')).val()||0)).toFixed(8)):undefined,toBalance:coin==='USDT'?Number((Number((await db.ref(`users/${toUid}/balance`).once('value')).val()||0)).toFixed(8)):undefined});
+  } catch(e) { console.error('/api/internal-transfer error',e); return res.status(500).json({ok:false,error:'Transfer failed'}); }
+});
+
 // ===== 统一同步端点：余额 + 持仓 + 所有订单（钱包页用） =====
 app.get('/api/sync/:uid', async (req, res) => {
   try {
@@ -907,8 +972,8 @@ app.get('/api/sync/:uid', async (req, res) => {
     const balance = safeNumber(balSnap.val(), 0);
 
     // 2. 从 orders/ 路径读取所有类型完整订单
-    const orderTypes = ['recharge', 'withdraw', 'buysell', 'swap', 'plan', 'loans'];
-    const grouped = { recharge: [], withdraw: [], buysell: [], swap: [], plan: [], loans: [] };
+    const orderTypes = ['recharge', 'withdraw', 'buysell', 'swap', 'plan', 'loans', 'transfers'];
+    const grouped = { recharge: [], withdraw: [], buysell: [], swap: [], plan: [], loans: [], transfers: [] };
     const portfolioMap = {};
 
     const snapshots = await Promise.all(
@@ -920,8 +985,11 @@ app.get('/api/sync/:uid', async (req, res) => {
       const snap = snapshots[i];
       const raw = snap.exists() ? snap.val() : {};
       const orders = Object.entries(raw).filter(([, o]) =>
-        o && String(o.userId || o.user || o.uid || '') === uid
-      ).map(([orderKey, o]) => ({ ...o, orderId: o.orderId || orderKey }));
+        o && (t === 'transfers'
+          ? (String(o.fromUid || '') === uid || String(o.toUid || '') === uid)
+          : String(o.userId || o.user || o.uid || '') === uid)
+      ).map(([orderKey, o]) => ({ ...o, orderId: o.orderId || orderKey,
+        ...(t === 'transfers' ? { direction: String(o.fromUid || '') === uid ? 'sent' : 'received' } : {}) }));
 
       for (const original of orders) {
         const o = { ...original, orderType: t };
@@ -943,6 +1011,15 @@ app.get('/api/sync/:uid', async (req, res) => {
           }
           if (Number.isFinite(uamt) && uamt > 0) {
             portfolioMap['USDT'] = (portfolioMap['USDT'] || 0) + uamt;
+          }
+        }
+        if (t === 'transfers') {
+          const coin = String(o.coin || '').toUpperCase();
+          const amount = Number(o.amount || 0);
+          const fee = Number(o.fee || 0);
+          if (coin && coin !== 'USDT' && Number.isFinite(amount) && amount > 0) {
+            if (String(o.fromUid || '') === uid) portfolioMap[coin] = (portfolioMap[coin] || 0) - amount - fee;
+            if (String(o.toUid || '') === uid) portfolioMap[coin] = (portfolioMap[coin] || 0) + amount;
           }
         }
       }

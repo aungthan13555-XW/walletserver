@@ -491,7 +491,9 @@ html, body {
         .balance-label { color: #888; font-size: 14px; }
         .balance-amount { font-size: 32px; font-weight: bold; margin: 5px 0; }
 
-        .action-group { display: flex; gap: 25px; justify-content: center; margin-bottom: 30px; }
+        .action-group { display: flex; flex-wrap: wrap; gap: 22px 25px; justify-content: center; margin-bottom: 30px; max-width: 390px; margin-left:auto; margin-right:auto; }
+        .action-group .action-btn { width: calc((100% - 75px) / 4); min-width: 62px; }
+        .action-group .action-btn.sent-action { width:100%; max-width:90px; margin:0 auto; }
         .action-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; color: #fff; font-size: 12px; cursor: pointer; border:none; background:none; }
         .btn-icon { width: 52px; height: 52px; border-radius: 50%; background: #081225; border: 1px solid rgba(91, 145, 205, 0.28); color: #e8f2ff; display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: none; }
 
@@ -1603,18 +1605,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 <div id="livePriceHeader" style="font-size: 16px; color: var(--neon-green);">$0.00</div>
 </div>
 <div class="action-group">
-<a class="action-btn" href="/wallet.html?view=trade" target="_top">
-<div class="btn-icon">＋</div>
-<span>Trade</span>
-</a>
-<a class="action-btn" href="/wallet.html?view=swap" target="_top">
-<div class="btn-icon">⇅</div>
-<span>Swap</span>
-</a>
-<div class="action-btn" onclick="showAddress()">
-<div class="btn-icon">➔</div>
-<span>Receive</span>
-</div>
+<a class="action-btn" href="/wallet.html?view=trade" target="_top"><div class="btn-icon">＋</div><span>Trade</span></a>
+<a class="action-btn" href="/wallet.html?view=swap" target="_top"><div class="btn-icon">⇅</div><span>Swap</span></a>
+<div class="action-btn" onclick="showAddress()"><div class="btn-icon">➔</div><span>Crypto Deposit</span></div>
+<div class="action-btn" onclick="showInternalReceive()"><div class="btn-icon">▦</div><span>Receive</span></div>
+<div class="action-btn sent-action" onclick="showInternalSend()"><div class="btn-icon">↗</div><span>Sent</span></div>
 </div>
 <div class="chart-box">
 <div class="chart-controls">
@@ -3605,7 +3600,37 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 .menu .btn i{font-size:17px!important;line-height:1!important;color:#d9eaff!important;margin:0!important}
 .menu .btn:hover{background:linear-gradient(145deg,#243f60 0%,#192d49 100%)!important;border-color:rgba(65,169,235,.48)!important}
 @media(max-width:620px){.menu{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px!important;padding:9px 10px!important}.menu .btn{min-height:60px!important;height:60px!important;padding:6px 2px!important;font-size:10px!important;gap:4px!important;border-radius:11px!important}.menu .btn i{font-size:16px!important}}
-</style></body></html>
+</style>
+<div id="internalTransferModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:99999;align-items:center;justify-content:center;padding:18px;">
+ <div style="width:100%;max-width:390px;background:#101b30;border:1px solid rgba(120,160,210,.3);border-radius:16px;padding:22px;color:#fff;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><b id="internalModalTitle">Internal Transfer</b><button onclick="closeInternalModal()" style="background:none;border:0;color:#fff;font-size:24px">×</button></div>
+  <div id="internalReceivePanel" style="display:none;text-align:center"><div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Your X-WALLET UID</div><div id="internalMyUid" style="word-break:break-all;padding:14px;background:#081225;border-radius:9px"></div><button onclick="copyInternalUid()" class="close-btn" style="width:100%;margin-top:14px">COPY UID</button><p style="font-size:12px;color:#9aa9bd">Share this UID with another X-WALLET user to receive an internal transfer.</p></div>
+  <div id="internalSendPanel" style="display:none">
+   <label style="font-size:12px;color:#9aa9bd">Recipient UID</label><input id="internalToUid" autocomplete="off" placeholder="Enter recipient UID" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
+   <label style="font-size:12px;color:#9aa9bd">Asset</label><select id="internalCoin" style="width:100%;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e"></select>
+   <div id="internalAvailable" style="font-size:12px;color:#9aa9bd;margin-bottom:12px">Available: —</div>
+   <label style="font-size:12px;color:#9aa9bd">Amount</label><input id="internalAmount" type="number" min="0" step="any" placeholder="0.00" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
+   <label style="font-size:12px;color:#9aa9bd">Login Password</label><input id="internalPassword" type="password" autocomplete="current-password" placeholder="Enter login password" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
+   <div id="internalFeeHint" style="font-size:11px;color:#9aa9bd;margin-bottom:12px">Fee: 0.5% / 1% / 1.5% based on USD value.</div>
+   <button id="internalSendBtn" onclick="submitInternalTransfer()" style="width:100%;padding:13px;border:0;border-radius:9px;background:#0ecb81;color:#061522;font-weight:bold">CONFIRM TRANSFER</button>
+  </div>
+  <div id="internalMessage" style="font-size:12px;margin-top:12px;word-break:break-word"></div>
+ </div>
+</div>
+<script>
+(function(){
+ const modal=()=>document.getElementById('internalTransferModal');
+ window.closeInternalModal=()=>{modal().style.display='none'};
+ window.showInternalReceive=()=>{const uid=localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';document.getElementById('internalModalTitle').textContent='Receive';document.getElementById('internalReceivePanel').style.display='block';document.getElementById('internalSendPanel').style.display='none';document.getElementById('internalMyUid').textContent=uid||'Wallet UID unavailable';document.getElementById('internalMessage').textContent='';modal().style.display='flex'};
+ window.copyInternalUid=()=>{const v=document.getElementById('internalMyUid').textContent;if(v&&v!=='Wallet UID unavailable')navigator.clipboard.writeText(v)};
+ window.showInternalSend=async()=>{document.getElementById('internalModalTitle').textContent='Send';document.getElementById('internalReceivePanel').style.display='none';document.getElementById('internalSendPanel').style.display='block';document.getElementById('internalMessage').textContent='';document.getElementById('internalToUid').value='';document.getElementById('internalAmount').value='';document.getElementById('internalPassword').value='';modal().style.display='flex';const uid=localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';const sel=document.getElementById('internalCoin');sel.innerHTML='';try{const r=await fetch('/api/sync/'+encodeURIComponent(uid),{cache:'no-store'});const d=await r.json();if(!d.ok)throw new Error('Unable to load available balances');const options=[{coin:'USDT',qty:Number(d.balance)||0},...Object.entries(d.portfolio||{}).filter(([c,q])=>c!=='USDT'&&Number(q)>0).map(([coin,qty])=>({coin,qty:Number(qty)}))];options.forEach(x=>{const o=document.createElement('option');o.value=x.coin;o.textContent=x.coin; o.dataset.qty=String(x.qty);sel.appendChild(o)});if(!options.length)throw new Error('No available balance');updateAvailable();}catch(e){document.getElementById('internalMessage').textContent=e.message||'Unable to load balances'} };
+ function updateAvailable(){const s=document.getElementById('internalCoin'),o=s.options[s.selectedIndex];document.getElementById('internalAvailable').textContent=o?'Available: '+Number(o.dataset.qty).toLocaleString('en-US',{maximumFractionDigits:8})+' '+o.value:'Available: —'}
+ document.addEventListener('change',e=>{if(e.target&&e.target.id==='internalCoin')updateAvailable()});
+ window.submitInternalTransfer=async()=>{const btn=document.getElementById('internalSendBtn'),msg=document.getElementById('internalMessage');const uid=localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';const payload={fromUid:uid,toUid:document.getElementById('internalToUid').value.trim(),coin:document.getElementById('internalCoin').value,amount:Number(document.getElementById('internalAmount').value),password:document.getElementById('internalPassword').value};if(!payload.toUid||!payload.coin||!(payload.amount>0)||!payload.password){msg.textContent='Please complete all fields.';return}btn.disabled=true;btn.textContent='PROCESSING...';msg.textContent='';try{const r=await fetch('/api/internal-transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Transfer failed');msg.style.color='#0ecb81';msg.textContent='Transfer successful. ID: '+d.transferId+' · Fee: '+d.fee+' '+d.coin;document.getElementById('internalAmount').value='';document.getElementById('internalPassword').value='';}catch(e){msg.style.color='#ff7777';msg.textContent=e.message||'Transfer failed'}finally{btn.disabled=false;btn.textContent='CONFIRM TRANSFER'}};
+})();
+</script>
+
+</body></html>
 
 
 

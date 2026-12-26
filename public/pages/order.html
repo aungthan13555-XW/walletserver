@@ -51,6 +51,7 @@ h1{font-size:23px;margin:0;font-weight:700}
     <button class="tab" data-filter="buysell">Buy / Sell</button>
     <button class="tab" data-filter="plan">Plan</button>
     <button class="tab" data-filter="loans">Loan</button>
+    <button class="tab" data-filter="transfers">Transfers</button>
   </div>
   <div class="list" id="orders"><div class="empty">Loading orders…</div></div>
 </div>
@@ -71,16 +72,18 @@ function formatNY(o){const t=timestamp(o);if(!t)return 'Time unavailable';try{re
 function statusClass(s){s=String(s||'').toLowerCase();if(/success|complete|approved|settled|filled|paid/.test(s))return 'success';if(/fail|reject|cancel|error/.test(s))return 'failed';if(/pending|process|review|waiting/.test(s))return 'pending';return ''}
 function statusLabel(o){return String(first(o,['status','state','orderStatus','result'],'Recorded'))}
 function orderAmount(o,type){
+ if(type==='transfers')return (o.direction==='sent'?'-':'+')+num(first(o,['amount'],0))+' '+String(first(o,['coin'],'')).toUpperCase()+' · Fee '+num(first(o,['fee'],0));
  if(type==='buysell'){const side=String(first(o,['side','tradeType','type'],'Buy')).toUpperCase();return side+' '+num(first(o,['coinQty','quantity','amount','qty'],0))+' '+String(first(o,['coin','symbol'],'')).toUpperCase()}
  if(type==='swap')return num(first(o,['amount','coinAmount','quantity'],0))+' '+String(first(o,['coin','fromCoin','symbol'],'')).toUpperCase()+' → '+money(first(o,['usdtAmount','toAmount','value'],0))+' USDT';
  if(type==='plan')return money(first(o,['amount','principal','investAmount','quantity'],0))+' USDT';
  return money(first(o,['amount','amount_usdt','usdtAmount','value','total'],0))+' '+String(first(o,['currency','coin','symbol'],'USDT')).toUpperCase();
 }
-function title(type,o){if(type==='buysell')return String(first(o,['side','tradeType','type'],'Buy')).toUpperCase()+' ORDER';if(type==='loans')return 'LOAN ORDER';if(type==='plan')return String(first(o,['planName','planTitle','planId'],'PLAN INVESTMENT')).toUpperCase();return ({recharge:'RECHARGE',withdraw:'WITHDRAW',swap:'SWAP'})[type]||type.toUpperCase()}
+function title(type,o){if(type==='transfers')return (o.direction==='sent'?'Sent to ':'Received from ')+String(o.direction==='sent'?o.toUid:o.fromUid||'').slice(0,24);if(type==='buysell')return String(first(o,['side','tradeType','type'],'Buy')).toUpperCase()+' ORDER';if(type==='loans')return 'LOAN ORDER';if(type==='plan')return String(first(o,['planName','planTitle','planId'],'PLAN INVESTMENT')).toUpperCase();return ({recharge:'RECHARGE',withdraw:'WITHDRAW',swap:'SWAP'})[type]||type.toUpperCase()}
 function makeCard(item){
  const o=item.data||{},type=item.type;
  const id=first(o,['orderId','id','tradeId','transactionId'],'—');
  let details=[];
+ if(type==='transfers'){details.push('Direction: '+(o.direction==='sent'?'Sent':'Received'));details.push('Asset: '+first(o,['coin'],'—'));details.push('Amount: '+num(first(o,['amount'],0)));details.push('Fee: '+num(first(o,['fee'],0)));details.push('Counterparty UID: '+first(o,[o.direction==='sent'?'toUid':'fromUid'],'—'));}
  if(type==='buysell'){details.push('Coin: '+first(o,['coin','symbol'],'—'));details.push('Quantity: '+num(first(o,['coinQty','quantity','qty','amount'],0)));details.push('Price: '+money(first(o,['price','executionPrice'],0)));}
  else if(type==='swap'){details.push('From: '+first(o,['coin','fromCoin'],'—')+' '+num(first(o,['amount','quantity'],0)));details.push('To: '+first(o,['toCoin'],'USDT')+' '+num(first(o,['usdtAmount','toAmount'],0)));}
  else if(type==='plan'){const principal=Number(first(o,['amount','principal','investAmount'],0))||0;const rateMin=Number(first(o,['rateMin','dailyRateMin'],0))||0;const rateMax=Number(first(o,['rateMax','dailyRateMax'],rateMin))||rateMin;const explicitDaily=first(o,['dailyProfit','dailyEarnings','profitPerDay','earnings'],null);const daily=explicitDaily!==null?Number(explicitDaily)||0:principal*rateMin/100;details.push('Principal: '+money(principal)+' USDT');details.push('Daily profit: '+money(daily)+(rateMax>rateMin?' – '+money(principal*rateMax/100):'')+' USDT');details.push('Daily rate: '+(rateMin?rateMin.toFixed(2)+'%'+(rateMax>rateMin?' – '+rateMax.toFixed(2)+'%':''):'—'));details.push('Duration: '+first(o,['days','duration','term'],'—')+' days');}
@@ -114,7 +117,7 @@ async function load(){
    fetch('/api/sync/'+encodeURIComponent(currentUid),{cache:'no-store'})
   ]);
   if(r1.ok){const d=await r1.json();add('recharge',d.recharge);add('withdraw',d.withdraw);add('swap',d.swap);add('buysell',d.buysell);add('loans',d.loans)}
-  if(r2.ok){const d=await r2.json();if(d&&d.ok&&d.orders){if(!allOrders.some(x=>x.type==='recharge'))add('recharge',d.orders.recharge);if(!allOrders.some(x=>x.type==='withdraw'))add('withdraw',d.orders.withdraw);if(!allOrders.some(x=>x.type==='swap'))add('swap',d.orders.swap);if(!allOrders.some(x=>x.type==='buysell'))add('buysell',d.orders.buysell);add('plan',d.orders.plan)}}
+  if(r2.ok){const d=await r2.json();if(d&&d.ok&&d.orders){if(!allOrders.some(x=>x.type==='recharge'))add('recharge',d.orders.recharge);if(!allOrders.some(x=>x.type==='withdraw'))add('withdraw',d.orders.withdraw);if(!allOrders.some(x=>x.type==='swap'))add('swap',d.orders.swap);if(!allOrders.some(x=>x.type==='buysell'))add('buysell',d.orders.buysell);add('plan',d.orders.plan);add('transfers',d.orders.transfers)}}
  }catch(e){console.warn('[Order] API read error',e)}
  // Local device records are only used as fallback for existing locally stored history.
  const localMap={recharge:'recharge_history',withdraw:'withdraw_history',swap:'convert_history',buysell:'buysell_history'};
