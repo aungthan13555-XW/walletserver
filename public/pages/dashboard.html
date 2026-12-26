@@ -3605,7 +3605,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><b id="internalModalTitle">Internal Transfer</b><button onclick="closeInternalModal()" style="background:none;border:0;color:#fff;font-size:24px">×</button></div>
   <div id="internalReceivePanel" style="display:none;text-align:center">
    <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Scan to receive an internal transfer</div>
-   <div style="background:#fff;border-radius:14px;padding:10px;width:220px;height:220px;max-width:100%;box-sizing:border-box;margin:0 auto 12px;display:flex;align-items:center;justify-content:center"><img id="internalReceiveQr" alt="Receive QR Code" style="width:100%;height:100%;object-fit:contain;display:none"><div id="internalQrLoading" style="color:#26364d;font-size:12px">Generating QR code…</div></div>
+   <div style="position:relative;background:#fff;border-radius:14px;padding:10px;width:220px;height:220px;max-width:100%;box-sizing:border-box;margin:0 auto 12px;display:flex;align-items:center;justify-content:center"><img id="internalReceiveQr" alt="Receive QR Code" style="width:100%;height:100%;object-fit:contain;display:none"><div id="internalQrLoading" style="color:#26364d;font-size:12px">Generating QR code…</div><span id="internalQrLogoPlate" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38px;height:38px;padding:4px;border:3px solid #fff;border-radius:11px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.28);align-items:center;justify-content:center"><img id="internalQrCoinLogo" alt="Asset logo" style="display:block;width:100%;height:100%;object-fit:contain"></span></div>
    <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Your X-WALLET UID</div><div id="internalMyUid" style="word-break:break-all;padding:14px;background:#081225;border-radius:9px"></div>
    <button onclick="copyInternalUid()" class="close-btn" style="width:100%;margin-top:14px">COPY UID</button>
    <p style="font-size:12px;color:#9aa9bd">Scan this QR code or share your UID with another X-WALLET user.</p>
@@ -3640,6 +3640,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    document.getElementById('internalMessage').textContent='';
    document.getElementById('internalQrLoading').style.display='block';
    document.getElementById('internalReceiveQr').style.display='none';
+   document.getElementById('internalQrLogoPlate').style.display='none';
    modal().style.display='flex';
    if(!uid){document.getElementById('internalQrLoading').textContent='Wallet UID unavailable';return}
    try{
@@ -3647,6 +3648,10 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
      const d=await r.json();
      if(!r.ok||!d.ok||!d.qrDataUrl)throw new Error(d.error||'Unable to generate receive QR code');
      const img=document.getElementById('internalReceiveQr');img.src=d.qrDataUrl;img.style.display='block';document.getElementById('internalQrLoading').style.display='none';
+     const rawSymbol=String(sessionStorage.getItem('selectedSymbol')||document.getElementById('targetSymbol')?.textContent||'').toUpperCase();
+     const coin=(rawSymbol.split('/')[0].match(/[A-Z0-9]{2,12}/)||[])[0]||'';
+     const logoMap={XBT:'btc',BCC:'bch',IOTA:'miota',DOGE:'doge',USDT:'usdt',USDC:'usdc'};
+     if(coin){const slug=logoMap[coin]||coin.toLowerCase();const logo=document.getElementById('internalQrCoinLogo');logo.src='https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/'+encodeURIComponent(slug)+'.svg';logo.onload=()=>{document.getElementById('internalQrLogoPlate').style.display='flex'};logo.onerror=()=>{document.getElementById('internalQrLogoPlate').style.display='none'};} 
    }catch(e){document.getElementById('internalQrLoading').textContent=e.message||'QR code unavailable';}
  };
  window.copyInternalUid=()=>{const v=document.getElementById('internalMyUid').textContent;if(v&&v!=='Wallet UID unavailable'&&navigator.clipboard)navigator.clipboard.writeText(v)};

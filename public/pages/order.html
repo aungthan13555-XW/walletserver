@@ -72,6 +72,7 @@ function formatNY(o){const t=timestamp(o);if(!t)return 'Time unavailable';try{re
 function statusClass(s){s=String(s||'').toLowerCase();if(/success|complete|approved|settled|filled|paid/.test(s))return 'success';if(/fail|reject|cancel|error/.test(s))return 'failed';if(/pending|process|review|waiting/.test(s))return 'pending';return ''}
 function statusLabel(o){return String(first(o,['status','state','orderStatus','result'],'Recorded'))}
 function orderAmount(o,type){
+ if(type==='recharge'){const usdt=first(o,['estimate','usdtAmount','amount_usdt','total'],null);const coin=String(first(o,['currency','coin','symbol'],'USDT')).toUpperCase();return (usdt!==null?'$'+money(usdt)+' USDT':money(first(o,['amount','value'],0))+' '+coin)}
  if(type==='transfers')return (o.direction==='sent'?'-':'+')+num(first(o,['amount'],0))+' '+String(first(o,['coin'],'')).toUpperCase()+' · Fee '+num(first(o,['fee'],0));
  if(type==='buysell'){const side=String(first(o,['side','tradeType','type'],'Buy')).toUpperCase();return side+' '+num(first(o,['coinQty','quantity','amount','qty'],0))+' '+String(first(o,['coin','symbol'],'')).toUpperCase()}
  if(type==='swap')return num(first(o,['amount','coinAmount','quantity'],0))+' '+String(first(o,['coin','fromCoin','symbol'],'')).toUpperCase()+' → '+money(first(o,['usdtAmount','toAmount','value'],0))+' USDT';
@@ -88,15 +89,17 @@ function makeCard(item){
  else if(type==='swap'){details.push('From: '+first(o,['coin','fromCoin'],'—')+' '+num(first(o,['amount','quantity'],0)));details.push('To: '+first(o,['toCoin'],'USDT')+' '+num(first(o,['usdtAmount','toAmount'],0)));}
  else if(type==='plan'){const principal=Number(first(o,['amount','principal','investAmount'],0))||0;const rateMin=Number(first(o,['rateMin','dailyRateMin'],0))||0;const rateMax=Number(first(o,['rateMax','dailyRateMax'],rateMin))||rateMin;const explicitDaily=first(o,['dailyProfit','dailyEarnings','profitPerDay','earnings'],null);const daily=explicitDaily!==null?Number(explicitDaily)||0:principal*rateMin/100;details.push('Principal: '+money(principal)+' USDT');details.push('Daily profit: '+money(daily)+(rateMax>rateMin?' – '+money(principal*rateMax/100):'')+' USDT');details.push('Daily rate: '+(rateMin?rateMin.toFixed(2)+'%'+(rateMax>rateMin?' – '+rateMax.toFixed(2)+'%':''):'—'));details.push('Duration: '+first(o,['days','duration','term'],'—')+' days');}
  else if(type==='loans'){details.push('Loan amount: '+money(first(o,['amount','loanAmount','principal'],0)));details.push('Repayment: '+money(first(o,['repaymentAmount','totalRepayment','dueAmount'],0)));}
- else {details.push('Currency: '+first(o,['currency','coin','symbol'],'USDT'));details.push('Address: '+first(o,['address','walletAddress','toAddress'],'—'));}
+ else {const currency=String(first(o,['currency','coin','symbol'],'USDT')).toUpperCase();if(type==='recharge'){const usdt=first(o,['estimate','usdtAmount','amount_usdt','total'],null);details.push('Currency: '+currency);details.push('Coin Amount: '+num(first(o,['amount','coinAmount','quantity'],0))+' '+currency);if(usdt!==null)details.push('USDT Amount: '+money(usdt)+' USDT');details.push('Address: '+first(o,['address','wallet','walletAddress','toAddress'],'—'));}else{details.push('Currency: '+currency);details.push('Address: '+first(o,['address','wallet','walletAddress','toAddress'],'—'));}}
  const div=document.createElement('article');div.className='card';
  const top=document.createElement('div');top.className='top';
  const left=document.createElement('div');const kind=document.createElement('div');kind.className='kind';kind.textContent=title(type,o);const sub=document.createElement('div');sub.className='meta';sub.textContent='Order ID: '+id;left.append(kind,sub);
  const right=document.createElement('div');right.className='amount';right.textContent=orderAmount(o,type);top.append(left,right);
  const meta=document.createElement('div');meta.className='meta';meta.textContent=formatNY(o);
  details.forEach(x=>{const s=document.createElement('span');s.textContent=x;meta.appendChild(s)});
- const status=document.createElement('span');status.className='status '+statusClass(statusLabel(o));status.textContent=statusLabel(o);
- div.append(top,meta,status);return div;
+ const side=String(first(o,['side','tradeType','type'],'')).toLowerCase();
+ const hideBuyProcessing=type==='buysell' && side==='buy' && /^processing$/i.test(statusLabel(o));
+ if(!hideBuyProcessing){const status=document.createElement('span');status.className='status '+statusClass(statusLabel(o));status.textContent=statusLabel(o);div.append(top,meta,status);return div;}
+ div.append(top,meta);return div;
 }
 function render(){
  const list=activeFilter==='all'?allOrders:allOrders.filter(x=>x.type===activeFilter);
@@ -128,7 +131,7 @@ async function load(){
  // Deduplicate API/local overlaps by stable order id.
  const seen=new Set();allOrders=allOrders.filter(x=>{const id=String(first(x.data,['orderId','id','tradeId','transactionId'],''));const k=x.type+':'+(id||JSON.stringify(x.data));if(seen.has(k))return false;seen.add(k);return true});
  $('totalCount').textContent=String(allOrders.length);
- const inTotal=allOrders.filter(x=>x.type==='recharge').reduce((s,x)=>s+Number(first(x.data,['amount','amount_usdt','usdtAmount','value'],0)||0),0);
+ const inTotal=allOrders.filter(x=>x.type==='recharge').reduce((s,x)=>s+Number(first(x.data,['estimate','usdtAmount','amount_usdt','total','amount','value'],0)||0),0);
  const outTotal=allOrders.filter(x=>x.type==='withdraw').reduce((s,x)=>s+Number(first(x.data,['amount','amount_usdt','usdtAmount','value'],0)||0),0);
  $('totalIn').textContent='$'+money(inTotal);$('totalOut').textContent='$'+money(outTotal);
  render();

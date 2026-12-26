@@ -702,13 +702,23 @@ let passwordConfirmed = false;
 
 if(storedPassword) document.getElementById("createPwdBtn").style.display = "none";
 
+function showCreatedWithdrawPassword(password){
+  const overlay=document.createElement('div');overlay.className='center-toast-overlay';overlay.style.zIndex='1000000';
+  const box=document.createElement('div');box.className='center-toast-box';
+  const icon=document.createElement('div');icon.className='toast-icon';icon.textContent='✅';
+  const title=document.createElement('div');title.className='toast-msg';title.textContent='Your new withdrawal password';
+  const value=document.createElement('div');value.textContent=password;value.setAttribute('role','textbox');value.setAttribute('aria-label','New withdrawal password');value.style.cssText='font-size:22px;font-weight:800;letter-spacing:2px;color:#fff;background:#081225;border:1px solid rgba(0,210,255,.35);border-radius:10px;padding:13px;margin:0 0 18px;user-select:all;-webkit-user-select:all';
+  const copy=document.createElement('button');copy.type='button';copy.className='toast-btn';copy.textContent='COPY PASSWORD';copy.style.cssText='width:100%;padding:12px 18px';
+  copy.addEventListener('click',async()=>{let copied=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(password);copied=true}}catch(e){}if(!copied){const t=document.createElement('textarea');t.value=password;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{copied=document.execCommand('copy')}catch(e){}t.remove()}if(copied){copy.textContent='COPIED';overlay.remove()}else{copy.textContent='COPY FAILED — SELECT PASSWORD';value.focus();const r=document.createRange();r.selectNodeContents(value);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r)}});
+  box.append(icon,title,value,copy);overlay.append(box);document.body.appendChild(overlay);
+}
 function createPassword(){
   if(storedPassword) return showCenterNotify("Password already created.", "warning");
   storedPassword = Math.random().toString(36).substr(2,6).toUpperCase();
   localStorage.setItem("withdraw_password", storedPassword);
-  showCenterNotify("Your Password: " + storedPassword, "success");
+  showCreatedWithdrawPassword(storedPassword);
   document.getElementById("createPwdBtn").style.display = "none";
-  // 同步到服务端
+  // Sync the generated withdrawal password to the existing account settings endpoint.
   if(USERID) {
     fetch(`${API}/api/user/settings`, {
       method: 'POST', headers: {'Content-Type':'application/json'},
