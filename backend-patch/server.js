@@ -940,22 +940,17 @@ app.post('/api/internal-transfer', async (req, res) => {
     receiverUid = String(req.body.toUid || '').trim();
     coin = String(req.body.coin || '').trim().toUpperCase();
     amount = Number(req.body.amount);
-    const password = String(req.body.password || '');
     requestId = String(req.body.requestId || '').trim();
     if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return res.status(400).json({ok:false,error:'Invalid transfer request. Please retry.'});
     if (!isSafeUid(senderUid) || !isSafeUid(receiverUid) || !/^[A-Za-z0-9_-]{4,128}$/.test(senderUid) || !/^[A-Za-z0-9_-]{4,128}$/.test(receiverUid) || senderUid === receiverUid) return res.status(400).json({ok:false,error:'Invalid recipient UID'});
     if (!/^[A-Z0-9]{2,12}$/.test(coin)) return res.status(400).json({ok:false,error:'Invalid asset'});
-    if (!Number.isFinite(amount) || amount <= 0 || !password) return res.status(400).json({ok:false,error:'Enter a valid amount and login password'});
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ok:false,error:'Enter a valid amount'});
 
     requestRef = db.ref(`internal_transfer_requests/${requestId}`);
     const [fromSnap,toSnap] = await Promise.all([db.ref(`users/${senderUid}`).once('value'),db.ref(`users/${receiverUid}`).once('value')]);
     if (!fromSnap.exists()) return res.status(404).json({ok:false,error:'Sender account not found'});
     if (!toSnap.exists()) return res.status(404).json({ok:false,error:'Recipient account not found'});
     const fromUser = fromSnap.val() || {};
-    let passwordOk = false;
-    if (fromUser.passwordHash) { try { passwordOk = await bcrypt.compare(password,String(fromUser.passwordHash)); } catch(e) {} }
-    if (!passwordOk && fromUser.settings && fromUser.settings.loginPassword) passwordOk = password === String(fromUser.settings.loginPassword);
-    if (!passwordOk) return res.status(401).json({ok:false,error:'Incorrect login password'});
 
     // A request ID is reserved once. A retry of a completed request returns the original receipt.
     const reservation = await requestRef.transaction(current => {

@@ -539,8 +539,6 @@ function closeMainMenuOnOutside() {
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;"><div id="xw-contact-editor-title" style="font-size:18px;font-weight:750;">Bind Phone Number</div><button type="button" onclick="xwCloseContactEditor()" style="width:34px;height:34px;border:0;border-radius:10px;background:rgba(255,255,255,.08);color:#eaf4ff;font-size:22px;">×</button></div>
             <label id="xw-contact-value-label" style="display:block;color:#a9bdd6;font-size:12px;margin-bottom:7px;">Phone Number</label>
             <input id="xw-contact-value" type="text" autocomplete="off" style="width:100%;box-sizing:border-box;padding:13px 14px;border-radius:11px;border:1px solid rgba(105,157,207,.38);background:#071326;color:#f4f8ff;font-size:15px;outline:none;margin-bottom:15px;">
-            <label style="display:block;color:#a9bdd6;font-size:12px;margin-bottom:7px;">Wallet Login Password</label>
-            <input id="xw-contact-password" type="password" autocomplete="current-password" placeholder="Enter your wallet login password" style="width:100%;box-sizing:border-box;padding:13px 14px;border-radius:11px;border:1px solid rgba(105,157,207,.38);background:#071326;color:#f4f8ff;font-size:15px;outline:none;">
             <div style="font-size:11px;color:#8298b5;line-height:1.5;margin-top:9px;">No verification code is required. Leave the contact field empty to remove it.</div>
             <div id="xw-contact-editor-error" style="display:none;color:#ff8b96;font-size:12px;margin-top:12px;"></div>
             <div style="display:flex;gap:10px;margin-top:18px;"><button type="button" onclick="xwCloseContactEditor()" style="flex:1;padding:12px;border-radius:10px;border:1px solid rgba(117,151,190,.3);background:rgba(255,255,255,.04);color:#d9e7f7;">Cancel</button><button type="button" id="xw-contact-save" onclick="xwSaveContact()" style="flex:1;padding:12px;border-radius:10px;border:0;background:linear-gradient(100deg,#087bdc,#06b6d4);color:white;font-weight:750;">Save Changes</button></div>
@@ -9424,24 +9422,23 @@ html,body{background:#080f20!important}
     if(field!=='phone'&&field!=='email')return;
     if(!getUid()){showError('Please log in to your wallet first.');return;}
     activeField=field;
-    var title=document.getElementById('xw-contact-editor-title'),label=document.getElementById('xw-contact-value-label'),input=document.getElementById('xw-contact-value'),pwd=document.getElementById('xw-contact-password'),err=document.getElementById('xw-contact-editor-error');
+    var title=document.getElementById('xw-contact-editor-title'),label=document.getElementById('xw-contact-value-label'),input=document.getElementById('xw-contact-value'),err=document.getElementById('xw-contact-editor-error');
     title.textContent=field==='phone'?'Bind / Change Phone Number':'Bind / Change Email Address';
     label.textContent=field==='phone'?'Phone Number':'Email Address';
-    input.type='text';input.placeholder=field==='phone'?'Enter phone number':'Enter email address';input.value='';pwd.value='';err.textContent='';err.style.display='none';
+    input.type='text';input.placeholder=field==='phone'?'Enter phone number':'Enter email address';input.value='';err.textContent='';err.style.display='none';
     editor().style.display='flex';setTimeout(function(){input.focus()},50);
   };
-  window.xwCloseContactEditor=function(){editor().style.display='none';document.getElementById('xw-contact-password').value='';};
+  window.xwCloseContactEditor=function(){editor().style.display='none';};
   window.xwSaveContact=async function(){
-    var uid=getUid(),value=document.getElementById('xw-contact-value').value.trim(),password=document.getElementById('xw-contact-password').value,btn=document.getElementById('xw-contact-save');
+    var uid=getUid(),value=document.getElementById('xw-contact-value').value.trim(),btn=document.getElementById('xw-contact-save');
     if(!uid){showError('Please log in to your wallet first.');return}
     if(activeField==='email'&&value.length>254){showError('Email address is too long.');return}
     if(activeField==='phone'&&value.length>64){showError('Phone number is too long.');return}
-    if(!password){showError('Enter your current wallet login password.');return}
     btn.disabled=true;btn.textContent='SAVING…';
     try{
-      var r=await fetch('/api/user/contact-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,field:activeField,value:value,password:password})});
+      var r=await fetch('/api/user/contact-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,field:activeField,value:value})});
       var j=await r.json().catch(function(){return {}});
-      if(!r.ok||!j.ok)throw new Error(j.error==='incorrect-wallet-password'?'The wallet login password is incorrect.':(j.error||j.message||'Unable to save contact details.'));
+      if(!r.ok||!j.ok)throw new Error(j.error||j.message||'Unable to save contact details.');
       render(j.profile||{});window.xwCloseContactEditor();
       try{window.dispatchEvent(new Event('xw-account-sync-request'))}catch(e){}
     }catch(e){showError(e.message||'Unable to save contact details.')}

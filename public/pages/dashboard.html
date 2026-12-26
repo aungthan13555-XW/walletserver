@@ -3617,7 +3617,6 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    <label style="font-size:12px;color:#9aa9bd">Asset</label><select id="internalCoin" style="width:100%;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e"><option value="">Loading assets…</option></select>
    <div id="internalAvailable" style="font-size:12px;color:#9aa9bd;margin-bottom:12px">Available: —</div>
    <label style="font-size:12px;color:#9aa9bd">Amount</label><input id="internalAmount" type="number" min="0" step="any" placeholder="0.00" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
-   <label style="font-size:12px;color:#9aa9bd">Wallet Login Password</label><input id="internalPassword" type="password" autocomplete="current-password" placeholder="Enter wallet login password" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
    <div id="internalFeeHint" style="font-size:11px;color:#9aa9bd;margin-bottom:12px">Fee: 0.5% / 1% / 1.5% based on USD value.</div>
    <button id="internalSendBtn" onclick="submitInternalTransfer()" style="width:100%;padding:13px;border:0;border-radius:9px;background:#0ecb81;color:#061522;font-weight:bold">CONFIRM TRANSFER</button>
   </div>
@@ -3685,7 +3684,6 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    document.getElementById('internalMessage').textContent='';
    document.getElementById('internalToUid').value='';
    document.getElementById('internalAmount').value='';
-   document.getElementById('internalPassword').value='';
    document.getElementById('internalCameraWrap').style.display='none';
    modal().style.display='flex';
    try{await loadInternalAssets()}catch(e){document.getElementById('internalCoin').innerHTML='<option value="">Assets unavailable</option>';document.getElementById('internalMessage').textContent=e.message||'Unable to load Trade holdings'}
@@ -3742,15 +3740,15 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
  };
  window.submitInternalTransfer=async()=>{
    const btn=document.getElementById('internalSendBtn'),msg=document.getElementById('internalMessage');
-   const payload={fromUid:uidNow(),toUid:document.getElementById('internalToUid').value.trim(),coin:document.getElementById('internalCoin').value,amount:Number(document.getElementById('internalAmount').value),password:document.getElementById('internalPassword').value,requestId:requestId||makeRequestId()};
-   if(!payload.toUid||!payload.coin||!(payload.amount>0)||!payload.password){msg.textContent='Please complete all fields.';return}
+   const payload={fromUid:uidNow(),toUid:document.getElementById('internalToUid').value.trim(),coin:document.getElementById('internalCoin').value,amount:Number(document.getElementById('internalAmount').value),requestId:requestId||makeRequestId()};
+   if(!payload.toUid||!payload.coin||!(payload.amount>0)){msg.textContent='Please complete all fields.';return}
    if(payload.toUid===payload.fromUid){msg.textContent='You cannot transfer to your own wallet.';return}
    btn.disabled=true;btn.textContent='PROCESSING…';msg.textContent='';
    try{
      const r=await fetch('/api/internal-transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
      const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Transfer failed');
      msg.style.color='#0ecb81';msg.textContent='Transfer successful. ID: '+d.transferId+' · Fee: '+d.fee+' '+d.coin;
-     document.getElementById('internalAmount').value='';document.getElementById('internalPassword').value='';requestId=makeRequestId();
+     document.getElementById('internalAmount').value='';requestId=makeRequestId();
      await loadInternalAssets();
      try{window.parent&&window.parent.dispatchEvent(new Event('xw-account-sync-request'))}catch(e){}
    }catch(e){msg.style.color='#ff7777';msg.textContent=e.message||'Transfer failed'}
