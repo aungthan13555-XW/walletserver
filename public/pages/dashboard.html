@@ -1608,7 +1608,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 <div class="action-btn" onclick="showAddress()"><div class="btn-icon">➔</div><span>Crypto<br>Deposit</span></div>
 <a class="action-btn" href="/wallet.html?view=swap" target="_top"><div class="btn-icon">⇅</div><span>Swap</span></a>
 <div class="action-btn" onclick="showInternalReceive()"><div class="btn-icon"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></div><span>Receive</span></div>
-<div class="action-btn sent-action" onclick="showInternalSend()"><div class="btn-icon"><i class="fa-solid fa-camera" aria-hidden="true"></i></div><span>Sent</span></div>
+<div class="action-btn sent-action" onclick="showInternalSend()"><div class="btn-icon"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/></svg></div><span>Sent</span></div>
 </div>
 <div class="chart-box">
 <div class="chart-controls">
@@ -3612,7 +3612,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
   </div>
   <div id="internalSendPanel" style="display:none">
    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><button type="button" id="internalStartCamera" onclick="startInternalCamera()" style="flex:1;padding:10px;border:1px solid #2b789f;border-radius:9px;background:#102a43;color:#dff7ff">SCAN QR WITH CAMERA</button><button type="button" onclick="stopInternalCamera()" style="padding:10px;border:1px solid #34445e;border-radius:9px;background:#081225;color:#dff7ff">STOP</button></div>
-   <div id="internalCameraWrap" style="display:none;margin:0 0 12px;background:#050d1b;border:1px solid #2b789f;border-radius:12px;padding:8px"><video id="internalCameraVideo" playsinline muted style="display:block;width:100%;max-height:240px;object-fit:cover;border-radius:8px"></video><div id="internalCameraStatus" style="font-size:12px;color:#9aa9bd;margin-top:7px">Camera is ready.</div></div>
+   <div id="internalCameraWrap" style="display:none;margin:0 0 12px;background:#050d1b;border:1px solid #2b789f;border-radius:12px;padding:8px"><video id="internalCameraVideo" autoplay playsinline muted webkit-playsinline="true" style="display:block;width:100%;max-height:240px;object-fit:cover;border-radius:8px"></video><div id="internalCameraStatus" style="font-size:12px;color:#9aa9bd;margin-top:7px">Camera is ready.</div></div>
    <label style="font-size:12px;color:#9aa9bd">Recipient UID</label><input id="internalToUid" autocomplete="off" placeholder="Scan QR or enter recipient UID" style="width:100%;box-sizing:border-box;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e">
    <label style="font-size:12px;color:#9aa9bd">Asset</label><select id="internalCoin" style="width:100%;margin:6px 0 13px;padding:13px;border-radius:8px;background:#081225;color:white;border:1px solid #34445e"><option value="">Loading assets…</option></select>
    <div id="internalAvailable" style="font-size:12px;color:#9aa9bd;margin-bottom:12px">Available: —</div>
@@ -3700,7 +3700,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    try{
      wrap.style.display='block';status.textContent='Starting camera…';
      cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
-     video.srcObject=cameraStream;await video.play();
+     video.muted=true;video.setAttribute('autoplay','');video.setAttribute('playsinline','');video.srcObject=cameraStream;await video.play();
      if('BarcodeDetector' in window){try{barcodeDetector=new BarcodeDetector({formats:['qr_code']})}catch(e){barcodeDetector=null}}
      if(!barcodeDetector)await ensureJsQR();
      status.textContent='Point the camera at the recipient X-WALLET QR code.';
@@ -3846,4 +3846,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 .action-group.xw-four-actions .action-btn{width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;text-align:center!important;align-items:center!important}
 .action-group.xw-four-actions .action-btn span{display:block!important;width:100%!important;text-align:center!important;white-space:normal!important;line-height:1.15!important;min-height:28px!important}
 .action-group.xw-four-actions .btn-icon{margin-left:auto!important;margin-right:auto!important}
+</style>
+
+<style id="xw-dashboard-safe-area-top-final">
+html,body{scroll-padding-top:calc(16px + env(safe-area-inset-top))!important}
+.xw-page-title,[id$="-panel"],.dashboard-content{scroll-margin-top:calc(18px + env(safe-area-inset-top))!important}
+#internalTransferModal{padding-top:calc(18px + env(safe-area-inset-top))!important;padding-bottom:calc(18px + env(safe-area-inset-bottom))!important}
+#internalTransferModal>div{max-height:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;overflow-y:auto!important;overscroll-behavior:contain!important}
 </style>

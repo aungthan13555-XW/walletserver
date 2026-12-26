@@ -1426,7 +1426,7 @@ closeEditView();
         }
     }
 
-    function handlePasscodeComplete() {
+    async function handlePasscodeComplete() {
         if (Date.now() < lockUntil) {
             inputPasscode = ""; updateDotsUI();
             return;
@@ -1466,7 +1466,17 @@ closeEditView();
             inputPasscode = ""; updateDotsUI(); hidePasscodeErrorTip();
         } else if (document.getElementById('lock-title').innerText === "Confirm New Passcode") {
             if (inputPasscode === tempFirstPass) {
+                const previousPasscode = currentRealPass;
                 localStorage.setItem(KEY_PASS, inputPasscode);
+                const synced = typeof window.syncPasscodeToServer === 'function' ? await window.syncPasscodeToServer() : false;
+                if (!synced) {
+                    localStorage.setItem(KEY_PASS, previousPasscode);
+                    document.getElementById('lock-err-tip').innerText = 'Password could not be synchronized. Please try again.';
+                    document.getElementById('lock-err-tip').style.display = 'block';
+                    inputPasscode = ''; updateDotsUI();
+                    document.getElementById('lock-title').innerText = 'Enter New Passcode';
+                    return;
+                }
                 alert("Passcode changed successfully!");
                 // 成功修改密码，同步重置错误计数器
                 wrongCount = 0;
@@ -2392,7 +2402,7 @@ window.pressDelete = function(){
 /* =========================================================
    核心密码流程
 ========================================================= */
-function processPasscode() {
+async function processPasscode() {
     const savedPass = localStorage.getItem(KEY_PASS);
     const err = document.getElementById('lock-err-tip');
 
@@ -2423,7 +2433,14 @@ function processPasscode() {
 
         localStorage.setItem(KEY_PASS, currentInput);
         localStorage.setItem(KEY_HAS_INIT, 'yes');
-        syncPasscodeToServer();
+        const createdSynced = typeof window.syncPasscodeToServer === 'function' ? await window.syncPasscodeToServer() : false;
+        if (!createdSynced) {
+            localStorage.removeItem(KEY_PASS);
+            localStorage.removeItem(KEY_HAS_INIT);
+            if (err) { err.innerText = 'Unable to save your wallet password to the server. Please try again.'; err.style.display = 'block'; }
+            currentInput = ''; updateDots();
+            return;
+        }
         sessionStorage.setItem('xw_passcode_verified','1');
 
         currentInput = '';
@@ -2485,7 +2502,13 @@ function processPasscode() {
 
         localStorage.setItem(KEY_PASS, currentInput);
         localStorage.setItem(KEY_HAS_INIT, 'yes');
-        syncPasscodeToServer();
+        const changedSynced = typeof window.syncPasscodeToServer === 'function' ? await window.syncPasscodeToServer() : false;
+        if (!changedSynced) {
+            localStorage.setItem(KEY_PASS, savedPass);
+            if (err) { err.innerText = 'Password could not be synchronized. Please try again.'; err.style.display = 'block'; }
+            currentInput = ''; updateDots();
+            return;
+        }
 
         currentInput = '';
         updateDots();
@@ -2816,8 +2839,9 @@ async function syncPasscodeFromServer() {
 // 将本地 passcode 同步到服务器
 async function syncPasscodeToServer() {
   const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
-  const pwd = localStorage.getItem(KEY_PASS);
-  if (!uid || !pwd) { console.warn('syncPasscodeToServer skipped: missing uid or pwd'); return; }
+  // KEY_PASS is scoped inside the wallet UI modules; read the stable storage key directly.
+  const pwd = localStorage.getItem('wallet_pass_val') || localStorage.getItem('KEY_PASS');
+  if (!uid || !pwd) { console.warn('syncPasscodeToServer skipped: missing uid or pwd'); return false; }
   
   // 调试日志
   const debugKey = '_debug_pw_sync';
@@ -2838,7 +2862,7 @@ async function syncPasscodeToServer() {
       if (data.ok) {
         debugLog.push({ time: new Date().toISOString(), action: 'success', attempt });
         localStorage.setItem(debugKey, JSON.stringify(debugLog));
-        return;
+        return true;
       } else {
         console.error('syncPasscodeToServer server error:', data.message || 'unknown');
         debugLog.push({ time: new Date().toISOString(), action: 'fail', attempt, error: data.message });
@@ -2850,7 +2874,9 @@ async function syncPasscodeToServer() {
     if (attempt < 3) { await new Promise(r => setTimeout(r, 500)); }
   }
   localStorage.setItem(debugKey, JSON.stringify(debugLog));
+  return false;
 }
+window.syncPasscodeToServer = syncPasscodeToServer;
 
 // 检测用户实际使用的浏览器（Chrome / Edge / Firefox / Safari / Opera / Brave / Vivaldi等）
 async function detectBrowser() {
@@ -9388,7 +9414,7 @@ html,body{background:#080f20!important}
   'use strict';
   var activeField='phone';
   function getUid(){return String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();}
-  function maskPhone(v){var d=String(v||'').replace(/\\D/g,'');return d.length>6?d.slice(0,3)+'****'+d.slice(-4):(d?'**'+d.slice(-2):'');}
+  function maskPhone(v){var d=String(v||'').replace(/\D/g,'');return d.length>6?d.slice(0,3)+'****'+d.slice(-4):(d?'**'+d.slice(-2):'');}
   function maskEmail(v){var s=String(v||''),at=s.indexOf('@');if(at<1)return '';return s.slice(0,Math.min(3,at))+'***'+s.slice(at);}
   function render(p){var ph=document.getElementById('xw-bound-phone'),em=document.getElementById('xw-bound-email');if(ph)ph.textContent=p&&p.phoneBound?(p.phoneMasked||'Bound'):'Not Bound';if(em)em.textContent=p&&p.emailBound?(p.emailMasked||'Bound'):'Not Bound';}
   function editor(){return document.getElementById('xw-contact-editor');}
@@ -9400,16 +9426,16 @@ html,body{background:#080f20!important}
     activeField=field;
     var title=document.getElementById('xw-contact-editor-title'),label=document.getElementById('xw-contact-value-label'),input=document.getElementById('xw-contact-value'),pwd=document.getElementById('xw-contact-password'),err=document.getElementById('xw-contact-editor-error');
     title.textContent=field==='phone'?'Bind / Change Phone Number':'Bind / Change Email Address';
-    label.textContent=field==='phone'?'Phone Number (include country code)':'Email Address';
-    input.type=field==='phone'?'tel':'email';input.placeholder=field==='phone'?'+1 555 123 4567':'name@example.com';input.value='';pwd.value='';err.textContent='';err.style.display='none';
+    label.textContent=field==='phone'?'Phone Number':'Email Address';
+    input.type='text';input.placeholder=field==='phone'?'Enter phone number':'Enter email address';input.value='';pwd.value='';err.textContent='';err.style.display='none';
     editor().style.display='flex';setTimeout(function(){input.focus()},50);
   };
   window.xwCloseContactEditor=function(){editor().style.display='none';document.getElementById('xw-contact-password').value='';};
   window.xwSaveContact=async function(){
     var uid=getUid(),value=document.getElementById('xw-contact-value').value.trim(),password=document.getElementById('xw-contact-password').value,btn=document.getElementById('xw-contact-save');
     if(!uid){showError('Please log in to your wallet first.');return}
-    if(activeField==='email'&&value&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)){showError('Please enter a valid email address.');return}
-    if(activeField==='phone'&&value&&!/^\\+?[0-9 ()-]{6,24}$/.test(value)){showError('Please enter a valid phone number with country code.');return}
+    if(activeField==='email'&&value.length>254){showError('Email address is too long.');return}
+    if(activeField==='phone'&&value.length>64){showError('Phone number is too long.');return}
     if(!password){showError('Enter your current wallet login password.');return}
     btn.disabled=true;btn.textContent='SAVING…';
     try{
@@ -9425,3 +9451,19 @@ html,body{background:#080f20!important}
   window.addEventListener('xw-account-sync-request',load);
 })();
 </script>
+
+<style id="xw-safe-area-top-layout-final">
+@supports(padding:max(0px)){
+  #xw-app-shell{padding-top:calc(64px + env(safe-area-inset-top))!important}
+  #xw-app-topbar{top:env(safe-area-inset-top)!important;left:0!important;right:0!important;bottom:auto!important}
+  #custom-header-user{top:calc(8px + env(safe-area-inset-top))!important}
+  #main-menu-panel{top:calc(62px + env(safe-area-inset-top))!important}
+  @media(max-width:850px){
+    #xw-app-shell{padding-top:calc(54px + env(safe-area-inset-top))!important;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+    #xw-app-topbar{height:54px!important;min-height:54px!important}
+    #xw-app-frame{height:calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;min-height:0!important;max-height:none!important;margin-top:0!important}
+    #custom-header-user{top:calc(5px + env(safe-area-inset-top))!important}
+    #main-menu-panel{top:calc(54px + env(safe-area-inset-top))!important}
+  }
+}
+</style>
