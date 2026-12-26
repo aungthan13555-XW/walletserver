@@ -6482,9 +6482,14 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   window.xwFetchAccountSnapshot=async function(uid){
     uid=String(uid||'').trim();
     if(!uid)throw new Error('Missing approved wallet account');
-    var response=await fetch('/api/sync/'+encodeURIComponent(uid),{
-      method:'GET',cache:'no-store',headers:{'Accept':'application/json'}
-    });
+    var controller=window.AbortController?new AbortController():null;
+    var timeout=controller?setTimeout(function(){controller.abort();},25000):null;
+    var response;
+    try{
+      response=await fetch('/api/sync/'+encodeURIComponent(uid),{
+        method:'GET',cache:'no-store',credentials:'same-origin',headers:{'Accept':'application/json'},signal:controller?controller.signal:undefined
+      });
+    }finally{if(timeout)clearTimeout(timeout);}
     var snapshot=await response.json().catch(function(){return {};});
     var orders=snapshot.orders||{};
     var required=['recharge','withdraw','buysell','swap','plan','loans'];
@@ -6495,30 +6500,45 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     }
     return Object.assign({},snapshot,{uid:uid,balance:Number(snapshot.balance),syncedAt:Number(snapshot.syncedAt||Date.now())});
   };
+  function qrSleep(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
   async function confirmApprovedAccountSync(uid, activeChallenge){
-    var snapshot=await window.xwFetchAccountSnapshot(uid);
-    window.xwApplyAccountSnapshot(snapshot);
-    var summary={
-      recharge:snapshot.orders.recharge.length,
-      withdraw:snapshot.orders.withdraw.length,
-      buysell:snapshot.orders.buysell.length,
-      swap:snapshot.orders.swap.length,
-      plan:snapshot.orders.plan.length,
-      loans:snapshot.orders.loans.length,
-      holdings:Object.keys(snapshot.portfolio).length
-    };
-    var confirmed=await api('/api/qr-login/sync-confirm',{
-      challengeId:activeChallenge.challengeId,
-      pollSecret:activeChallenge.pollSecret,
-      uid:uid,
-      syncSummary:summary
-    });
-    if(confirmed.syncConfirmed!==true)throw new Error('Desktop account snapshot was not confirmed by Firebase');
-    return snapshot;
+    var deadline=Date.now()+145000;
+    var lastError=null;
+    var attempt=0;
+    while(Date.now()<deadline){
+      attempt++;
+      try{
+        var snapshot=await window.xwFetchAccountSnapshot(uid);
+        window.xwApplyAccountSnapshot(snapshot);
+        var summary={
+          recharge:snapshot.orders.recharge.length,
+          withdraw:snapshot.orders.withdraw.length,
+          buysell:snapshot.orders.buysell.length,
+          swap:snapshot.orders.swap.length,
+          plan:snapshot.orders.plan.length,
+          loans:snapshot.orders.loans.length,
+          holdings:Object.keys(snapshot.portfolio).length
+        };
+        var confirmed=await api('/api/qr-login/sync-confirm',{
+          challengeId:activeChallenge.challengeId,
+          pollSecret:activeChallenge.pollSecret,
+          uid:uid,
+          syncSummary:summary
+        });
+        if(confirmed.syncConfirmed===true)return snapshot;
+        throw new Error('Firebase did not confirm the desktop snapshot');
+      }catch(err){
+        lastError=err;
+        setStatus('xw-qr-status','Phone approved. Completing account synchronization… retry '+attempt+'.');
+        console.warn('[XW QR sync retry]',attempt,err&&err.message||err);
+        await qrSleep(Math.min(5000,1000+attempt*500));
+      }
+    }
+    throw new Error('Account synchronization timed out: '+String(lastError&&lastError.message||'confirmation unavailable'));
   }
   async function waitForDesktopSync(qrPayload, approvedUid){
     var started=Date.now();
-    while(Date.now()-started<120000){
+    while(Date.now()-started<165000){
       try{
         var status=await api('/api/qr-login/approval-status',{qrPayload:qrPayload,uid:approvedUid});
         if(status.syncConfirmed===true)return true;
@@ -6562,7 +6582,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   }
   async function pollQr(){if(!challenge||pollInFlight)return;var activeChallenge=challenge;var generation=qrGeneration;pollInFlight=true;try{var d=await api('/api/qr-login/poll',{challengeId:activeChallenge.challengeId,pollSecret:activeChallenge.pollSecret});
     if(generation!==qrGeneration||challenge!==activeChallenge)return;
-    if(d.status==='approved'&&d.uid){
+    if((d.status==='approved'||d.status==='consumed')&&d.uid){
       stopPolling();
       var approvedUid=String(d.uid);
       var scanSecret=String(activeChallenge.qrPayload||'').split(':')[2]||'';
@@ -6603,11 +6623,18 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
         console.error('[XW QR full account sync failed]',syncError);
         localStorage.removeItem('xw_qr_session_id');
         localStorage.removeItem('xw_qr_session_token');
+        clearQrDesktopAccountCaches();
         sessionStorage.removeItem('xw_passcode_verified');
-        setStatus('xw-qr-status','QR login failed: account data synchronization could not be confirmed. Refresh the QR code and scan again.');
+        var failedAppFrame=document.getElementById('xw-app-frame');
+        if(failedAppFrame){failedAppFrame.style.visibility='';failedAppFrame.setAttribute('aria-hidden','false');}
+        setStatus('xw-qr-status','Sync not confirmed: '+String(syncError&&syncError.message||'temporary server error')+'. Please refresh the QR code and scan again.');
       }
-    }else if(d.status==='expired'||d.status==='locked'||d.status==='consumed'){
+    }else if(d.status==='expired'||d.status==='locked'){
       stopPolling();setStatus('xw-qr-status','QR code expired or unavailable. Please refresh.');
+    }else if(d.status==='consumed'){
+      // Older QR API versions may report the one-time approved state as consumed.
+      // Keep polling briefly for the UID-bearing approval response instead of marking it expired.
+      setStatus('xw-qr-status','Phone approval detected. Retrieving approved account details…');
     }
   }catch(e){if(generation===qrGeneration){console.warn('[XW QR poll]',e.message);setStatus('xw-qr-status','QR login failed: unable to confirm account synchronization. Please refresh the QR code and try again.');}}finally{if(generation===qrGeneration)pollInFlight=false;}}
   async function startCamera(){

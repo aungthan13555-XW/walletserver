@@ -3605,7 +3605,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><b id="internalModalTitle">Internal Transfer</b><button onclick="closeInternalModal()" style="background:none;border:0;color:#fff;font-size:24px">×</button></div>
   <div id="internalReceivePanel" style="display:none;text-align:center">
    <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Scan to receive an internal transfer</div>
-   <div style="position:relative;background:#fff;border-radius:14px;padding:10px;width:220px;height:220px;max-width:100%;box-sizing:border-box;margin:0 auto 12px;display:flex;align-items:center;justify-content:center"><img id="internalReceiveQr" alt="Receive QR Code" style="width:100%;height:100%;object-fit:contain;display:none"><div id="internalQrLoading" style="color:#26364d;font-size:12px">Generating QR code…</div><span id="internalQrLogoPlate" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38px;height:38px;padding:4px;border:3px solid #fff;border-radius:11px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.28);align-items:center;justify-content:center"><img id="internalQrCoinLogo" alt="Asset logo" style="display:block;width:100%;height:100%;object-fit:contain"></span></div>
+   <div style="position:relative;background:#fff;border-radius:14px;padding:10px;width:220px;height:220px;max-width:100%;box-sizing:border-box;margin:0 auto 12px;display:flex;align-items:center;justify-content:center"><img id="internalReceiveQr" alt="Receive QR Code" style="width:100%;height:100%;object-fit:contain;display:none"><div id="internalQrLoading" style="color:#26364d;font-size:12px">Generating QR code…</div><span id="internalQrLogoPlate" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:32px;height:32px;padding:3px;border:2px solid #fff;border-radius:10px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.28);align-items:center;justify-content:center"><img id="internalQrCoinLogo" alt="Asset logo" style="display:block;width:100%;height:100%;object-fit:contain"></span></div>
    <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Your X-WALLET UID</div><div id="internalMyUid" style="word-break:break-all;padding:14px;background:#081225;border-radius:9px"></div>
    <button onclick="copyInternalUid()" class="close-btn" style="width:100%;margin-top:14px">COPY UID</button>
    <p style="font-size:12px;color:#9aa9bd">Scan this QR code or share your UID with another X-WALLET user.</p>
@@ -3647,11 +3647,31 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
      const r=await fetch('/api/internal-transfer/qr?uid='+encodeURIComponent(uid),{cache:'no-store'});
      const d=await r.json();
      if(!r.ok||!d.ok||!d.qrDataUrl)throw new Error(d.error||'Unable to generate receive QR code');
-     const img=document.getElementById('internalReceiveQr');img.src=d.qrDataUrl;img.style.display='block';document.getElementById('internalQrLoading').style.display='none';
-     const rawSymbol=String(sessionStorage.getItem('selectedSymbol')||document.getElementById('targetSymbol')?.textContent||'').toUpperCase();
+     const rawSymbol=String(sessionStorage.getItem('selectedSymbol')||localStorage.getItem('selectedSymbol')||document.getElementById('targetSymbol')?.textContent||'').toUpperCase();
      const coin=(rawSymbol.split('/')[0].match(/[A-Z0-9]{2,12}/)||[])[0]||'';
      const logoMap={XBT:'btc',BCC:'bch',IOTA:'miota',DOGE:'doge',USDT:'usdt',USDC:'usdc'};
-     if(coin){const slug=logoMap[coin]||coin.toLowerCase();const logo=document.getElementById('internalQrCoinLogo');logo.src='https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/'+encodeURIComponent(slug)+'.svg';logo.onload=()=>{document.getElementById('internalQrLogoPlate').style.display='flex'};logo.onerror=()=>{document.getElementById('internalQrLogoPlate').style.display='none'};} 
+     const img=document.getElementById('internalReceiveQr');
+     const plate=document.getElementById('internalQrLogoPlate');
+     const logo=document.getElementById('internalQrCoinLogo');
+     // Do not reveal the QR until both the QR bitmap and selected coin mark are ready.
+     img.style.display='none';plate.style.display='none';
+     const qrReady=new Promise((resolve,reject)=>{const probe=new Image();probe.onload=()=>resolve(true);probe.onerror=()=>reject(new Error('Receive QR image could not be loaded'));probe.src=d.qrDataUrl;});
+     let logoReady=Promise.resolve(false);
+     if(coin){
+       const slug=logoMap[coin]||coin.toLowerCase();
+       logoReady=new Promise(resolve=>{
+         let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(logoTimer);resolve(ok)};
+         const logoTimer=setTimeout(()=>finish(false),5000);
+         logo.onload=()=>finish(true);logo.onerror=()=>finish(false);
+         logo.src='https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/'+encodeURIComponent(slug)+'.svg';
+         if(logo.complete&&logo.naturalWidth>0)finish(true);
+       });
+     }
+     const ready=await Promise.all([qrReady,logoReady]);
+     img.src=d.qrDataUrl;
+     if(ready[1])plate.style.display='flex';
+     img.style.display='block';
+     document.getElementById('internalQrLoading').style.display='none';
    }catch(e){document.getElementById('internalQrLoading').textContent=e.message||'QR code unavailable';}
  };
  window.copyInternalUid=()=>{const v=document.getElementById('internalMyUid').textContent;if(v&&v!=='Wallet UID unavailable'&&navigator.clipboard)navigator.clipboard.writeText(v)};
@@ -3748,6 +3768,10 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    const payload={fromUid:uidNow(),toUid:document.getElementById('internalToUid').value.trim(),coin:document.getElementById('internalCoin').value,amount:Number(document.getElementById('internalAmount').value),requestId:requestId||makeRequestId()};
    if(!payload.toUid||!payload.coin||!(payload.amount>0)){msg.textContent='Please complete all fields.';return}
    if(payload.toUid===payload.fromUid){msg.textContent='You cannot transfer to your own wallet.';return}
+   const selectedOption=document.getElementById('internalCoin').options[document.getElementById('internalCoin').selectedIndex];
+   const available=Number(selectedOption&&selectedOption.dataset.qty||0);
+   if(!Number.isFinite(available)||available<=0){msg.style.color='#ff7777';msg.textContent='No available '+payload.coin+' holdings in your Trade account. Buy or swap this asset first.';return}
+   if(payload.amount>available+1e-10){msg.style.color='#ff7777';msg.textContent='Insufficient '+payload.coin+' holdings. Available: '+available.toLocaleString('en-US',{maximumFractionDigits:8})+' '+payload.coin+'.';return}
    btn.disabled=true;btn.textContent='PROCESSING…';msg.textContent='';
    try{
      const r=await fetch('/api/internal-transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
