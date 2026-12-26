@@ -6460,12 +6460,41 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     });
     return snapshot;
   };
-  async function confirmApprovedAccountSync(uid){
+  async function confirmApprovedAccountSync(uid, activeChallenge){
     var userSync=await api('/api/users/sync',{userId:uid,userid:uid,qrLogin:true});
     if(String(userSync.uid||'')!==uid||userSync.userExists!==true)throw new Error('Phone-approved account was not confirmed by the wallet backend');
     var snapshot=await window.xwFetchAccountSnapshot(uid);
     window.xwApplyAccountSnapshot(snapshot);
+    var summary={
+      recharge:snapshot.orders.recharge.length,
+      withdraw:snapshot.orders.withdraw.length,
+      buysell:snapshot.orders.buysell.length,
+      swap:snapshot.orders.swap.length,
+      plan:snapshot.orders.plan.length,
+      loans:snapshot.orders.loans.length,
+      holdings:Object.keys(snapshot.portfolio).length
+    };
+    var confirmed=await api('/api/qr-login/sync-confirm',{
+      challengeId:activeChallenge.challengeId,
+      pollSecret:activeChallenge.pollSecret,
+      uid:uid,
+      syncSummary:summary
+    });
+    if(confirmed.syncConfirmed!==true)throw new Error('Desktop account snapshot was not confirmed by Firebase');
     return snapshot;
+  }
+  async function waitForDesktopSync(qrPayload, approvedUid){
+    var started=Date.now();
+    while(Date.now()-started<120000){
+      try{
+        var status=await api('/api/qr-login/approval-status',{qrPayload:qrPayload,uid:approvedUid});
+        if(status.syncConfirmed===true)return true;
+      }catch(statusError){
+        console.warn('[XW QR sync status] retrying:',statusError.message);
+      }
+      await new Promise(function(resolve){setTimeout(resolve,1000);});
+    }
+    return false;
   }
   function stopCamera(){if(scanFrame){cancelAnimationFrame(scanFrame);scanFrame=null;}if(cameraStream){cameraStream.getTracks().forEach(function(t){t.stop();});cameraStream=null;}var v=$('xw-qr-video');if(v){v.pause();v.srcObject=null;}}
   function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}if(expiryTimer){clearInterval(expiryTimer);expiryTimer=null;}}
@@ -6518,7 +6547,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       setStatus('xw-qr-status','Phone approved. Synchronizing balances, coin holdings and all order records…');
 
       try{
-        await confirmApprovedAccountSync(approvedUid);
+        await confirmApprovedAccountSync(approvedUid,activeChallenge);
         if(generation!==qrGeneration||challenge!==activeChallenge)return;
         if(d.profile&&d.profile.name){
           localStorage.setItem('KEY_NAME',d.profile.name);
@@ -6587,8 +6616,25 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       $('xw-qr-password').value='';
       $('xw-qr-password-step').style.display='none';
       $('xw-qr-approval-prompt').style.display='none';
-      setStatus('xw-qr-camera-status','QR scan successful. Computer approved; wallet account synchronization is starting.');
-      setTimeout(close,1800);
+      setStatus('xw-qr-camera-status','Phone approved. Waiting for the computer to finish synchronizing balances, holdings and orders…');
+      var desktopSynced=await waitForDesktopSync(scanToken,currentUid);
+      if(!desktopSynced){
+        setStatus('xw-qr-camera-status','Phone approval succeeded, but computer synchronization has not yet been confirmed. Keep this screen open and retry the desktop QR synchronization.');
+        approvalInFlight=false;
+        if(btn){btn.disabled=false;btn.textContent='Check Sync Status';btn.style.display='inline-flex';btn.onclick=async function(){
+          if(approvalInFlight)return;
+          approvalInFlight=true;btn.disabled=true;btn.textContent='Checking…';
+          try{
+            var ok=await waitForDesktopSync(scanToken,currentUid);
+            if(ok){setStatus('xw-qr-camera-status','QR scan successful. Computer login and wallet data synchronization confirmed.');setTimeout(close,1500);}
+            else{setStatus('xw-qr-camera-status','Still waiting for computer synchronization. Please keep this screen open.');}
+          }catch(checkError){setStatus('xw-qr-camera-status','Unable to confirm desktop synchronization. Please retry.');}
+          finally{approvalInFlight=false;if(btn){btn.disabled=false;btn.textContent='Check Sync Status';}}
+        };}
+        return;
+      }
+      setStatus('xw-qr-camera-status','QR scan successful. Computer login and wallet data synchronization confirmed.');
+      setTimeout(close,1500);
     }catch(e){
       var reason=e.message||'Authorization failed.';
       console.warn('[XW QR approve] failed:',reason);

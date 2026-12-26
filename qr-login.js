@@ -79,7 +79,26 @@ function requireDb(res) {
   return false;
 }
 
-router.get('/health', (_req, res) => res.json({ ok: true, service: 'xwallet-qr-login', database: !!db }));
+router.checkFirebaseHealth = async function () {
+  if (!db) return { ok:false, database:'disconnected' };
+  try {
+    await db.ref('users').limitToFirst(1).once('value');
+    return { ok:true, database:'connected' };
+  } catch (_) {
+    return { ok:false, database:'unavailable' };
+  }
+};
+
+router.get('/health', async (_req, res) => {
+  if (!db) return res.status(503).json({ ok:false, service:'xwallet-qr-login', database:'disconnected' });
+  try {
+    await db.ref('users').limitToFirst(1).once('value');
+    return res.status(200).json({ ok:true, service:'xwallet-qr-login', database:'connected' });
+  } catch (e) {
+    console.error('[QR login] Firebase health check failed:', e.message);
+    return res.status(503).json({ ok:false, service:'xwallet-qr-login', database:'unavailable' });
+  }
+});
 
 router.post('/create', async (_req, res) => {
   if (!requireDb(res)) return;
@@ -408,6 +427,98 @@ router.post('/poll', async (req, res) => {
   } catch (e) {
     console.error('[QR login] poll failed:', e.message);
     return res.status(500).json({ ok: false, error: 'qr-poll-failed' });
+  }
+});
+
+// Desktop calls this only after its server snapshot (balance, holdings and every
+// supported order category) has been fetched and applied successfully.
+router.post('/sync-confirm', async (req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    const { challengeId, pollSecret, uid, syncSummary } = req.body || {};
+    if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) ||
+        !/^[a-f0-9]{64}$/i.test(String(pollSecret || '')) ||
+        !safeUid(String(uid || ''))) {
+      return res.status(400).json({ ok:false, error:'invalid-request' });
+    }
+    const ref = db.ref(`qrLoginChallengesV2/${challengeId}`);
+    const snap = await ref.once('value');
+    const challenge = snap.val() || {};
+    if (!safeEqualHex(hash(pollSecret), challenge.pollTokenHash)) {
+      return res.status(401).json({ ok:false, error:'invalid-poll-token' });
+    }
+    if (String(challenge.uid || '') !== String(uid) ||
+        !['approved','consumed'].includes(String(challenge.status || '')) ||
+        !challenge.sessionId) {
+      return res.status(409).json({ ok:false, error:'qr-approval-not-ready' });
+    }
+    const sessionSnap = await db.ref(`users/${uid}/deviceSessions/${challenge.sessionId}`).once('value');
+    const session = sessionSnap.val() || {};
+    if (session.status !== 'active' || session.tokenHash !== challenge.sessionTokenHash) {
+      return res.status(409).json({ ok:false, error:'qr-device-session-not-active' });
+    }
+    const safeSummary = {};
+    ['recharge','withdraw','buysell','swap','plan','loans','holdings'].forEach(key => {
+      const value = syncSummary && syncSummary[key];
+      if (Number.isFinite(Number(value))) safeSummary[key] = Math.max(0, Math.min(1000000, Number(value)));
+    });
+    const confirmedAt = Date.now();
+    await ref.transaction(current => {
+      if (!current || current.uid !== String(uid) ||
+          !safeEqualHex(hash(pollSecret), current.pollTokenHash) ||
+          !['approved','consumed'].includes(String(current.status || ''))) return;
+      if (current.syncConfirmedAt) return current;
+      current.syncConfirmedAt = confirmedAt;
+      current.syncSummary = safeSummary;
+      return current;
+    });
+    const verified = (await ref.once('value')).val() || {};
+    if (!verified.syncConfirmedAt) {
+      return res.status(503).json({ ok:false, error:'qr-sync-confirmation-not-saved' });
+    }
+    qrLog('QR_DESKTOP_SYNC_CONFIRMED', {
+      challengeId:String(challengeId).slice(0,8),
+      uidTag:hash(String(uid)).slice(0,10),
+      sessionId:String(challenge.sessionId).slice(0,8),
+      recordCategories:Object.keys(safeSummary)
+    });
+    res.set('Cache-Control','no-store');
+    return res.json({ ok:true, syncConfirmed:true, confirmedAt:verified.syncConfirmedAt });
+  } catch (e) {
+    console.error('[QR login] sync confirmation failed:', e.message);
+    return res.status(500).json({ ok:false, error:'qr-sync-confirmation-failed' });
+  }
+});
+
+// Phone keeps the scanner open until the desktop confirms that its complete
+// account snapshot has been read and applied.
+router.post('/approval-status', async (req, res) => {
+  if (!requireDb(res)) return;
+  try {
+    const { qrPayload, uid } = req.body || {};
+    const match = /^xwqr:([a-f0-9]{32}):([a-f0-9]{64})$/i.exec(String(qrPayload || ''));
+    if (!match || !safeUid(String(uid || ''))) {
+      return res.status(400).json({ ok:false, error:'invalid-request' });
+    }
+    const challengeId = match[1];
+    const scanSecret = match[2];
+    const snap = await db.ref(`qrLoginChallengesV2/${challengeId}`).once('value');
+    const challenge = snap.val() || {};
+    if (!safeEqualHex(hash(scanSecret), challenge.scanTokenHash) ||
+        String(challenge.uid || '') !== String(uid)) {
+      return res.status(401).json({ ok:false, error:'invalid-qr-approval' });
+    }
+    const approved = ['approved','consumed'].includes(String(challenge.status || ''));
+    res.set('Cache-Control','no-store');
+    return res.json({
+      ok:true,
+      approved,
+      syncConfirmed:approved && !!challenge.syncConfirmedAt,
+      syncConfirmedAt:Number(challenge.syncConfirmedAt || 0)
+    });
+  } catch (e) {
+    console.error('[QR login] approval status failed:', e.message);
+    return res.status(500).json({ ok:false, error:'qr-approval-status-failed' });
   }
 });
 

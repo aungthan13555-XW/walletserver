@@ -718,7 +718,10 @@ async function calcOut(){
 }
 
 function generateOrderId(){
-  return "ORD-" + Math.random().toString(36).substring(2,10).toUpperCase();
+  var bytes=new Uint8Array(12);
+  if(window.crypto&&window.crypto.getRandomValues)window.crypto.getRandomValues(bytes);
+  else for(var i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+  return "ORD-" + Array.from(bytes).map(function(b){return b.toString(16).padStart(2,"0");}).join("").toUpperCase();
 }
 function setMaxAmount(){
   if(!selectedPlan) return;
@@ -728,14 +731,17 @@ function setMaxAmount(){
 }
 
 async function goWallet(){
+  if(window.__xwPlanSubmitting)return;
+  window.__xwPlanSubmitting=true;
   // 🟢 第一步：获取按钮并开启“转圈圈”状态
-  const btn = document.querySelector(".buy-btn"); 
-  btn.classList.add("loading"); 
+  const btn = document.querySelector(".buy-btn");
+  if(btn)btn.disabled=true;
+  if(btn)btn.classList.add("loading"); 
 
 const amt = Number(inputAmount.value || 0);
   if (!selectedPlan) {
     showCenterNotify("Please select a plan.", 'warning');
-    btn.classList.remove("loading");
+    btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false;
     return;
   }
 
@@ -744,7 +750,7 @@ const amt = Number(inputAmount.value || 0);
     showCenterNotify(`The minimum amount for this plan is $${selectedPlan.min}`, 'warning');
     inputAmount.value = selectedPlan.min; // 帮用户弹回最小值
     calcOut(); // 重新计算收益
-    btn.classList.remove("loading"); // 移除转圈状态
+    btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false; // 移除转圈状态
     return;
   }
   
@@ -753,35 +759,54 @@ const amt = Number(inputAmount.value || 0);
     showCenterNotify(`The maximum amount for this plan is $${selectedPlan.max}`, 'warning');
     inputAmount.value = selectedPlan.max;
     calcOut();
-    btn.classList.remove("loading");
+    btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false;
     return;
   }
 
   // 确保计划已选中并且钱包已连接
   if (!selectedPlan) {
     showCenterNotify("Please select a plan.", 'warning');
-    btn.classList.remove("loading"); // 🔴 出错记得移除转圈
+    btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false; // 🔴 出错记得移除转圈
     return;
   }
 
   const uid = localStorage.getItem("nexbit_uid");
   if (!uid) {
     showCenterNotify("Wallet not connected", 'warning');
-    btn.classList.remove("loading"); // 🔴 出错记得移除转圈
+    btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false; // 🔴 出错记得移除转圈
     return;
   }
 
   // 获取计划的剩余数量
   const planId = Number(Object.keys(PLANS).find(k => PLANS[k] === selectedPlan));
   const remaining = getPlanRemaining(planId);
-  if (remaining <= 0) {
+  let hasPendingForThisUid = false;
+  try {
+    const pending = JSON.parse(localStorage.getItem("xw_plan_pending_order_" + uid) || "null");
+    hasPendingForThisUid = !!(pending && pending.orderId && Number(pending.amount) === amt && String(pending.plan) === String(selectedPlan.label));
+  } catch(e) {}
+  if (remaining <= 0 && !hasPendingForThisUid) {
     showCenterNotify("This plan has reached the purchase limit.", 'warning');
-    btn.classList.remove("loading"); // 🔴 出错记得移除转圈
+    btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false;
     return;
   }
 
-  // 先生成统一订单号；后端扣款、计划订单记录和上级佣金都使用同一个订单号。
-  const oid = generateOrderId();
+  // Persist the order ID before the request. If the response is lost, the next
+  // attempt reuses this exact ID so the backend can safely return the prior result.
+  const pendingKey = "xw_plan_pending_order_" + uid;
+  let pendingPlanOrder = null;
+  try { pendingPlanOrder = JSON.parse(localStorage.getItem(pendingKey) || "null"); } catch(e) {}
+  if (pendingPlanOrder && pendingPlanOrder.orderId) {
+    if (Number(pendingPlanOrder.amount) !== amt || String(pendingPlanOrder.plan) !== String(selectedPlan.label)) {
+      showCenterNotify("A previous Plan order is awaiting confirmation. Retry the same order before changing its amount or plan.", 'warning');
+      btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false;
+      return;
+    }
+  } else {
+    pendingPlanOrder = { orderId: generateOrderId(), amount: amt, plan: String(selectedPlan.label), createdAt: Date.now() };
+    localStorage.setItem(pendingKey, JSON.stringify(pendingPlanOrder));
+  }
+  const oid = String(pendingPlanOrder.orderId);
   currentOrderId = oid;
 
   // 扣除余额
@@ -806,12 +831,12 @@ const amt = Number(inputAmount.value || 0);
     const data = await res.json();
     if (!data.ok) {
       showCenterNotify("🤖Insufficient balance", 'error');
-      btn.classList.remove("loading"); // 🔴 余额不足移除转圈
+      btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false; // 🔴 余额不足移除转圈
       return;
     }
   } catch (e) {
     showCenterNotify("Network error", 'error');
-    btn.classList.remove("loading"); // 🔴 网络错误移除转圈
+    btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false; // 🔴 网络错误移除转圈
     return;
   }
 
@@ -821,7 +846,7 @@ const amt = Number(inputAmount.value || 0);
   const startTime = Date.now();
   const endTime = startTime + selectedPlan.days * 24 * 60 * 60 * 1000;
 
-  planHistory.unshift({
+  if (!planHistory.some(function(item){return String(item.orderId||"")===oid;})) planHistory.unshift({
     orderId: oid,
     time: now,
     planId: planId,
@@ -846,7 +871,11 @@ const amt = Number(inputAmount.value || 0);
       body: JSON.stringify({ uid, amount: amt, orderId: oid, plan: selectedPlan.label })
     });
     const commissionData = await commissionRes.json();
-    if (!commissionRes.ok || !commissionData.ok) console.error('Plan referral commission settlement failed:', commissionData);
+    if (!commissionRes.ok || !commissionData.ok) {
+      console.error('Plan referral commission settlement failed:', commissionData);
+    } else {
+      localStorage.removeItem(pendingKey);
+    }
   } catch (commissionError) {
     console.error('Plan referral commission request failed:', commissionError);
   }
@@ -856,7 +885,7 @@ const amt = Number(inputAmount.value || 0);
   document.getElementById("order-modal").style.display = "flex";
 
   // 🟢 最后一步：大功告成，移除转圈状态
-  btn.classList.remove("loading");
+  btn.classList.remove("loading"); btn.disabled=false; window.__xwPlanSubmitting=false;
 
 
 }

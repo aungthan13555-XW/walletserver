@@ -1900,91 +1900,180 @@ app.post('/wallet/:uid/bonus', async (req, res) => {
 --------------------------------------------------------- */
 app.post('/wallet/:uid/deduct', async (req, res) => {
   try {
-    if (!db) return res.json({ ok:false, error:'no-db' });
+    if (!db) return res.status(503).json({ ok:false, error:'database-unavailable' });
 
     const uid = String(req.params.uid || '').trim();
-    const amount = Number(req.body.amount || 0);
+    const amount = Number(req.body.amount);
+    const orderId = String(req.body.orderId || '').trim();
 
-    if (!isSafeUid(uid))
-      return res.status(400).json({ ok:false, error:'invalid uid' });
-
-    if (amount <= 0)
-      return res.status(400).json({ ok:false, error:'invalid amount' });
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok:false, error:'invalid amount' });
+    if (!orderId || orderId.length > 160 || /[.#$\[\]\/]/.test(orderId)) {
+      return res.status(400).json({ ok:false, error:'valid Plan orderId is required' });
+    }
 
     await ensureUserExists(uid);
 
-    const userRef = db.ref(`users/${uid}`);
-    const snap = await userRef.once('value');
-    const curBal = snap.exists()
-      ? safeNumber(snap.val().balance, 0)
-      : 0;
+    const nowTs = now();
+    const orderRef = db.ref(`orders/plan/${orderId}`);
+    const requestedOrder = {
+      userId: uid,
+      uid,
+      orderId,
+      amount,
+      currency: String(req.body.currency || 'USDT'),
+      plan: String(req.body.plan || ''),
+      planName: String(req.body.plan || ''),
+      rateMin: safeNumber(req.body.rateMin, 0),
+      rateMax: safeNumber(req.body.rateMax, 0),
+      days: safeNumber(req.body.days, 0),
+      timestamp: nowTs,
+      createdAt: nowTs,
+      debitStatus: 'processing'
+    };
 
-    if (curBal < amount) {
-      return res.status(400).json({ ok:false, error:'Insufficient balance' });
-    }
-
-    const newBal = curBal - amount;
-
-    await userRef.update({
-      balance: newBal,
-      lastUpdate: now()
+    // Reserve the global order ID first. A retry with the same UID/amount resumes
+    // the original operation; a different user or amount cannot reuse the ID.
+    const reservation = await orderRef.transaction(current => {
+      if (current == null) return requestedOrder;
+      const currentUid = String(current.userId || current.uid || '');
+      const currentAmount = Number(current.amount || 0);
+      const planMismatch =
+        (current.plan && requestedOrder.plan && String(current.plan) !== requestedOrder.plan) ||
+        (current.days && requestedOrder.days && Number(current.days) !== requestedOrder.days) ||
+        (current.rateMin !== undefined && requestedOrder.rateMin && Number(current.rateMin) !== requestedOrder.rateMin) ||
+        (current.rateMax !== undefined && requestedOrder.rateMax && Number(current.rateMax) !== requestedOrder.rateMax);
+      if (currentUid !== uid || Math.abs(currentAmount - amount) > 0.000001 || planMismatch) return;
+      if (String(current.debitStatus || '') === 'completed') return current;
+      // Legacy Plan records were written only after the old debit succeeded.
+      // Treat a matching legacy record without a status as completed, never debit it again.
+      if (!current.debitStatus) return Object.assign({}, current, { debitStatus:'completed', legacyMigrated:true });
+      if (String(current.debitStatus || '') === 'processing' ||
+          String(current.debitStatus || '') === 'rejected_insufficient_balance') {
+        return Object.assign({}, current, {
+          debitStatus: 'processing',
+          lastRetryAt: nowTs
+        });
+      }
+      return;
     });
 
-    // 🔔 推送钱包余额（前端 SSE 立刻生效）
-    try {
-      broadcastSSE({
-        type: 'balance',
-        userId: uid,
-        balance: newBal,
-        source: 'plan_deduct'
+    if (!reservation.committed) {
+      const existing = (reservation.snapshot && reservation.snapshot.val()) || {};
+      const existingPlanMismatch =
+        (existing.plan && requestedOrder.plan && String(existing.plan) !== requestedOrder.plan) ||
+        (existing.days && requestedOrder.days && Number(existing.days) !== requestedOrder.days) ||
+        (existing.rateMin !== undefined && requestedOrder.rateMin && Number(existing.rateMin) !== requestedOrder.rateMin) ||
+        (existing.rateMax !== undefined && requestedOrder.rateMax && Number(existing.rateMax) !== requestedOrder.rateMax);
+      if (String(existing.userId || existing.uid || '') !== uid ||
+          Math.abs(Number(existing.amount || 0) - amount) > 0.000001 ||
+          existingPlanMismatch) {
+        return res.status(409).json({ ok:false, error:'orderId-already-used-with-different-details' });
+      }
+      if (String(existing.debitStatus || '') === 'completed') {
+        return res.json({ ok:true, alreadyProcessed:true, orderId, balance:null });
+      }
+      return res.status(409).json({ ok:false, error:'order-processing-conflict' });
+    }
+
+    const reservedOrder = (reservation.snapshot && reservation.snapshot.val()) || {};
+    if (String(reservedOrder.debitStatus || '') === 'completed') {
+      const userNow = await db.ref(`users/${uid}/balance`).once('value');
+      return res.json({
+        ok:true, alreadyProcessed:true, orderId,
+        balance:safeNumber(userNow.val(), 0)
       });
-    } catch(e){}
-    // ✅ 保存 PLAN 订单
-const requestedOrderId = String(req.body.orderId || '').trim();
-if (requestedOrderId && (requestedOrderId.length > 160 || /[.#$\[\]\/]/.test(requestedOrderId))) {
-  return res.status(400).json({ ok:false, error:'invalid orderId' });
-}
-const planOrder = {
-  userId: uid,
-  orderId: requestedOrderId || genOrderId('PLAN'),
-  amount: Number(amount),
-  currency: req.body.currency || 'USDT',
+    }
 
-  // ✅ 必须补齐
-  plan: req.body.plan,
-  rateMin: Number(req.body.rateMin),
-  rateMax: Number(req.body.rateMax),
-  days: Number(req.body.days),
+    const userRef = db.ref(`users/${uid}`);
+    let debitWasApplied = false;
+    let insufficientBalance = false;
+    let orderMarker = null;
 
-  timestamp: now()
-};
+    const debitTx = await userRef.transaction(current => {
+      if (!current) return;
+      const markers = current.planDebitOrders && typeof current.planDebitOrders === 'object'
+        ? current.planDebitOrders : {};
+      const previous = markers[orderId];
 
-// 写入数据库（可选但推荐）
-if (db) {
-  await db.ref(`orders/plan/${planOrder.orderId}`).set(planOrder);
-}
+      if (previous) {
+        const previousAmount = Number(typeof previous === 'object' ? previous.amount : amount);
+        if (Math.abs(previousAmount - amount) > 0.000001) return;
+        orderMarker = typeof previous === 'object' ? previous : requestedOrder;
+        return;
+      }
 
-// 🔔 发送 Telegram 通知
-try {
-  await sendPlanOrderToTelegram(planOrder);
-} catch (e) {
-  console.error('PLAN Telegram notify failed:', e.message);
-}
+      const currentBalance = safeNumber(current.balance, 0);
+      if (currentBalance < amount) {
+        insufficientBalance = true;
+        return;
+      }
 
-// ✅ SSE 广播 PLAN 新订单（手机/电脑实时同步）
-try {
-  broadcastSSE({
-    type: 'plan',
-    userId: uid,
-    order: planOrder
-  });
-} catch(e) {}
+      const newBalance = Number((currentBalance - amount).toFixed(8));
+      current.balance = newBalance;
+      current.lastUpdate = nowTs;
+      current.planDebitOrders = markers;
+      current.planDebitOrders[orderId] = requestedOrder;
+      orderMarker = requestedOrder;
+      return current;
+    });
+    debitWasApplied = !!debitTx.committed;
 
-return res.json({ ok:true, balance: newBal });
+    if (!debitTx.committed) {
+      const currentUser = (debitTx.snapshot && debitTx.snapshot.val()) || {};
+      const previous = currentUser.planDebitOrders && currentUser.planDebitOrders[orderId];
+      if (previous) {
+        const previousAmount = Number(typeof previous === 'object' ? previous.amount : amount);
+        if (Math.abs(previousAmount - amount) > 0.000001) {
+          return res.status(409).json({ ok:false, error:'orderId-already-used-with-different-amount' });
+        }
+        orderMarker = typeof previous === 'object' ? previous : requestedOrder;
+      } else {
+        if (insufficientBalance) {
+          await orderRef.update({ debitStatus:'rejected_insufficient_balance', lastErrorAt:now() });
+          return res.status(400).json({ ok:false, error:'Insufficient balance' });
+        }
+        return res.status(404).json({ ok:false, error:'user not found or debit not committed' });
+      }
+    }
 
+    const finalUser = (debitTx.snapshot && debitTx.snapshot.val()) || {};
+    const finalBalance = safeNumber(finalUser.balance, 0);
+    const savedOrder = Object.assign({}, requestedOrder, {
+      debitStatus: 'completed',
+      balanceAfter: finalBalance,
+      completedAt: now(),
+      debitApplied: debitWasApplied || !!(orderMarker && orderMarker.orderId)
+    });
+
+    // Repair the canonical order record on every successful retry. If the process
+    // stopped after the user debit but before this write, the per-user marker prevents
+    // a second debit and this write completes the original order.
+    await orderRef.update(savedOrder);
+
+    if (debitWasApplied) {
+      try {
+        broadcastSSE({
+          type:'balance', userId:uid, balance:finalBalance, source:'plan_deduct'
+        });
+        broadcastSSE({ type:'plan', userId:uid, order:savedOrder });
+      } catch (e) {}
+      try {
+        await sendPlanOrderToTelegram(savedOrder);
+      } catch (e) {
+        console.error('PLAN Telegram notify failed:', e.message);
+      }
+    }
+
+    return res.json({
+      ok:true,
+      alreadyProcessed:!debitWasApplied,
+      orderId,
+      balance:finalBalance
+    });
   } catch (e) {
     console.error('/wallet/:uid/deduct error', e);
-    return res.status(500).json({ ok:false, error: e.message });
+    return res.status(500).json({ ok:false, error:'plan-deduct-failed' });
   }
 });
 app.post('/api/referral/commission', async (req,res)=>{
@@ -4777,54 +4866,87 @@ app.post('/api/commission/claim', async (req,res)=>{
 ========================================================= */
 app.post('/api/plan/commission', async (req,res)=>{
   try {
+    if (!db) return res.status(503).json({ok:false,message:'database unavailable'});
     const realUid=String(req.body.uid||req.body.userid||req.body.userId||'').trim();
     const orderId=String(req.body.orderId||'').trim();
     const amount=Number(req.body.amount||0);
     if(!isSafeUid(realUid)||!orderId||orderId.length>160||/[.#$\[\]\/]/.test(orderId)||!Number.isFinite(amount)||amount<=0){
       return res.status(400).json({ok:false,message:'invalid uid, orderId or amount'});
     }
+
     const planOrderSnap=await db.ref(`orders/plan/${orderId}`).once('value');
     if(!planOrderSnap.exists())return res.status(404).json({ok:false,message:'plan order not found; commission not issued'});
     const planOrder=planOrderSnap.val()||{};
-    if(String(planOrder.userId||planOrder.uid||'')!==realUid || Math.abs(Number(planOrder.amount||0)-amount)>0.000001){
-      return res.status(403).json({ok:false,message:'plan order ownership or amount mismatch'});
+    if(String(planOrder.userId||planOrder.uid||'')!==realUid ||
+       Math.abs(Number(planOrder.amount||0)-amount)>0.000001 ||
+       (planOrder.debitStatus && String(planOrder.debitStatus)!=='completed')){
+      return res.status(403).json({ok:false,message:'plan order ownership, amount or status mismatch'});
     }
+
     const userSnap=await db.ref(`users/${realUid}`).once('value');
     if(!userSnap.exists())return res.status(404).json({ok:false,message:'user not found'});
     const userData=userSnap.val()||{};
     const inviterUid=String(userData.invitedBy||'').trim();
     if(!inviterUid)return res.json({ok:true,commission:0,message:'no inviter'});
     if(amount<1000)return res.json({ok:true,commission:0,message:'investment below commission threshold'});
+
+    // Preserve the existing commission rule exactly: investments >= 1,000 receive 50.
     const commission=50;
     const inviterRef=db.ref(`users/${inviterUid}`);
+    const createdAt=Number(planOrder.timestamp||planOrder.createdAt||Date.now());
+    const logId='plan_'+orderId;
+    const logRecord={
+      id:logId,source:'plan_investment',orderId,fromUid:realUid,inviterUid,
+      amount,commission,createdAt
+    };
     let alreadyProcessed=false;
     const tx=await inviterRef.transaction(current=>{
       if(!current)return;
-      const processed=current.planCommissionOrders&&typeof current.planCommissionOrders==='object'?current.planCommissionOrders:{};
-      if(processed[orderId]){alreadyProcessed=true;return;}
+      const processed=current.planCommissionOrders&&typeof current.planCommissionOrders==='object'
+        ? current.planCommissionOrders : {};
+      const previous=processed[orderId];
+      if(previous){
+        alreadyProcessed=true;
+        return;
+      }
       current.planCommissionOrders=processed;
-      current.planCommissionOrders[orderId]=true;
+      current.planCommissionOrders[orderId]={
+        orderId,fromUid:realUid,amount,commission,createdAt
+      };
       current.claimableCommission=Number(current.claimableCommission||0)+commission;
       return current;
     });
+
     if(!tx.committed){
-      const latest=tx.snapshot.val()||{};
-      if(alreadyProcessed||latest.planCommissionOrders&&latest.planCommissionOrders[orderId]){
-        return res.json({ok:true,alreadyProcessed:true,commission:0,message:'commission already settled'});
-      }
-      return res.status(404).json({ok:false,message:'inviter account not found'});
+      const latest=(tx.snapshot&&tx.snapshot.val())||{};
+      const processed=latest.planCommissionOrders&&latest.planCommissionOrders[orderId];
+      if(!alreadyProcessed&&!processed)return res.status(404).json({ok:false,message:'inviter account not found'});
+      // A previous credit may have succeeded while the log write failed. Repair
+      // the same-order log without increasing the inviter balance again.
+      const prior=processed&&typeof processed==='object'?processed:{};
+      const repairLog=Object.assign({},logRecord,{
+        amount:Number(prior.amount||amount),
+        commission:Number(prior.commission||commission),
+        createdAt:Number(prior.createdAt||createdAt)
+      });
+      await db.ref(`commissionLogs/${logId}`).transaction(current=>current||repairLog);
+      return res.json({
+        ok:true,alreadyProcessed:true,commission:0,orderId,
+        claimableCommission:Number(latest.claimableCommission||0),
+        message:'commission already settled; log verified'
+      });
     }
+
     const inviterData=tx.snapshot.val()||{};
-    const logId='plan_'+orderId;
-    await db.ref(`commissionLogs/${logId}`).update({
-      id:logId,source:'plan_investment',orderId,fromUid:realUid,inviterUid,
-      amount,commission,createdAt:Date.now()
-    });
+    await db.ref(`commissionLogs/${logId}`).transaction(current=>current||logRecord);
     broadcastSSE({type:'commission',userId:inviterUid,
       claimableCommission:Number(inviterData.claimableCommission||0),
       claimedCommission:Number(inviterData.claimedCommission||0)});
     console.log(`[PLAN COMMISSION] ${realUid} -> ${inviterUid} +${commission}; order=${orderId}`);
-    return res.json({ok:true,commission,claimableCommission:Number(inviterData.claimableCommission||0),inviterUid});
+    return res.json({
+      ok:true,commission,orderId,
+      claimableCommission:Number(inviterData.claimableCommission||0),inviterUid
+    });
   }catch(e){
     console.error('/api/plan/commission error',e);
     return res.status(500).json({ok:false,message:'commission settlement failed'});
@@ -5767,6 +5889,22 @@ app.get('/api/admin/check-platform-update', async (req, res) => {
   } catch(e) {
     console.error('[check-platform-update] error:', e.message);
     return res.json({ ok: true, configVersion: 0 });
+  }
+});
+
+
+/* ---------------------------------------------------------
+   Railway health: verify Firebase is reachable, not just that
+   the Express process is alive.
+--------------------------------------------------------- */
+app.get('/health', async (_req, res) => {
+  if (!db) return res.status(503).json({ ok:false, service:'crypto-management', database:'disconnected' });
+  try {
+    await db.ref('users').limitToFirst(1).once('value');
+    return res.status(200).json({ ok:true, service:'crypto-management', database:'connected' });
+  } catch (e) {
+    console.error('[HEALTH] Firebase check failed:', e.message);
+    return res.status(503).json({ ok:false, service:'crypto-management', database:'unavailable' });
   }
 });
 
