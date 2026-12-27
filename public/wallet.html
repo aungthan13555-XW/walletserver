@@ -3152,13 +3152,12 @@ function renderCheckinHistory(state) {
     const container = document.getElementById('checkin-history-container');
     if (!container) return;
     
-    const history = state.checkinHistory || [];
+    const history = Array.isArray(state.checkinHistory) ? state.checkinHistory : [];
+    let html = '<div class="checkin-history-title">Check-in History</div>';
     if (history.length === 0) {
-        container.innerHTML = '<div class="checkin-history-empty">No check-in records yet.</div>';
+        container.innerHTML = html + '<div class="checkin-history-empty">No check-in records yet.</div>';
         return;
     }
-    
-    let html = '<div class="checkin-history-title">Check-in History</div>';
     html += '<div class="checkin-history-table">';
     html += '<div class="checkin-history-hrow">';
     html += '<span>Date</span><span>Time</span><span>Amount</span><span>Day</span>';
@@ -7118,7 +7117,12 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     slot.innerHTML='';
   }
   function backToHub(){
+    var leavingRoute=route;
     restoreMoved();
+    if(leavingRoute==='roulette'){
+      var wheelOverlay=document.getElementById('lr-overlay');
+      if(wheelOverlay)wheelOverlay.classList.remove('show');
+    }
     panel.classList.remove('xw-ma-subpage');
     showOriginalShell();
     panel.scrollTop=0;
@@ -7129,6 +7133,10 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     var node=getBySelector(cfg.selector);
     if(!node)return false;
     if(current)backToHub();
+    if(key==='roulette'){
+      var wheelOverlay=document.getElementById('lr-overlay');
+      if(wheelOverlay)wheelOverlay.classList.add('show');
+    }
     var parent=node.parentNode;
     var next=node.nextSibling;
     var hideNode=cfg.hide?getBySelector(cfg.hide):null;
@@ -9883,11 +9891,28 @@ html,body{background:#080f20!important}
   function render(p){xwContactProfileCache=p||{};xwContactProfileLoaded=true;var ph=document.getElementById('xw-bound-phone'),em=document.getElementById('xw-bound-email');if(ph)ph.textContent=p&&p.phoneBound?(p.phoneMasked||'Bound'):'Not Bound';if(em)em.textContent=p&&p.emailBound?(p.emailMasked||'Bound'):'Not Bound';}
   function editor(){return document.getElementById('xw-contact-editor');}
   function showError(t){var el=document.getElementById('xw-contact-editor-error');if(el){el.textContent=t;el.style.display='block';}}
-  async function load(){var uid=getUid();if(!uid)return;try{var r=await fetch('/api/user/contact-profile?uid='+encodeURIComponent(uid),{cache:'no-store'});var j=await r.json();if(r.ok&&j.ok)render(j.profile||{});}catch(e){console.warn('[XW contact] load failed',e.message);}}
-  window.xwEditContact=function(field){
+  var xwContactLoadPromise=null;
+  async function load(force){
+    var uid=getUid();if(!uid)return false;
+    if(xwContactLoadPromise&&!force)return xwContactLoadPromise;
+    xwContactLoadPromise=(async function(){
+      try{
+        var r=await fetch('/api/user/contact-profile?uid='+encodeURIComponent(uid),{cache:'no-store'});
+        var j=await r.json();
+        if(!r.ok||!j.ok)throw new Error(j.error||j.message||'Unable to load contact details.');
+        render(j.profile||{});return true;
+      }catch(e){console.warn('[XW contact] load failed',e.message);return false;}
+      finally{xwContactLoadPromise=null;}
+    })();
+    return xwContactLoadPromise;
+  }
+  window.xwEditContact=async function(field){
     if(field!=='phone'&&field!=='email')return;
     if(!getUid()){showError('Please log in to your wallet first.');return;}
-    if(!xwContactProfileLoaded){load().then(function(){window.xwEditContact(field);});return;}
+    if(!xwContactProfileLoaded){
+      var loaded=await load();
+      if(!loaded){showError('Unable to load contact details. Please try again.');return;}
+    }
     activeField=field;
     var alreadyBound=field==='phone'?!!xwContactProfileCache.phoneBound:!!xwContactProfileCache.emailBound;
     if(alreadyBound){
@@ -10616,206 +10641,126 @@ html,body{background:#080f20!important}
 
 
 
-<style id="xw-v109-unified-mobile-checkin-roulette">
-/* Shared mobile layout for iPhone and Android. Keep one responsive rule set. */
+<style id="xw-v110-unified-mobile-checkin-wheel">
 @media (max-width: 850px) {
   #daily-checkin-panel {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    height: 100dvh !important;
-    min-height: 100dvh !important;
-    max-height: 100dvh !important;
-    box-sizing: border-box !important;
-    display: none;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    overscroll-behavior: contain !important;
+    position: fixed !important; inset: 0 !important; width: 100vw !important;
+    height: 100vh !important; height: 100dvh !important; min-height: 100dvh !important;
+    max-height: 100dvh !important; box-sizing: border-box !important;
     padding: calc(12px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden !important; overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important; overscroll-behavior-y: contain !important;
+    align-items: center !important; justify-content: flex-start !important;
   }
   #daily-checkin-panel .checkin-nav {
-    width: min(100%, 440px) !important;
-    max-width: 440px !important;
-    flex: 0 0 auto !important;
-    min-height: 58px !important;
-    padding: 10px 18px 18px !important;
-    gap: 12px !important;
-    box-sizing: border-box !important;
+    flex: 0 0 auto !important; width: min(100%, 440px) !important; max-width: 440px !important;
+    min-height: 60px !important; padding: 10px 18px 18px !important;
+    box-sizing: border-box !important; gap: 12px !important;
   }
   #daily-checkin-panel .checkin-body {
-    display: block !important;
-    flex: 0 0 auto !important;
-    width: 100% !important;
-    max-width: 440px !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    padding: 0 16px 24px !important;
-    margin: 0 auto !important;
-    box-sizing: border-box !important;
-    overflow: visible !important;
+    display: block !important; flex: 0 0 auto !important; width: 100% !important;
+    max-width: 440px !important; height: auto !important; min-height: 0 !important;
+    max-height: none !important; margin: 0 auto !important; padding: 0 16px 24px !important;
+    box-sizing: border-box !important; overflow: visible !important;
   }
-  #daily-checkin-panel .checkin-title {
-    margin: 8px 0 10px !important;
-    line-height: 1.3 !important;
-  }
-  #daily-checkin-panel .checkin-subtitle {
-    margin: 0 0 20px !important;
-    line-height: 1.5 !important;
-  }
+  #daily-checkin-panel .checkin-title { margin: 8px 0 10px !important; }
+  #daily-checkin-panel .checkin-subtitle { margin: 0 0 20px !important; }
   #daily-checkin-panel .checkin-days-row {
-    display: flex !important;
-    width: 100% !important;
-    gap: 6px !important;
-    margin: 0 0 10px !important;
+    display: flex !important; width: 100% !important; gap: 6px !important; margin-bottom: 10px !important;
   }
-  #daily-checkin-panel .checkin-day-box {
-    flex: 1 1 0 !important;
-    min-width: 0 !important;
-    padding: 13px 2px !important;
-    border-radius: 13px !important;
-  }
-  #daily-checkin-panel .checkin-day-box .day-num {
-    font-size: clamp(17px, 5vw, 22px) !important;
-  }
-  #daily-checkin-panel .checkin-day-box .day-reward {
-    font-size: clamp(9px, 2.8vw, 11px) !important;
-  }
-  #daily-checkin-panel .checkin-hint {
-    margin: 18px 0 10px !important;
-    line-height: 1.5 !important;
-  }
-  #daily-checkin-panel .checkin-total-row {
-    margin: 6px 0 20px !important;
-  }
-  #daily-checkin-panel .checkin-btn {
-    min-height: 54px !important;
-    margin-bottom: 10px !important;
-  }
+  #daily-checkin-panel .checkin-day-box { flex: 1 1 0 !important; min-width: 0 !important; padding: 13px 2px !important; }
+  #daily-checkin-panel .checkin-day-box .day-num { font-size: clamp(17px, 5vw, 22px) !important; }
+  #daily-checkin-panel .checkin-day-box .day-reward { font-size: clamp(9px, 2.8vw, 11px) !important; }
+  #daily-checkin-panel .checkin-hint { margin: 18px 0 10px !important; }
+  #daily-checkin-panel .checkin-total-row { margin: 6px 0 20px !important; }
+  #daily-checkin-panel .checkin-btn { min-height: 54px !important; margin-bottom: 10px !important; }
   #daily-checkin-panel .checkin-history-container {
-    margin: 18px 0 8px !important;
-    padding: 0 2px !important;
+    display: block !important; width: 100% !important; margin: 18px 0 8px !important;
+    padding: 0 2px 8px !important; box-sizing: border-box !important;
   }
-
-  /* My Account inline view: let the entire check-in page flow and scroll naturally. */
-  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel,
-  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel.xw-ma-inline-node {
-    display: flex !important;
-    position: relative !important;
-    inset: auto !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    margin: 0 !important;
-    padding: 0 0 18px !important;
-    overflow: visible !important;
-    align-items: center !important;
-    flex-direction: column !important;
-    background: transparent !important;
-    border: 0 !important;
-    border-radius: 0 !important;
+  #daily-checkin-panel .checkin-history-title {
+    display: block !important; font-size: 15px !important; font-weight: 700 !important;
+    color: #eaf4ff !important; margin: 0 0 10px !important; padding: 0 2px !important;
+  }
+  #daily-checkin-panel .checkin-history-table { width: 100% !important; }
+  #daily-checkin-panel .checkin-history-hrow,
+  #daily-checkin-panel .checkin-history-row {
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,.45fr) !important;
+    gap: 4px !important; padding: 10px 8px !important;
+  }
+  #daily-checkin-panel .checkin-history-hrow { font-size: 10px !important; }
+  #daily-checkin-panel .checkin-history-row { font-size: 11px !important; }
+  #daily-checkin-panel .checkin-history-row span { min-width: 0 !important; }
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel {
+    display: flex !important; position: relative !important; inset: auto !important;
+    width: 100% !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+    margin: 0 !important; padding: 0 0 18px !important; overflow: visible !important;
+    background: transparent !important; border: 0 !important; border-radius: 0 !important;
+    box-sizing: border-box !important;
   }
   #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel .checkin-nav {
-    width: 100% !important;
-    max-width: 440px !important;
-    padding: 8px 8px 16px !important;
+    width: 100% !important; max-width: 440px !important; padding: 8px 8px 16px !important;
   }
   #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel .checkin-body {
-    width: 100% !important;
-    max-width: 440px !important;
-    padding: 0 4px 20px !important;
+    width: 100% !important; max-width: 440px !important; padding: 0 4px 20px !important;
   }
-}
-@media (max-width: 850px) {
+  /* One identical responsive roulette layout for Android and iPhone. */
   #lr-overlay {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    height: 100dvh !important;
-    min-height: 100dvh !important;
-    max-height: 100dvh !important;
-    box-sizing: border-box !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    overscroll-behavior: contain !important;
+    position: fixed !important; inset: 0 !important; width: 100vw !important;
+    height: 100vh !important; height: 100dvh !important; min-height: 100dvh !important;
+    max-height: 100dvh !important; box-sizing: border-box !important; padding: 0 !important;
+    margin: 0 !important; overflow-x: hidden !important; overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important; overscroll-behavior: contain !important;
   }
+  #lr-overlay.show { display: block !important; }
   #lr-overlay .lr-overlay-body {
-    display: flex !important;
-    position: relative !important;
-    inset: auto !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    min-height: 100dvh !important;
-    height: auto !important;
-    max-height: none !important;
-    box-sizing: border-box !important;
-    align-items: flex-start !important;
-    justify-content: center !important;
+    display: flex !important; position: relative !important; inset: auto !important;
+    width: 100% !important; min-width: 0 !important; height: auto !important;
+    min-height: 100dvh !important; max-height: none !important; align-items: flex-start !important;
+    justify-content: center !important; box-sizing: border-box !important;
     padding: calc(58px + env(safe-area-inset-top)) 8px calc(24px + env(safe-area-inset-bottom)) !important;
-    margin: 0 !important;
-    overflow: visible !important;
+    margin: 0 !important; overflow: visible !important;
   }
   #lr-overlay .lr-wheel-container {
-    width: 800px !important;
-    height: 1120px !important;
-    max-width: none !important;
-    flex: 0 0 auto !important;
-    transform: none !important;
-    transform-origin: top center !important;
-    margin: 0 auto !important;
+    width: 800px !important; height: 1120px !important; max-width: none !important;
+    flex: 0 0 auto !important; transform: none !important; transform-origin: top center !important;
+    margin: 0 auto !important; position: relative !important;
   }
   #lr-overlay .lr-overlay-close {
-    position: fixed !important;
-    top: max(10px, env(safe-area-inset-top)) !important;
-    right: max(10px, env(safe-area-inset-right)) !important;
-    left: auto !important;
+    position: fixed !important; top: max(10px, env(safe-area-inset-top)) !important;
+    right: max(10px, env(safe-area-inset-right)) !important; left: auto !important;
     z-index: 2147483647 !important;
   }
-  /* Same wheel scale calculation on every mobile browser, regardless of OS. */
   #xw-my-account-panel .xw-ma-inline-slot .lr-overlay-body {
-    width: 100% !important;
-    min-height: 0 !important;
-    height: auto !important;
-    padding: 12px 0 22px !important;
-    align-items: flex-start !important;
-    justify-content: center !important;
+    width: 100% !important; min-height: 0 !important; height: auto !important;
+    padding: 12px 0 22px !important; align-items: flex-start !important; justify-content: center !important;
   }
-  #xw-my-account-panel .xw-ma-inline-slot .lr-wheel-container {
-    margin: 0 auto !important;
-  }
+  #xw-my-account-panel .xw-ma-inline-slot .lr-wheel-container { margin: 0 auto !important; }
 }
 </style>
-<script id="xw-v109-unified-mobile-wheel-fit">
+<script id="xw-v110-unified-mobile-wheel-fit">
 (function(){
   'use strict';
-  function fitMobileWheel(){
-    if(window.innerWidth > 850) return;
+  function fitWheel(){
+    if(window.innerWidth>850)return;
     var wheel=document.getElementById('lr-wheelContainer');
-    if(!wheel) return;
-    var width=Math.max(280,window.innerWidth||360);
-    var height=Math.max(480,window.innerHeight||700);
-    var scale=Math.min(0.50,(width-28)/800,(height-210)/1120);
-    scale=Math.max(0.30,scale);
+    if(!wheel)return;
+    var available=Math.max(260,(window.innerWidth||360)-24);
+    var scale=Math.min(0.54,available/800);
     wheel.style.setProperty('zoom',String(scale),'important');
     wheel.style.setProperty('margin-left','auto','important');
     wheel.style.setProperty('margin-right','auto','important');
     wheel.style.setProperty('margin-top','0px','important');
   }
-  function scheduleFit(){requestAnimationFrame(fitMobileWheel);}
-  window.addEventListener('resize',scheduleFit,{passive:true});
-  window.addEventListener('orientationchange',function(){setTimeout(scheduleFit,180);});
-  document.addEventListener('DOMContentLoaded',scheduleFit);
+  function schedule(){requestAnimationFrame(fitWheel);}
+  window.addEventListener('resize',schedule,{passive:true});
+  window.addEventListener('orientationchange',function(){setTimeout(schedule,180);});
+  document.addEventListener('DOMContentLoaded',schedule);
   var overlay=document.getElementById('lr-overlay');
   if(overlay&&window.MutationObserver){
-    new MutationObserver(function(){if(overlay.classList.contains('show'))scheduleFit();})
+    new MutationObserver(function(){if(overlay.classList.contains('show'))schedule();})
       .observe(overlay,{attributes:true,attributeFilter:['class','style']});
   }
-  scheduleFit();
+  schedule();
 })();
 </script>
