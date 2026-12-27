@@ -363,7 +363,7 @@ function closeMainMenuOnOutside() {
   });
   window.addEventListener('xw-account-sync-request',function(){shellSyncUid='';connectShellAccountStream();});
   function hasPasscode(){var a=localStorage.getItem('KEY_PASS')||'',b=localStorage.getItem('wallet_pass_val')||'';return a.length>=6||b.length>=6||localStorage.getItem('wallet_has_initialized')==='1'||localStorage.getItem('has_set_pwd')==='true';}
-  function isVerified(){return sessionStorage.getItem('xw_passcode_verified')==='1'||!!localStorage.getItem('xw_qr_session_token');}
+  function isVerified(){return sessionStorage.getItem('xw_passcode_verified')==='1'||sessionStorage.getItem('xw_wallet_open_verified')==='1'||!!localStorage.getItem('xw_qr_session_token');}
   var xwPasscodeGateActive=false, xwPasscodeGateCheck=null;
   function showPasscodeGate(p){
     window.__xwPendingRoute=p||'wallet';
@@ -397,6 +397,7 @@ function closeMainMenuOnOutside() {
       history.replaceState({view:p},'','/wallet.html?view='+encodeURIComponent(p));
     }
     sessionStorage.setItem('xw_passcode_verified','1');
+    sessionStorage.setItem('xw_wallet_open_verified','1');
     var splash=document.getElementById('splash-screen');if(splash){splash.style.opacity='0';setTimeout(function(){splash.style.display='none';},180);}
     document.body.classList.remove('locked-state');
     go(p,false);
@@ -429,7 +430,7 @@ function closeMainMenuOnOutside() {
   const entryParams=new URLSearchParams(location.search);
   const initial=entryParams.get('view')||'wallet';
   const forceHomePassword=entryParams.get('auth')==='required';
-  if(forceHomePassword)sessionStorage.removeItem('xw_passcode_verified');
+  if(forceHomePassword){sessionStorage.removeItem('xw_passcode_verified');sessionStorage.removeItem('xw_wallet_open_verified');}
   if(isVerified()){go(initial,false);connectShellAccountStream();}else showPasscodeGate(initial);
 })();
 </script>
@@ -542,6 +543,19 @@ function closeMainMenuOnOutside() {
             <div style="font-size:11px;color:#8298b5;line-height:1.5;margin-top:9px;">No verification code is required. Leave the contact field empty to remove it.</div>
             <div id="xw-contact-editor-error" style="display:none;color:#ff8b96;font-size:12px;margin-top:12px;"></div>
             <div style="display:flex;gap:10px;margin-top:18px;"><button type="button" onclick="xwCloseContactEditor()" style="flex:1;padding:12px;border-radius:10px;border:1px solid rgba(117,151,190,.3);background:rgba(255,255,255,.04);color:#d9e7f7;">Cancel</button><button type="button" id="xw-contact-save" onclick="xwSaveContact()" style="flex:1;padding:12px;border-radius:10px;border:0;background:linear-gradient(100deg,#087bdc,#06b6d4);color:white;font-weight:750;">Save Changes</button></div>
+          </div>
+        </div>
+        <div id="xw-contact-change-support-modal" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:1000005;background:rgba(2,8,20,.82);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);align-items:center;justify-content:center;padding:20px;box-sizing:border-box;">
+          <div style="width:100%;max-width:420px;background:linear-gradient(155deg,#142b4b 0%,#0a1730 100%);border:1px solid rgba(65,157,231,.55);border-radius:18px;padding:22px;box-shadow:0 22px 64px rgba(0,0,0,.55);color:#eef6ff;box-sizing:border-box;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+              <div style="font-size:18px;font-weight:800;color:#f4f8ff;">Contact Online Support</div>
+              <button type="button" onclick="xwCloseContactSupportModal()" aria-label="Close" style="width:34px;height:34px;border:1px solid rgba(127,176,225,.25);border-radius:10px;background:rgba(255,255,255,.07);color:#eaf4ff;font-size:22px;">×</button>
+            </div>
+            <p style="font-size:14px;line-height:1.65;color:#c5d5e9;margin:0 0 18px;">For security reasons, changes to an already linked phone number or email address must be handled by our Online Support team. Please contact Online Support to request an update.</p>
+            <div style="display:flex;gap:10px;">
+              <button type="button" onclick="xwCloseContactSupportModal()" style="flex:1;padding:12px;border-radius:10px;border:1px solid rgba(117,151,190,.32);background:rgba(255,255,255,.04);color:#d9e7f7;">Cancel</button>
+              <a href="https://t.me/xwallettonlineservice" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;padding:12px;border-radius:10px;border:0;background:linear-gradient(100deg,#087bdc,#06b6d4);color:white;font-weight:750;text-decoration:none;">Contact Support</a>
+            </div>
           </div>
         </div>
         <a href="https://t.me/xwallettonlineservice" target="_blank" class="contact-service-btn"><span data-i18n="wallet.contactService">Contact Online Service</span></a>
@@ -2257,6 +2271,10 @@ function showGlobalUI(){
 function openLockUI(mode='unlock') {
     // 🏠 非 HOME 页面禁止弹出任何密码/锁屏界面（仅 HOME 生效）
     if (typeof isHomePage === 'function' && !isHomePage()) return;
+    // Explicit wallet lock: require one passcode again only after the user locks the wallet.
+    if (mode === 'unlock') {
+        try { sessionStorage.removeItem('xw_passcode_verified'); sessionStorage.removeItem('xw_wallet_open_verified'); } catch(e) {}
+    }
     lockMode = mode;
 
     const lockUI = document.getElementById('lock-screen-ui');
@@ -2534,6 +2552,7 @@ async function processPasscode() {
         localStorage.setItem('pass_lock_until_v4', '0');
         if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
         sessionStorage.setItem('xw_passcode_verified','1');
+        sessionStorage.setItem('xw_wallet_open_verified','1');
         currentInput = '';
         updateDots();
         closeLockUI();
@@ -6438,7 +6457,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       'KEY_PASS','wallet_pass_val','pass_lock_stage_v4','pass_lock_until_v4',
       'pass_wrong_count_v4','KEY_LOCK_DUR','KEY_TIME','wallet_lock_duration'
     ].forEach(function(key){try{localStorage.removeItem(key);}catch(e){}});
-    try{sessionStorage.removeItem('xw_passcode_verified');}catch(e){}
+    try{sessionStorage.removeItem('xw_passcode_verified');sessionStorage.removeItem('xw_wallet_open_verified');}catch(e){}
   }
   window.xwApplyAccountSnapshot=function(snapshot){
     if(!snapshot||snapshot.ok!==true||!snapshot.orders||!snapshot.portfolio)throw new Error('Incomplete account snapshot');
@@ -6624,7 +6643,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
         localStorage.removeItem('xw_qr_session_id');
         localStorage.removeItem('xw_qr_session_token');
         clearQrDesktopAccountCaches();
-        sessionStorage.removeItem('xw_passcode_verified');
+        sessionStorage.removeItem('xw_passcode_verified');sessionStorage.removeItem('xw_wallet_open_verified');
         var failedAppFrame=document.getElementById('xw-app-frame');
         if(failedAppFrame){failedAppFrame.style.visibility='';failedAppFrame.setAttribute('aria-hidden','false');}
         setStatus('xw-qr-status','Sync not confirmed: '+String(syncError&&syncError.message||'temporary server error')+'. Please refresh the QR code and scan again.');
@@ -6744,7 +6763,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   async function checkPairedSession(){
     var token=localStorage.getItem('xw_qr_session_token'),sid=localStorage.getItem('xw_qr_session_id'),currentUid=uid();
     if(!token||!sid||!currentUid)return;
-    try{var d=await api('/api/qr-login/session-check',{uid:currentUid,sessionId:sid,sessionToken:token});if(!d.valid){localStorage.removeItem('xw_qr_session_token');localStorage.removeItem('xw_qr_session_id');localStorage.removeItem('wallet_uid');localStorage.removeItem('userid');localStorage.removeItem('nexbit_uid');sessionStorage.removeItem('xw_passcode_verified');window.location.reload();}}
+    try{var d=await api('/api/qr-login/session-check',{uid:currentUid,sessionId:sid,sessionToken:token});if(!d.valid){localStorage.removeItem('xw_qr_session_token');localStorage.removeItem('xw_qr_session_id');localStorage.removeItem('wallet_uid');localStorage.removeItem('userid');localStorage.removeItem('nexbit_uid');sessionStorage.removeItem('xw_passcode_verified');sessionStorage.removeItem('xw_wallet_open_verified');window.location.reload();}}
     catch(e){console.warn('[XW QR session check]',e.message);}
   }
   if(!isMobile){checkPairedSession();setInterval(checkPairedSession,30000);}
@@ -9856,17 +9875,26 @@ html,body{background:#080f20!important}
 (function(){
   'use strict';
   var activeField='phone';
+  var xwContactProfileCache={};
+  var xwContactProfileLoaded=false;
   function getUid(){return String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();}
   function maskPhone(v){var d=String(v||'').replace(/\D/g,'');return d.length>6?d.slice(0,3)+'****'+d.slice(-4):(d?'**'+d.slice(-2):'');}
   function maskEmail(v){var s=String(v||''),at=s.indexOf('@');if(at<1)return '';return s.slice(0,Math.min(3,at))+'***'+s.slice(at);}
-  function render(p){var ph=document.getElementById('xw-bound-phone'),em=document.getElementById('xw-bound-email');if(ph)ph.textContent=p&&p.phoneBound?(p.phoneMasked||'Bound'):'Not Bound';if(em)em.textContent=p&&p.emailBound?(p.emailMasked||'Bound'):'Not Bound';}
+  function render(p){xwContactProfileCache=p||{};xwContactProfileLoaded=true;var ph=document.getElementById('xw-bound-phone'),em=document.getElementById('xw-bound-email');if(ph)ph.textContent=p&&p.phoneBound?(p.phoneMasked||'Bound'):'Not Bound';if(em)em.textContent=p&&p.emailBound?(p.emailMasked||'Bound'):'Not Bound';}
   function editor(){return document.getElementById('xw-contact-editor');}
   function showError(t){var el=document.getElementById('xw-contact-editor-error');if(el){el.textContent=t;el.style.display='block';}}
   async function load(){var uid=getUid();if(!uid)return;try{var r=await fetch('/api/user/contact-profile?uid='+encodeURIComponent(uid),{cache:'no-store'});var j=await r.json();if(r.ok&&j.ok)render(j.profile||{});}catch(e){console.warn('[XW contact] load failed',e.message);}}
   window.xwEditContact=function(field){
     if(field!=='phone'&&field!=='email')return;
     if(!getUid()){showError('Please log in to your wallet first.');return;}
+    if(!xwContactProfileLoaded){load().then(function(){window.xwEditContact(field);});return;}
     activeField=field;
+    var alreadyBound=field==='phone'?!!xwContactProfileCache.phoneBound:!!xwContactProfileCache.emailBound;
+    if(alreadyBound){
+      var support=document.getElementById('xw-contact-change-support-modal');
+      if(support){support.style.display='flex';support.setAttribute('aria-hidden','false');}
+      return;
+    }
     var title=document.getElementById('xw-contact-editor-title'),label=document.getElementById('xw-contact-value-label'),input=document.getElementById('xw-contact-value'),err=document.getElementById('xw-contact-editor-error');
     title.textContent=field==='phone'?'Bind / Change Phone Number':'Bind / Change Email Address';
     label.textContent=field==='phone'?'Phone Number':'Email Address';
@@ -9874,6 +9902,7 @@ html,body{background:#080f20!important}
     editor().style.display='flex';setTimeout(function(){input.focus()},50);
   };
   window.xwCloseContactEditor=function(){editor().style.display='none';};
+  window.xwCloseContactSupportModal=function(){var m=document.getElementById('xw-contact-change-support-modal');if(m){m.style.display='none';m.setAttribute('aria-hidden','true');}};
   window.xwSaveContact=async function(){
     var uid=getUid(),value=document.getElementById('xw-contact-value').value.trim(),btn=document.getElementById('xw-contact-save');
     if(!uid){showError('Please log in to your wallet first.');return}
@@ -9891,6 +9920,10 @@ html,body{background:#080f20!important}
   };
   document.addEventListener('DOMContentLoaded',load);load();
   window.addEventListener('xw-account-sync-request',load);
+  window.addEventListener('focus',load);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)load();});
+  // Refresh the canonical profile periodically so admin-side edits appear on the front end.
+  setInterval(function(){if(!document.hidden)load();},30000);
 })();
 </script>
 
@@ -10577,5 +10610,69 @@ html,body{background:#080f20!important}
   if(typeof window.renderNotifications==='function'&&isAccountOpen()&&activeRoute()==='notifications'){
     try{window.renderNotifications();}catch(e){}
   }
+})();
+</script>
+
+
+<style id="xw-android-roulette-center-only">
+/* Android only: keep the complete roulette surface centered inside the device viewport. */
+html.xw-android #lr-overlay{
+  position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+  min-height:100dvh!important;max-height:100dvh!important;box-sizing:border-box!important;
+  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+  padding:0!important;margin:0!important;
+}
+html.xw-android #lr-overlay.show{display:block!important}
+html.xw-android #lr-overlay .lr-overlay-body{
+  display:flex!important;position:relative!important;inset:auto!important;
+  width:100%!important;min-width:0!important;height:100dvh!important;min-height:100dvh!important;
+  max-height:none!important;box-sizing:border-box!important;
+  align-items:center!important;justify-content:center!important;
+  padding:58px 10px 20px!important;margin:0!important;overflow:visible!important;
+}
+html.xw-android #lr-overlay .lr-wheel-container{
+  width:800px!important;height:1120px!important;max-width:none!important;
+  zoom:.42!important;transform:none!important;transform-origin:center center!important;
+  margin:0 auto!important;flex:0 0 auto!important;position:relative!important;
+}
+html.xw-android #lr-overlay .lr-overlay-close{
+  position:fixed!important;top:max(10px,env(safe-area-inset-top))!important;
+  right:max(10px,env(safe-area-inset-right))!important;left:auto!important;
+  z-index:2147483647!important;
+}
+@media(max-width:380px){
+  html.xw-android #lr-overlay .lr-wheel-container{zoom:.38!important}
+}
+@media(min-height:900px) and (min-width:600px){
+  html.xw-android #lr-overlay .lr-wheel-container{zoom:.48!important}
+}
+/* Keep the support dialog visually consistent with X-WALLET navy panels. */
+#xw-contact-change-support-modal{color:#eef6ff}
+#xw-contact-change-support-modal button:focus-visible,
+#xw-contact-change-support-modal a:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
+</style>
+<script id="xw-android-roulette-and-contact-refresh">
+(function(){
+  try{
+    var ua=navigator.userAgent||'';
+    if(/Android/i.test(ua)){
+      document.documentElement.classList.add('xw-android');
+      if(document.body)document.body.classList.add('xw-android');
+      else document.addEventListener('DOMContentLoaded',function(){document.body&&document.body.classList.add('xw-android');},{once:true});
+    }
+  }catch(e){}
+  // Refit only Android roulette after it becomes visible; leave iOS sizing untouched.
+  function refitAndroidRoulette(){
+    if(!document.documentElement.classList.contains('xw-android'))return;
+    var overlay=document.getElementById('lr-overlay');
+    if(!overlay||!overlay.classList.contains('show'))return;
+    var wheel=document.getElementById('lr-wheelContainer');
+    if(wheel){wheel.style.setProperty('zoom',window.innerWidth<=380?'.38':'.42','important');wheel.style.setProperty('margin-top','0','important');wheel.style.setProperty('margin-left','auto','important');wheel.style.setProperty('margin-right','auto','important');}
+  }
+  var roulette=document.getElementById('lr-overlay');
+  if(roulette&&window.MutationObserver)new MutationObserver(refitAndroidRoulette).observe(roulette,{attributes:true,attributeFilter:['class','style']});
+  window.addEventListener('resize',refitAndroidRoulette);
+  window.addEventListener('orientationchange',function(){setTimeout(refitAndroidRoulette,180);});
+  document.addEventListener('DOMContentLoaded',refitAndroidRoulette);
 })();
 </script>
