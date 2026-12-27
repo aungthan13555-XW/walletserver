@@ -3683,13 +3683,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    const d=await r.json();if(!r.ok||!d.ok||String(d.uid||uid)!==uid)throw new Error(d.error||'Unable to load Trade holdings');
    const holdings={};
    Object.entries(d.portfolio||{}).forEach(([c,q])=>{const qty=Number(q);if(c&&Number.isFinite(qty)&&qty>0)holdings[c.toUpperCase()]=(holdings[c.toUpperCase()]||0)+qty;});
-   // Compatibility fallback: reconstruct holdings from the same server-synced Trade/SWAP records.
-   if(!Object.keys(holdings).length){
-     const orders=d.orders||{};
-     (orders.buysell||[]).forEach(o=>{const c=String(o.coin||'').toUpperCase(),q=Number(o.coinQty||o.qty||o.quantity||0),side=String(o.side||o.tradeType||o.type||'buy').toLowerCase();if(c&&q>0)holdings[c]=(holdings[c]||0)+(side==='sell'?-q:q);});
-     (orders.swap||[]).forEach(o=>{const c=String(o.coin||'').toUpperCase(),q=Number(o.amount||0);if(c&&q>0)holdings[c]=(holdings[c]||0)-q;});
-     (orders.transfers||[]).forEach(o=>{const c=String(o.coin||'').toUpperCase(),q=Number(o.amount||0),f=Number(o.fee||0);if(c&&c!=='USDT'&&q>0)holdings[c]=(holdings[c]||0)+(o.direction==='received'?q:o.direction==='sent'?-(q+f):0);});
-   }
+   // No client-side fallback: only server-confirmed, approved Trade holdings are spendable.
    const balance=Number(d.balance)||0;
    const options=[];
    if(balance>0)options.push({coin:'USDT',qty:balance});
@@ -3768,12 +3762,18 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    const payload={fromUid:uidNow(),toUid:document.getElementById('internalToUid').value.trim(),coin:document.getElementById('internalCoin').value,amount:Number(document.getElementById('internalAmount').value),requestId:requestId||makeRequestId()};
    if(!payload.toUid||!payload.coin||!(payload.amount>0)){msg.textContent='Please complete all fields.';return}
    if(payload.toUid===payload.fromUid){msg.textContent='You cannot transfer to your own wallet.';return}
-   const selectedOption=document.getElementById('internalCoin').options[document.getElementById('internalCoin').selectedIndex];
-   const available=Number(selectedOption&&selectedOption.dataset.qty||0);
-   if(!Number.isFinite(available)||available<=0){msg.style.color='#ff7777';msg.textContent='No available '+payload.coin+' holdings in your Trade account. Buy or swap this asset first.';return}
-   if(payload.amount>available+1e-10){msg.style.color='#ff7777';msg.textContent='Insufficient '+payload.coin+' holdings. Available: '+available.toLocaleString('en-US',{maximumFractionDigits:8})+' '+payload.coin+'.';return}
-   btn.disabled=true;btn.textContent='PROCESSING…';msg.textContent='';
+   btn.disabled=true;btn.textContent='CHECKING HOLDINGS…';msg.textContent='';
    try{
+     const freshResponse=await fetch('/api/sync/'+encodeURIComponent(payload.fromUid),{cache:'no-store'});
+     const fresh=await freshResponse.json();
+     if(!freshResponse.ok||!fresh.ok||String(fresh.uid||'')!==payload.fromUid)throw new Error(fresh.error||'Unable to verify current Trade holdings.');
+     const available=payload.coin==='USDT'?Number(fresh.balance||0):Number((fresh.portfolio||{})[payload.coin]||0);
+     if(!Number.isFinite(available)||available<=0)throw new Error('No available '+payload.coin+' holdings in your Trade account. Buy or swap this asset first.');
+     if(payload.amount>available+1e-10)throw new Error('Insufficient '+payload.coin+' holdings. Available: '+available.toLocaleString('en-US',{maximumFractionDigits:8})+' '+payload.coin+'.');
+     const selectedOption=document.getElementById('internalCoin').options[document.getElementById('internalCoin').selectedIndex];
+     if(selectedOption)selectedOption.dataset.qty=String(available);
+     document.getElementById('internalAvailable').textContent='Available: '+available.toLocaleString('en-US',{maximumFractionDigits:8})+' '+payload.coin;
+     btn.textContent='PROCESSING…';
      const r=await fetch('/api/internal-transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
      const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Transfer failed');
      msg.style.color='#0ecb81';msg.textContent='Transfer successful. ID: '+d.transferId+' · Fee: '+d.fee+' '+d.coin;
