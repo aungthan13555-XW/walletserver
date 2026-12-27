@@ -265,7 +265,7 @@ Available balance (<span id="coinName"></span>)
 </div>
 <select disabled="" id="fromUnit"></select>
 </div>
-<div class="swap" onclick="swapDir()" role="button" aria-label="Switch swap direction"><svg viewBox="0 0 44 54" aria-hidden="true"><path d="M14 4v40m0 0-9-9m9 9 9-9M30 50V10m0 0-9 9m9-9 9 9" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="swap" onclick="swapDir()">⇅</div>
 <div class="row">
 <div class="input-icon-wrap">
 <span class="input-icon coin-icon-sm" id="toIcon"></span>
@@ -277,12 +277,6 @@ Available balance (<span id="coinName"></span>)
 Rate: 1 <span id="rateCoin"></span> ≈ <span id="rate">0</span> USDT
 </div>
 <button class="convert-btn" id="convertBtn">Confirm</button>
-<div id="xw-mobile-swap-keypad" class="xw-mobile-swap-keypad" aria-label="Amount keypad">
-  <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
-  <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
-  <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
-  <button type="button" data-key=".">.</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="Backspace">⌫</button>
-</div>
 <!-- ===== Convert History ===== -->
 <div class="history">
 <h3>Swap History</h3>
@@ -651,7 +645,6 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
-</script>
 <style id="xw-page-theme-color-alignment">
 :root{color-scheme:dark;--xw-bg:#080f20;--xw-panel:#10213b;--xw-border:#294b76;--xw-text:#edf5ff}
 html,body{background:#080f20!important;color:#edf5ff!important;color-scheme:dark}
@@ -666,60 +659,4 @@ button:disabled,.btn:disabled,[type=submit]:disabled{background:#26364c!importan
 small,.muted,.hint,.description,.sub-text{color:#a9bdd8!important}
 hr{border-color:rgba(93,151,216,.22)!important}
 </style>
-
-<style id="xw-swap-mobile-exchange-layout">
-.swap{display:flex!important;align-items:center!important;justify-content:center!important;width:54px!important;height:54px!important;margin:14px auto!important;border:1px solid rgba(0,205,245,.42)!important;border-radius:50%!important;background:linear-gradient(145deg,rgba(13,47,78,.98),rgba(8,23,44,.98))!important;box-shadow:0 0 18px rgba(0,190,255,.16),inset 0 0 12px rgba(0,190,255,.08)!important;font-size:0!important}
-.swap svg{display:block!important;width:28px!important;height:36px!important;max-width:none!important;filter:drop-shadow(0 0 5px rgba(0,210,255,.35))}
-.xw-mobile-swap-keypad{display:none}
-@media(max-width:768px){
-  .wrap{width:100%!important;max-width:560px!important;margin:8px auto 18px!important;padding:16px 18px 24px!important}
-  #coinSelect{width:100%!important;max-width:180px!important;min-height:48px!important;font-size:17px!important;font-weight:700!important;background:#111d31!important;border:1px solid rgba(0,210,255,.38)!important;border-radius:15px!important}
-  .swap-icons{margin:18px auto 8px!important;gap:12px!important}
-  .coin-icon{width:38px!important;height:38px!important}
-  .swap-arrow{font-size:25px!important;font-weight:900!important}
-  .big{font-size:30px!important;margin:10px 0 6px!important}
-  .max{margin:0 2px 8px!important;font-size:14px!important}
-  .row{display:flex!important;gap:0!important;align-items:stretch!important;margin:8px 0!important;padding:0!important;border:1px solid rgba(30,190,235,.35)!important;border-radius:18px!important;background:linear-gradient(145deg,#111e32,#0c1729)!important;overflow:hidden!important}
-  .input-icon-wrap{min-width:0!important;flex:1 1 auto!important}
-  .input-icon-wrap input{width:100%!important;height:76px!important;padding:12px 14px 12px 48px!important;border:0!important;border-radius:0!important;background:transparent!important;font-size:27px!important;font-weight:750!important;color:#f4f8ff!important;box-shadow:none!important}
-  #fromUnit{display:none!important}
-  #toUnit{display:none!important}
-  #fromAmount{min-height:76px!important}
-  #toAmount{height:56px!important;min-height:56px!important;font-size:20px!important;font-weight:650!important;color:#c9d7e8!important}
-  .row:has(#toAmount){min-height:56px!important;max-width:82%!important;margin:8px auto!important;border-color:rgba(130,160,195,.22)!important;background:rgba(18,29,47,.82)!important}
-  .row:has(#toAmount) .input-icon-wrap input{height:56px!important;min-height:56px!important;padding-top:8px!important;padding-bottom:8px!important}
-  .swap{width:58px!important;height:58px!important;margin:12px auto!important;border-width:2px!important}
-  .swap svg{width:31px!important;height:39px!important}
-  .rate{font-size:13px!important;margin:12px 0!important}
-  .convert-btn{margin:18px auto 14px!important;min-height:54px!important;font-size:17px!important;border-radius:16px!important}
-  .xw-mobile-swap-keypad{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:12px auto 18px!important;width:100%!important;max-width:480px!important}
-  .xw-mobile-swap-keypad button{height:52px!important;border:1px solid rgba(110,151,195,.14)!important;border-radius:13px!important;background:linear-gradient(145deg,#17253a,#111c2e)!important;color:#f3f7ff!important;font-size:22px!important;font-weight:650!important;box-shadow:0 3px 9px rgba(0,0,0,.18)!important}
-  .xw-mobile-swap-keypad button:active{background:#173e62!important;border-color:#16bde7!important;transform:scale(.98)}
-}
-@media(min-width:769px){.xw-mobile-swap-keypad{display:none!important}}
-</style>
-<script id="xw-mobile-swap-keypad-script">
-(function(){
-  var input=document.getElementById('fromAmount');
-  var keypad=document.getElementById('xw-mobile-swap-keypad');
-  if(!input||!keypad)return;
-  var mobile=window.matchMedia&&window.matchMedia('(max-width:768px)').matches;
-  function syncMode(){
-    var isMobile=window.matchMedia&&window.matchMedia('(max-width:768px)').matches;
-    if(isMobile){input.setAttribute('inputmode','none');input.setAttribute('readonly','readonly');}
-    else{input.removeAttribute('readonly');input.setAttribute('inputmode','decimal');}
-  }
-  syncMode();window.addEventListener('resize',syncMode);
-  function emit(){try{input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}}
-  keypad.addEventListener('click',function(e){
-    var b=e.target.closest('button[data-key]');if(!b)return;
-    var key=b.getAttribute('data-key'),v=String(input.value||'');
-    if(key==='back')v=v.slice(0,-1);
-    else if(key==='.') {if(v.indexOf('.')<0)v=v? v+'.':'0.';}
-    else if(/^[0-9]$/.test(key)){if(v==='0')v=key;else v+=key;}
-    input.value=v;emit();
-  });
-})();
-</script>
-
 </body></html>
