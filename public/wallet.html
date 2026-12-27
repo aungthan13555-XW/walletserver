@@ -281,6 +281,7 @@ function closeMainMenuOnOutside() {
       st.textContent=isAI
         ? 'html,body{width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;background:#080f20!important}body{max-width:100%!important;margin:0!important;padding:0!important;position:relative!important}#ai-bot-chat{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}#ai-bot-chat .chat-header{flex:0 0 66px!important;min-height:66px!important}#ai-bot-chat .chat-body{flex:1 1 0!important;min-height:0!important;height:0!important;overflow-y:auto!important}#ai-bot-chat .chat-footer{display:block!important;position:relative!important;flex:0 0 auto!important;flex-shrink:0!important;width:100%!important;min-height:72px!important;z-index:20!important}#ai-bot-chat .chat-input-row{display:flex!important;width:100%!important;min-width:0!important;align-items:center!important}#ai-bot-chat .chat-input-row input{min-width:0!important;width:0!important;flex:1 1 0!important}img,video,canvas,svg{max-width:100%}'
         : 'html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';
+      st.textContent += ' html,body{background:#080f20!important;color:#edf5ff!important;color-scheme:dark!important} body{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important} h1,h2,h3,h4,.page-title,.section-title,label,.form-label{color:#12c8e8!important} input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea{background:#111d33!important;color:#edf5ff!important;border:1px solid #2b456b!important;border-radius:10px!important;box-shadow:none!important} input::placeholder,textarea::placeholder{color:#8296b4!important;opacity:1!important} button,.btn,.button{background:#142642!important;color:#edf5ff!important;border:1px solid #2b456b!important;border-radius:10px!important;box-shadow:none!important} button[type="submit"],input[type="submit"],.btn-primary,.primary-btn,.confirm-btn,.submit-btn{background:linear-gradient(105deg,#08c6e8,#347fe0)!important;color:#fff!important;border:1px solid #1aaee8!important;box-shadow:0 5px 16px rgba(18,200,232,.16)!important} button:disabled,input:disabled{opacity:.48!important} .card,.panel,.form-card,.content-card,.loan-card,.deposit-card,.withdraw-card,.swap-card{background:#111d33!important;color:#edf5ff!important;border-color:#263b5c!important;border-radius:14px!important} .notice,.warning,.info-box{border-radius:10px!important} a{color:#35c8ff}';
       if(!d.defaultView.__xwAccountSyncMessageBound){
         d.defaultView.__xwAccountSyncMessageBound=true;
         d.defaultView.addEventListener('message',function(event){
@@ -5999,7 +6000,7 @@ function closeReferralRewards(){
   <button type="button" onclick="if(typeof openReferralRewards==='function'){openReferralRewards()}else if(typeof toggleMainMenu==='function'){toggleMainMenu()}"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17.5" cy="9" r="2.5"/><path d="M2.8 20c.5-3.4 2.6-5.2 6.2-5.2s5.7 1.8 6.2 5.2M15 15.2c3.5-.4 5.5 1.2 6.2 4.8"/></svg></span>Invite</button>
   <button type="button" data-page="order" aria-label="Open Order history" onclick="if(window.__xwNavigate)window.__xwNavigate('order')"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l4 4V21H6z"/><path d="M15 3.5V8h4M9 12h7M9 15.5h7M9 19h4"/></svg></span>Order</button>
   <button type="button" data-page="ai-bot" aria-label="Open X-Wallet AI" onclick="if(window.__xwNavigate)window.__xwNavigate('ai-bot')"><span class="xw-nav-icon xw-ai-nav-avatar"><img src="/assets/ai-nav-avatar.png" alt="AI"/></span>AI</button>
-  <button type="button" onclick="window.open('https://t.me/xwallettonlineservice','_blank','noopener')"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13H3v4h4v-5H4ZM20 13h1v4h-4v-5h3ZM17 20c-.8 1-2.1 1.5-4 1.5h-1"/></svg></span>Support</button>
+  <button type="button" aria-label="Open My Account" onclick="window.xwOpenMyAccountPanel()"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21c.5-4.1 3.4-6.5 8-6.5s7.5 2.4 8 6.5"/></svg></span>我的账号</button>
 </nav>
 
 
@@ -6772,7 +6773,66 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   border-color:transparent!important;
   box-shadow:none!important;
 }
-</style></body>
+</style>
+<style id="xw-my-account-panel-style">
+#xw-my-account-overlay{display:none;position:fixed;inset:0;z-index:2147483000;background:rgba(2,7,18,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
+#xw-my-account-overlay.open{display:flex}
+#xw-my-account-panel{width:min(560px,100%);max-height:min(82dvh,760px);overflow:auto;background:#111d33;border:1px solid #2b456b;border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.55);padding:20px;color:#edf5ff}
+#xw-my-account-panel .xw-account-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+#xw-my-account-panel h2{margin:0;color:#edf5ff;font-size:22px;font-weight:800}
+#xw-my-account-panel .xw-account-close{width:40px;height:40px;border-radius:12px;background:#1a2c49;border:1px solid #304c73;color:#fff;font-size:24px;cursor:pointer}
+#xw-my-account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#xw-my-account-grid button{display:flex;align-items:center;gap:12px;min-height:62px;padding:12px 14px;border-radius:13px;border:1px solid #2a456c;background:linear-gradient(145deg,#142642,#101c32);color:#eaf4ff;text-align:left;font-size:14px;font-weight:650;cursor:pointer}
+#xw-my-account-grid button .xw-account-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:#0c3452;color:#25c7f0;font-size:18px}
+#xw-my-account-grid button:active{transform:scale(.985);border-color:#12c8e8}
+@media(max-width:850px){#main-menu-panel{display:none!important}#xw-my-account-overlay{align-items:flex-end;padding:0}#xw-my-account-panel{width:100%;max-height:84dvh;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-bottom:0}#xw-my-account-grid{gap:9px}#xw-my-account-grid button{min-height:58px;padding:10px;font-size:13px}}
+@media(max-width:360px){#xw-my-account-grid{grid-template-columns:1fr}}
+</style>
+<div id="xw-my-account-overlay" aria-hidden="true" onclick="if(event.target===this)window.xwCloseMyAccountPanel()">
+  <section id="xw-my-account-panel" role="dialog" aria-modal="true" aria-labelledby="xw-my-account-title">
+    <div class="xw-account-head"><h2 id="xw-my-account-title">我的账号</h2><button type="button" class="xw-account-close" aria-label="Close" onclick="window.xwCloseMyAccountPanel()">×</button></div>
+    <div id="xw-my-account-grid">
+      <button type="button" onclick="window.xwMyAccountAction('profile')"><span class="xw-account-icon">♙</span>Profile</button>
+      <button type="button" onclick="window.xwMyAccountAction('vip')"><span class="xw-account-icon">♛</span>VIP Upgrade</button>
+      <button type="button" onclick="window.xwMyAccountAction('checkin')"><span class="xw-account-icon">▦</span>Daily Check-in</button>
+      <button type="button" onclick="window.xwMyAccountAction('lucky')"><span class="xw-account-icon">◉</span>Lucky Roulette</button>
+      <button type="button" onclick="window.xwMyAccountAction('rewards')"><span class="xw-account-icon">♔</span>Rewards</button>
+      <button type="button" onclick="window.xwMyAccountAction('notifications')"><span class="xw-account-icon">♧</span>Notifications</button>
+      <button type="button" onclick="window.xwMyAccountAction('help')"><span class="xw-account-icon">?</span>Help &amp; Support</button>
+      <button type="button" onclick="window.xwMyAccountAction('security')"><span class="xw-account-icon">◇</span>Security</button>
+      <button type="button" onclick="window.xwMyAccountAction('lock')"><span class="xw-account-icon">▣</span>Lock</button>
+    </div>
+  </section>
+</div>
+<script id="xw-my-account-panel-script">
+(function(){
+  window.xwOpenMyAccountPanel=function(){
+    var el=document.getElementById('xw-my-account-overlay');if(!el)return;
+    el.classList.add('open');el.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
+  };
+  window.xwCloseMyAccountPanel=function(){
+    var el=document.getElementById('xw-my-account-overlay');if(!el)return;
+    el.classList.remove('open');el.setAttribute('aria-hidden','true');document.body.style.overflow='';
+  };
+  window.xwMyAccountAction=function(action){
+    window.xwCloseMyAccountPanel();
+    setTimeout(function(){
+      try{
+        if(action==='profile'&&typeof toggleWalletList==='function')toggleWalletList();
+        else if(action==='vip'&&typeof openVIPUpgrade==='function')openVIPUpgrade();
+        else if(action==='checkin'&&typeof openDailyCheckin==='function')openDailyCheckin();
+        else if(action==='lucky'){var b=document.getElementById('lrEntryBtn');if(b)b.click();}
+        else if(action==='rewards'&&typeof openReferralRewards==='function')openReferralRewards();
+        else if(action==='notifications'&&typeof openNotificationPanel==='function')openNotificationPanel();
+        else if(action==='help'){var f=document.getElementById('xw-app-frame');if(f)f.src='/pages/faq.html';else location.href='/wallet.html?view=faq';}
+        else if(action==='security'&&typeof openSettings==='function')openSettings();
+        else if(action==='lock'&&typeof openLockUI==='function')openLockUI();
+      }catch(e){console.error('[XW My Account]',e);}
+    },80);
+  };
+})();
+</script>
+</body>
 </html>
 
 <style id="strikingly-full-inject">
