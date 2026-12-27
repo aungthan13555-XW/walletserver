@@ -10984,9 +10984,8 @@ html,body{background:#080f20!important}
 </div>
 <div class="xw-auth-overlay" id="xw-email-bind-modal" aria-hidden="true">
  <div class="xw-auth-card">
-  <h2>Verify Email Address</h2><p>Confirm your wallet password, then verify the email code. The verified email will be synchronized to your account and admin profile.</p>
+  <h2>Verify Email Address</h2><p>Enter your email address. We will send a one-time verification code. After successful verification, the email will be synchronized to your account and admin profile.</p>
   <input id="xw-email-bind-address" type="email" autocomplete="email" placeholder="Email address">
-  <input id="xw-email-bind-password" type="password" autocomplete="current-password" placeholder="Wallet login password">
   <div class="xw-auth-actions"><button type="button" onclick="xwCloseAuthModal('xw-email-bind-modal')">Cancel</button><button id="xw-email-bind-send" type="button" class="primary" onclick="xwRequestEmailBindCode()">Send Code</button></div>
   <input id="xw-email-bind-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit verification code">
   <button type="button" class="xw-auth-primary" style="width:100%" onclick="xwVerifyEmailBindCode()">Verify & Bind Email</button>
@@ -11003,8 +11002,7 @@ html,body{background:#080f20!important}
 </div>
 <div class="xw-auth-overlay" id="xw-telegram-bind-modal" aria-hidden="true">
  <div class="xw-auth-card">
-  <h2>Connect Telegram</h2><p>Enter your wallet login password to authorize this binding, then confirm your Telegram identity in the official Telegram login window.</p>
-  <input id="xw-telegram-bind-password" type="password" autocomplete="current-password" placeholder="Wallet login password">
+  <h2>Connect Telegram</h2><p>Confirm your Telegram identity in the official Telegram login window to bind it to your currently logged-in X-WALLET account.</p>
   <div id="xw-telegram-bind-widget-slot" style="display:none;justify-content:center;min-height:54px;align-items:center;padding:10px 0"></div>
   <div class="xw-auth-actions"><button type="button" onclick="xwCloseAuthModal('xw-telegram-bind-modal')">Cancel</button><button type="button" class="primary" onclick="xwAuthorizeTelegramBind()">Continue</button></div>
   <div id="xw-telegram-bind-error" class="xw-auth-error"></div>
@@ -11084,11 +11082,9 @@ html,body{background:#080f20!important}
  };
  window.xwRequestEmailBindCode=async function(){
   var email=document.getElementById('xw-email-bind-address').value.trim();
-  var password=document.getElementById('xw-email-bind-password').value;
   if(!uid()){setEmailStatus('xw-email-bind-error','Please log in to your wallet first.',false);return;}
   if(!email){setEmailStatus('xw-email-bind-error','Please enter your email address.',false);return;}
-  if(!password){setEmailStatus('xw-email-bind-error','Please enter your wallet login password.',false);return;}
-  await requestEmailCode('xw-email-bind-send','xw-email-bind-error','/api/user/email-bind/request',{uid:uid(),email:email,password:password},'Verification code sent. Please check your inbox and spam folder.');
+  await requestEmailCode('xw-email-bind-send','xw-email-bind-error','/api/user/email-bind/request',{uid:uid(),email:email},'Verification code sent. Please check your inbox and spam folder.');
  };
  window.xwVerifyEmailBindCode=async function(){
   closeError('xw-email-bind-error');
@@ -11114,18 +11110,17 @@ html,body{background:#080f20!important}
  window.xwStartTelegramLogin=function(){closeError('xw-telegram-login-error');open('xw-telegram-login-modal');loadTelegramWidget('xw-telegram-widget-slot','login');};
  window.xwStartTelegramBinding=function(){
   if(!uid()){alert('Please log in to your wallet first.');return;}
-  closeError('xw-telegram-bind-error');document.getElementById('xw-telegram-bind-password').value='';document.getElementById('xw-telegram-bind-widget-slot').style.display='none';open('xw-telegram-bind-modal');
+  closeError('xw-telegram-bind-error');document.getElementById('xw-telegram-bind-widget-slot').style.display='none';open('xw-telegram-bind-modal');
  };
  window.xwAuthorizeTelegramBind=function(){
-  telegramBindPassword=document.getElementById('xw-telegram-bind-password').value;
-  if(!telegramBindPassword){showError('xw-telegram-bind-error','Enter your wallet login password first.');return;}
-  document.getElementById('xw-telegram-bind-widget-slot').style.display='flex';loadTelegramWidget('xw-telegram-bind-widget-slot','bind');
+  document.getElementById('xw-telegram-bind-widget-slot').style.display='flex';
+  loadTelegramWidget('xw-telegram-bind-widget-slot','bind');
  };
  window.xwOnTelegramAuth=async function(telegramUser){
   try{
    if(telegramMode==='bind'){
-    await api('/api/user/telegram-bind',{uid:uid(),password:telegramBindPassword,telegram:telegramUser});
-    telegramBindPassword='';window.xwCloseAuthModal('xw-telegram-bind-modal');
+    await api('/api/user/telegram-bind',{uid:uid(),telegram:telegramUser});
+    window.xwCloseAuthModal('xw-telegram-bind-modal');
     if(window.xwLoadContactProfile)await window.xwLoadContactProfile();alert('Telegram account verified and linked successfully.');
    }else{
     var j=await api('/api/auth/telegram',{telegram:telegramUser});
@@ -11191,3 +11186,87 @@ html,body{background:#080f20!important}
 .xw-auth-error{min-height:0!important}
 .xw-auth-actions button:disabled{cursor:wait!important;filter:saturate(.75)!important}
 </style>
+
+<style id="xw-auth-splash-layout-otp-final">
+#splash-buttons{
+  position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+  bottom:13.5%!important;transform:translateX(-50%)!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-areas:"primary" "or" "alt"!important;
+  gap:8px!important;width:min(92vw,440px)!important;max-width:92vw!important;
+  margin:0!important;padding:0!important;align-items:stretch!important;
+  justify-items:stretch!important;box-sizing:border-box!important;z-index:10000002!important;
+}
+#splash-buttons .xw-splash-primary{
+  grid-area:primary!important;display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;
+  width:100%!important;min-width:0!important;
+}
+#splash-buttons .xw-splash-primary button{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;min-width:0!important;height:48px!important;min-height:48px!important;
+  padding:0 6px!important;box-sizing:border-box!important;white-space:nowrap!important;
+  border-radius:12px!important;font-size:clamp(12px,3.2vw,14px)!important;font-weight:800!important;
+}
+#splash-buttons #btn-create-wallet{
+  color:#f4f9ff!important;background:linear-gradient(135deg,#1768ad,#2387cf)!important;
+  border:1px solid rgba(93,183,245,.7)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 5px 16px rgba(0,0,0,.18)!important;
+}
+#splash-buttons #btn-login-wallet{
+  color:#c7e6ff!important;background:linear-gradient(145deg,#122b49,#0a1930)!important;
+  border:1px solid rgba(65,151,226,.72)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1)!important;
+}
+#splash-buttons .xw-splash-or{
+  grid-area:or!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;margin:0!important;gap:12px!important;color:#8996a8!important;
+  font-size:12px!important;letter-spacing:1.5px!important;
+}
+#splash-buttons .xw-splash-or span{height:1px!important;flex:1!important;background:rgba(148,163,184,.28)!important}
+#splash-buttons .xw-splash-or b{color:#8996a8!important;font-weight:600!important}
+#splash-buttons .xw-splash-alt{
+  grid-area:alt!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-items:stretch!important;justify-content:center!important;gap:8px!important;width:100%!important;
+}
+#splash-buttons .xw-splash-alt button{
+  display:flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+  width:100%!important;min-width:0!important;min-height:48px!important;height:48px!important;
+  padding:0 4px!important;box-sizing:border-box!important;white-space:nowrap!important;overflow:hidden!important;
+  border:1px solid rgba(65,151,226,.58)!important;border-radius:12px!important;
+  background:linear-gradient(145deg,rgba(20,51,88,.96),rgba(9,24,48,.98))!important;
+  color:#eaf4ff!important;font-size:clamp(10px,2.9vw,13px)!important;font-weight:750!important;
+}
+#splash-buttons .xw-splash-alt button span{min-width:0!important;overflow:hidden!important;white-space:nowrap!important}
+#splash-buttons .xw-splash-alt svg{width:17px!important;height:17px!important;flex:0 0 17px!important}
+#splash-buttons .xw-splash-alt .xw-more-dots{flex:0 0 auto!important;letter-spacing:0!important}
+@media(max-width:360px){
+ #splash-buttons{width:94vw!important;bottom:13.5%!important;gap:7px!important}
+ #splash-buttons .xw-splash-primary{gap:7px!important}
+ #splash-buttons .xw-splash-primary button{font-size:11px!important}
+ #splash-buttons .xw-splash-alt{gap:5px!important}
+ #splash-buttons .xw-splash-alt button{font-size:10px!important;padding:0 2px!important}
+ #splash-buttons .xw-splash-alt svg{width:15px!important;height:15px!important;flex-basis:15px!important}
+}
+</style>
+<script id="xw-auth-splash-dom-normalizer">
+(function(){
+ function normalize(){
+  var box=document.getElementById('splash-buttons');if(!box)return;
+  var create=box.querySelector(':scope > #btn-create-wallet');
+  var login=box.querySelector(':scope > #btn-login-wallet');
+  var primary=box.querySelector(':scope > .xw-splash-primary');
+  if(!primary&&(create||login)){
+   primary=document.createElement('div');primary.className='xw-splash-primary';
+   if(create)primary.appendChild(create);
+   if(login)primary.appendChild(login);
+   box.insertBefore(primary,box.firstChild);
+  }
+  box.style.display='grid';
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',normalize);else normalize();
+ if(window.MutationObserver&&document.body){
+  new MutationObserver(function(){normalize();}).observe(document.body,{childList:true,subtree:true});
+ }
+})();
+</script>
