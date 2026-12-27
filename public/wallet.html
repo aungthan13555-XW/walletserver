@@ -6016,7 +6016,7 @@ function closeReferralRewards(){
   <button type="button" aria-label="Open Wallet dashboard" onclick="(function(){var f=document.getElementById('xw-app-frame');if(f){f.src='/pages/dashboard.html';history.replaceState({view:'wallet'},'','/wallet.html?view=wallet');document.querySelectorAll('#xw-app-shell [data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page==='wallet')});}else{window.location.href='/wallet.html?view=wallet';}})()"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2.5"/><path d="M3 9h18M16 15h2M6 6V4.5A1.5 1.5 0 0 1 7.5 3H19"/></svg></span>Wallet</button>
   <button type="button" onclick="if(typeof openReferralRewards==='function'){openReferralRewards()}else if(typeof toggleMainMenu==='function'){toggleMainMenu()}"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17.5" cy="9" r="2.5"/><path d="M2.8 20c.5-3.4 2.6-5.2 6.2-5.2s5.7 1.8 6.2 5.2M15 15.2c3.5-.4 5.5 1.2 6.2 4.8"/></svg></span>Invite</button>
   <button type="button" data-page="order" aria-label="Open Order history" onclick="if(window.__xwNavigate)window.__xwNavigate('order')"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l4 4V21H6z"/><path d="M15 3.5V8h4M9 12h7M9 15.5h7M9 19h4"/></svg></span>Order</button>
-  <button type="button" data-page="ai-bot" aria-label="Open X-Wallet AI" onclick="if(window.__xwNavigate)window.__xwNavigate('ai-bot')"><span class="xw-nav-icon xw-ai-nav-avatar"><img src="/assets/ai-nav-avatar.png" alt="AI"/></span>AI</button>
+  <button type="button" data-page="ai-bot" aria-label="Open X-Wallet AI" onclick="if(window.__xwNavigate)window.__xwNavigate('ai-bot')"><span class="xw-nav-icon xw-ai-nav-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" role="img" aria-label="AI"><path d="M12 3v2.2M9.5 3h5" /><rect x="3.5" y="6" width="17" height="14" rx="4"/><path d="M7.5 10.5h.01M16.5 10.5h.01M8 15h8M3.5 11H2m20 0h-1.5" /></svg></span>AI</button>
   <button type="button" id="xw-my-account-nav" aria-label="My Account" onclick="openMyAccount()"><span class="xw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21c.6-4.2 3.3-6.5 8-6.5s7.4 2.3 8 6.5"/></svg></span>My Account</button>
 </nav>
 
@@ -6846,7 +6846,16 @@ body.xw-my-account-open #xw-mobile-bottom-nav{display:none!important}
 (function(){
 function readVal(keys){for(var i=0;i<keys.length;i++){try{var v=localStorage.getItem(keys[i]);if(v&&v!=='null'&&v!=='undefined')return v;}catch(e){}}return'';}
 window.openMyAccount=function(){var p=document.getElementById('xw-my-account-panel');if(!p)return;var uid=readVal(['xw_uid','userId','user_id','uid','currentUserId','wallet_uid']);var vip=readVal(['xw_vip_level','vipLevel','vip_level','userVipLevel']);var u=document.getElementById('xw-my-account-uid');var v=document.getElementById('xw-my-account-vip');if(u)u.textContent=uid?'UID: '+uid:'X-WALLET Account';if(v)v.textContent=vip?(String(vip).toUpperCase().indexOf('VIP')===0?vip:'VIP-'+vip):'VIP Member';var av=readVal(['KEY_AVATAR','wallet_avtr_v4','wallet_user_avatar']);var ai=document.getElementById('xw-my-account-avatar'),af=document.getElementById('xw-my-account-avatar-fallback');if(ai){if(av){ai.src=av;ai.style.display='block';if(af)af.style.display='none';}else{ai.removeAttribute('src');ai.style.display='none';if(af)af.style.display='block';}}p.classList.add('open');p.setAttribute('aria-hidden','false');document.body.classList.add('xw-my-account-open');};
-window.openMyAccountContacts=function(){var p=document.getElementById('xw-my-account-contacts');var slot=document.getElementById('xw-my-account-contact-slot');var section=document.getElementById('xw-contact-binding');if(section&&slot&&section.parentNode!==slot)slot.appendChild(section);if(p){p.classList.add('open');p.setAttribute('aria-hidden','false');}};window.closeMyAccountContacts=function(){var p=document.getElementById('xw-my-account-contacts');if(p){p.classList.remove('open');p.setAttribute('aria-hidden','true');}};window.closeMyAccount=function(){var p=document.getElementById('xw-my-account-panel');if(p){p.classList.remove('open');p.setAttribute('aria-hidden','true');}document.body.classList.remove('xw-my-account-open');};
+window.openMyAccountContacts=function(){
+  var p=document.getElementById('xw-my-account-contacts');
+  var slot=document.getElementById('xw-my-account-contact-slot');
+  ['xw-contact-binding','xw-contact-editor','xw-contact-change-support-modal'].forEach(function(id){
+    var node=document.getElementById(id);
+    if(node&&slot&&node.parentNode!==slot)slot.appendChild(node);
+  });
+  if(p){p.classList.add('open');p.setAttribute('aria-hidden','false');}
+  if(typeof window.xwLoadContactProfile==='function')window.xwLoadContactProfile();
+};window.closeMyAccountContacts=function(){var p=document.getElementById('xw-my-account-contacts');if(p){p.classList.remove('open');p.setAttribute('aria-hidden','true');}};window.closeMyAccount=function(){var p=document.getElementById('xw-my-account-panel');if(p){p.classList.remove('open');p.setAttribute('aria-hidden','true');}document.body.classList.remove('xw-my-account-open');};
 window.xwMyAccountAction=function(a){window.closeMyAccount();setTimeout(function(){try{
 if(a==='profile'&&typeof toggleWalletList==='function')return toggleWalletList();
 if(a==='vip'&&typeof openVIPUpgrade==='function')return openVIPUpgrade();
@@ -9906,6 +9915,7 @@ html,body{background:#080f20!important}
     })();
     return xwContactLoadPromise;
   }
+  window.xwLoadContactProfile=function(){return load(true);};
   window.xwEditContact=async function(field){
     if(field!=='phone'&&field!=='email')return;
     if(!getUid()){showError('Please log in to your wallet first.');return;}
@@ -10764,3 +10774,54 @@ html,body{background:#080f20!important}
   schedule();
 })();
 </script>
+
+
+<style id="xw-v111-ai-line-icon-account-logo-contact-layer">
+/* AI bottom-navigation mark: native vector dimensions prevent the photo's natural-size flash. */
+#xw-mobile-bottom-nav .xw-ai-nav-avatar{
+  width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;
+  flex:0 0 34px!important;display:grid!important;place-items:center!important;
+  overflow:hidden!important;border-radius:50%!important;
+  background:linear-gradient(145deg,#102d53,#07182f)!important;
+  border:1px solid rgba(65,190,255,.58)!important;
+  box-shadow:0 0 10px rgba(25,145,255,.26)!important;
+}
+#xw-mobile-bottom-nav .xw-ai-nav-avatar svg{
+  display:block!important;width:23px!important;height:23px!important;
+  max-width:23px!important;max-height:23px!important;
+  fill:none!important;stroke:#9be8ff!important;stroke-width:1.55!important;
+  stroke-linecap:round!important;stroke-linejoin:round!important;
+  overflow:visible!important;flex:none!important;
+}
+#xw-mobile-bottom-nav button[data-page="ai-bot"]{color:#eaf4ff!important}
+
+/* Give the original X-WALLET mark more room and keep it clear of the close control. */
+#xw-my-account-panel .xw-ma-hero{padding-right:116px!important}
+#xw-my-account-panel .xw-ma-hero .xw-ma-logo{
+  right:62px!important;top:50%!important;bottom:auto!important;
+  width:46px!important;height:46px!important;min-width:46px!important;min-height:46px!important;
+  max-width:46px!important;max-height:46px!important;
+  transform:translateY(-50%)!important;
+}
+#xw-my-account-panel .xw-ma-hero .xw-ma-logo img{
+  width:100%!important;height:100%!important;object-fit:contain!important;
+}
+#xw-my-account-panel .xw-ma-title,
+#xw-my-account-panel .xw-ma-subtitle{max-width:100%!important}
+#xw-my-account-panel .xw-ma-close{right:12px!important;top:10px!important}
+@media(max-width:420px){
+  #xw-my-account-panel .xw-ma-hero{padding-right:112px!important}
+  #xw-my-account-panel .xw-ma-hero .xw-ma-logo{right:58px!important;width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important}
+}
+
+/* The UID contact page owns the editor and support modal layers. */
+#xw-my-account-contacts #xw-contact-editor,
+#xw-my-account-contacts #xw-contact-change-support-modal{
+  position:fixed!important;inset:0!important;
+  z-index:1000012!important;
+  align-items:center!important;justify-content:center!important;
+}
+#xw-my-account-contacts #xw-contact-editor{z-index:1000013!important}
+#xw-my-account-contacts #xw-contact-change-support-modal{z-index:1000014!important}
+#xw-my-account-contacts #xw-contact-binding{display:block!important;width:100%!important;box-sizing:border-box!important}
+</style>
