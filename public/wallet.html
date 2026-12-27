@@ -119,11 +119,7 @@
 
 <div id="splash-screen" style="position:fixed; top:0; left:0; width:100%; height:100%; background:linear-gradient(180deg,#06264a 0%,#07152c 58%,#050d1d 100%); z-index:9999999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; box-sizing:border-box; transition: opacity 0.5s ease;">
 
-    <div style="display:flex; flex-direction:column; align-items:center;">
-        <img src="/assets/xwallet-startup.png" alt="X-Wallet startup" style="width:min(82vw,480px); height:auto; max-height:72vh; object-fit:contain; border-radius:0; margin:0; box-shadow:0 18px 60px rgba(0,0,0,.18);">
-
-    </div>
-
+    <div aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;"></div>
     <div id="splash-buttons" style="display:none; flex-direction:column; align-items:center; gap:8px; margin-top:30px;">
         <button id="btn-create-wallet" onclick="startCreateWallet()" style="width:200px; padding:12px 0; color:#fff; background:linear-gradient(135deg, #1a73e8, #4da6ff); box-shadow:0 0 20px rgba(33,139,255,0.5); border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">Create new wallet</button>
         <button id="btn-login-wallet" onclick="startLoginWallet()" style="width:200px; min-height:52px; padding:12px 0; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.2; background:transparent; color:#218bff; border:1px solid #218bff; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">Login Wallet</button>
@@ -429,8 +425,7 @@ function closeMainMenuOnOutside() {
   window.addEventListener('popstate',()=>{const p=new URLSearchParams(location.search).get('view')||'wallet';go(p,false)});
   const entryParams=new URLSearchParams(location.search);
   const initial=entryParams.get('view')||'wallet';
-  const forceHomePassword=entryParams.get('auth')==='required';
-  if(forceHomePassword){sessionStorage.removeItem('xw_passcode_verified');sessionStorage.removeItem('xw_wallet_open_verified');}
+  // Keep the verified wallet session when navigating from Home or re-entering wallet routes.
   if(isVerified()){go(initial,false);connectShellAccountStream();}else showPasscodeGate(initial);
 })();
 </script>
@@ -4339,6 +4334,7 @@ function closeReferralRewards(){
         }
         container.innerHTML = html;
     }
+    window.xwRefreshNotificationPanel = renderNotifications;
 
     // ============================
     // 7. 面板开关
@@ -4695,22 +4691,35 @@ function closeReferralRewards(){
     }
 
     function processPriceUpdate(data) {
+        if (!data || typeof data !== 'object') return;
         var coins = Object.keys(data);
         for (var i = 0; i < coins.length; i++) {
-            var coin = coins[i];
-            var info = data[coin];
-            if (typeof info !== 'object' || info === null) continue;
-            var price = info.price;
-            var change24h = info.change24h || info.change_24h || 0;
+            var coin = String(coins[i] || '').toUpperCase();
+            var info = data[coins[i]];
+            if (!coin || typeof info !== 'object' || info === null) continue;
+            var price = Number(info.price);
+            if (!Number.isFinite(price) || price <= 0) continue;
+            var rawChange = info.change24h;
+            if (rawChange == null || rawChange === '') rawChange = info.change_24h;
+            if (rawChange == null || rawChange === '') rawChange = info.usd_24h_change;
+            var change24h = Number(String(rawChange == null ? 0 : rawChange).replace(/[−–]/g,'-').replace(/%/g,'').trim());
+            if (!Number.isFinite(change24h)) continue;
 
+            var previous = lastPrices[coin];
+            // 短周期急跌（两次价格轮询之间下跌 3% 或更多）。
+            if (previous && Number(previous.price) > 0) {
+                var shortMove = ((price - Number(previous.price)) / Number(previous.price)) * 100;
+                if (Number.isFinite(shortMove) && shortMove <= -3) {
+                    triggerPriceNotification(coin, price, shortMove, 'down');
+                }
+            }
             lastPrices[coin] = { price: price, change24h: change24h };
 
-            // 检查暴跌（24h 跌幅超过阈值）
-            if (typeof change24h === 'number' && change24h <= -CRASH_THRESHOLD) {
+            // 24 小时跌幅 / 涨幅提醒，明确将 API 字符串百分比转成数字再判断。
+            if (change24h <= -CRASH_THRESHOLD) {
                 triggerPriceNotification(coin, price, change24h, 'down');
             }
-            // 检查暴涨（24h 涨幅超过阈值）
-            if (typeof change24h === 'number' && change24h >= SURGE_THRESHOLD) {
+            if (change24h >= SURGE_THRESHOLD) {
                 triggerPriceNotification(coin, price, change24h, 'up');
             }
         }
@@ -4720,8 +4729,14 @@ function closeReferralRewards(){
         var now = Date.now();
         var key = coin + '_' + direction;
         var throttle = direction === 'down' ? crashNotifThrottle : surgeNotifThrottle;
-        if (throttle[key] && (now - throttle[key] < 300000)) return;
-        throttle[key] = now;
+        var persistedKey='xw_price_alert_throttle_v2';
+        var persisted={};
+        try{persisted=JSON.parse(localStorage.getItem(persistedKey))||{};}catch(e){}
+        var last=Number(persisted[key]||throttle[key]||0);
+        if(last>0&&now-last<300000)return;
+        throttle[key]=now;
+        persisted[key]=now;
+        try{localStorage.setItem(persistedKey,JSON.stringify(persisted));}catch(e){}
 
         var iconUrl = COIN_ICONS[coin] || '';
         var isUp = (direction === 'up');
@@ -4775,21 +4790,23 @@ function closeReferralRewards(){
         }
         if (ids.length === 0) return;
         var url = '/market-data/coingecko/simple/price?ids=' + ids.join(',') + '&vs_currencies=usd&include_24hr_change=true';
-        fetch(url)
-            .then(function(resp) { return resp.json(); })
+        fetch(url,{cache:'no-store',credentials:'same-origin'})
+            .then(function(resp) { if(!resp.ok)throw new Error('Price feed HTTP '+resp.status); return resp.json(); })
             .then(function(data) {
+                if(!data||typeof data!=='object'||data.error)return;
                 for (var coin in cgMap) {
                     var cgId = cgMap[coin];
                     if (data[cgId] && typeof data[cgId].usd !== 'undefined') {
-                        var price = data[cgId].usd;
-                        var change = data[cgId].usd_24h_change || 0;
+                        var price = Number(data[cgId].usd);
+                        var change = data[cgId].usd_24h_change;
+                        if(change==null)change=0;
                         var fakeData = {};
                         fakeData[coin] = { price: price, change24h: change };
                         processPriceUpdate(fakeData);
                     }
                 }
             })
-            .catch(function(e) {});
+            .catch(function(e) { console.warn('[XW price alerts] fallback feed unavailable:',e.message); });
     }
 
     function getNotifList() {
@@ -4812,8 +4829,8 @@ function closeReferralRewards(){
         saveNotifList(list);
 
         var panel = document.getElementById('notification-panel');
-        if (panel && panel.style.display === 'flex') {
-            try { renderNotifications(); } catch(e) {}
+        if (panel && getComputedStyle(panel).display !== 'none') {
+            try { if(typeof window.xwRefreshNotificationPanel==='function')window.xwRefreshNotificationPanel(); } catch(e) {}
         }
 
         var dot = document.getElementById('notification-bell-dot');
@@ -6092,7 +6109,7 @@ html,body{margin:0!important;min-height:100%!important;background:var(--xw-bg)!i
   background:#06142a url('/assets/xwallet-splash-desktop.png') center center/cover no-repeat!important;
   z-index:2147483000!important;border:0!important;border-radius:0!important;
 }
-#splash-screen>div:first-child{display:none!important}
+
 #splash-screen #splash-xwallet-text{bottom:0!important;padding-bottom:max(24px,env(safe-area-inset-bottom))!important;z-index:2!important;text-shadow:0 1px 8px rgba(0,0,0,.45)!important}
 @media(max-width:768px){
   #splash-screen{background-image:url('/assets/xwallet-splash-mobile.png')!important;background-position:center center!important;background-size:cover!important}
@@ -6845,7 +6862,60 @@ body.xw-my-account-open #xw-mobile-bottom-nav{display:none!important}
 <script id="xw-my-account-hub-script">
 (function(){
 function readVal(keys){for(var i=0;i<keys.length;i++){try{var v=localStorage.getItem(keys[i]);if(v&&v!=='null'&&v!=='undefined')return v;}catch(e){}}return'';}
-window.openMyAccount=function(){var p=document.getElementById('xw-my-account-panel');if(!p)return;var uid=readVal(['xw_uid','userId','user_id','uid','currentUserId','wallet_uid']);var vip=readVal(['xw_vip_level','vipLevel','vip_level','userVipLevel']);var u=document.getElementById('xw-my-account-uid');var v=document.getElementById('xw-my-account-vip');if(u)u.textContent=uid?'UID: '+uid:'X-WALLET Account';if(v)v.textContent=vip?(String(vip).toUpperCase().indexOf('VIP')===0?vip:'VIP-'+vip):'VIP Member';var av=readVal(['KEY_AVATAR','wallet_avtr_v4','wallet_user_avatar']);var ai=document.getElementById('xw-my-account-avatar'),af=document.getElementById('xw-my-account-avatar-fallback');if(ai){if(av){ai.src=av;ai.style.display='block';if(af)af.style.display='none';}else{ai.removeAttribute('src');ai.style.display='none';if(af)af.style.display='block';}}p.classList.add('open');p.setAttribute('aria-hidden','false');document.body.classList.add('xw-my-account-open');};
+function xwGetClaimedVipLevel(){
+  var level=0;
+  try{
+    var raw=localStorage.getItem('nexbit_vip_state_v1');
+    if(raw){
+      var state=JSON.parse(raw)||{};
+      level=Math.max(0,Math.floor(Number(state.claimedLevel)||0));
+      if(!level&&Array.isArray(state.claimedList)&&state.claimedList.length){
+        level=Math.max.apply(null,state.claimedList.map(function(x){return Math.floor(Number(x)||0);}));
+      }
+    }
+  }catch(e){}
+  if(!level){
+    var legacy=readVal(['xw_vip_level','vipLevel','vip_level','userVipLevel']);
+    var match=String(legacy||'').match(/(\d+)/);
+    if(match)level=Math.max(0,parseInt(match[1],10)||0);
+  }
+  return level;
+}
+function xwRenderMyAccountVip(level){
+  level=Math.max(0,Math.floor(Number(level)||0));
+  var v=document.getElementById('xw-my-account-vip');
+  if(v)v.textContent='VIP-'+level+' Member';
+  var badge=document.querySelector('#xw-my-account-uid-card .xw-ma-vip');
+  if(badge)badge.setAttribute('data-vip-level',String(level));
+}
+async function xwRefreshMyAccountVip(){
+  var uid=readVal(['wallet_uid','nexbit_uid','userid','xw_uid','userId','user_id','uid','currentUserId']);
+  var localLevel=xwGetClaimedVipLevel();
+  xwRenderMyAccountVip(localLevel);
+  if(!uid)return;
+  try{
+    var response=await fetch('/wallet/'+encodeURIComponent(uid)+'/vip',{cache:'no-store',credentials:'same-origin'});
+    if(!response.ok)return;
+    var data=await response.json();
+    if(!data||!data.ok||!data.vip)return;
+    var level=Math.max(0,Math.floor(Number(data.vip.claimedLevel)||0));
+    var claimed=Array.isArray(data.vip.claimedList)?data.vip.claimedList.map(function(x){return Math.floor(Number(x)||0);}):[];
+    try{localStorage.setItem('nexbit_vip_state_v1',JSON.stringify({claimedLevel:level,claimedList:claimed}));}catch(e){}
+    xwRenderMyAccountVip(level);
+  }catch(e){console.warn('[XW My Account] VIP sync unavailable',e.message);}
+}
+window.openMyAccount=function(){
+  var p=document.getElementById('xw-my-account-panel');if(!p)return;
+  var uid=readVal(['xw_uid','userId','user_id','uid','currentUserId','wallet_uid']);
+  var u=document.getElementById('xw-my-account-uid');
+  if(u)u.textContent=uid?'UID: '+uid:'X-WALLET Account';
+  xwRenderMyAccountVip(xwGetClaimedVipLevel());
+  xwRefreshMyAccountVip();
+  var av=readVal(['KEY_AVATAR','wallet_avtr_v4','wallet_user_avatar']);
+  var ai=document.getElementById('xw-my-account-avatar'),af=document.getElementById('xw-my-account-avatar-fallback');
+  if(ai){if(av){ai.src=av;ai.style.display='block';if(af)af.style.display='none';}else{ai.removeAttribute('src');ai.style.display='none';if(af)af.style.display='block';}}
+  p.classList.add('open');p.setAttribute('aria-hidden','false');document.body.classList.add('xw-my-account-open');
+};
 window.openMyAccountContacts=function(){
   var p=document.getElementById('xw-my-account-contacts');
   var slot=document.getElementById('xw-my-account-contact-slot');
@@ -7222,7 +7292,14 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     if(route==='lock'&&t.closest('#lock-back-btn')){ev.preventDefault();ev.stopImmediatePropagation();backToHub();}
   },true);
   // Keep the account hub visible as the page host; prevent legacy popup openers from being triggered by stale callbacks.
-  window.xwOpenMyAccountInlinePage=enterRoute;
+  window.xwOpenMyAccountInlinePage=function(key){
+    var p=document.getElementById('xw-my-account-panel');
+    if(!p)return false;
+    p.classList.add('open');
+    p.setAttribute('aria-hidden','false');
+    document.body.classList.add('xw-my-account-open');
+    return enterRoute(key);
+  };
 })();
 </script>
 
@@ -10824,4 +10901,66 @@ html,body{background:#080f20!important}
 #xw-my-account-contacts #xw-contact-editor{z-index:1000013!important}
 #xw-my-account-contacts #xw-contact-change-support-modal{z-index:1000014!important}
 #xw-my-account-contacts #xw-contact-binding{display:block!important;width:100%!important;box-sizing:border-box!important}
+</style>
+
+
+<style id="xw-v112-fullscreen-splash-network-safe">
+#splash-screen{
+  position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+  min-height:100svh!important;max-height:none!important;margin:0!important;padding:0!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  overflow:hidden!important;background-color:#06142a!important;
+  background-image:url('/assets/xwallet-splash-desktop.png')!important;
+  background-position:center center!important;background-size:cover!important;background-repeat:no-repeat!important;
+  border:0!important;border-radius:0!important;z-index:2147483000!important;
+}
+
+#splash-screen #splash-buttons{
+  position:absolute!important;left:50%!important;top:50%!important;bottom:auto!important;
+  transform:translate(-50%,-50%)!important;margin:0!important;z-index:3!important;
+  width:min(86vw,320px)!important;
+}
+#splash-screen #splash-xwallet-text{
+  position:absolute!important;left:0!important;right:0!important;bottom:0!important;
+  width:100%!important;text-align:center!important;padding:0 0 max(26px,env(safe-area-inset-bottom))!important;
+  z-index:2!important;
+}
+@media(max-width:768px){
+  #splash-screen{background-image:url('/assets/xwallet-splash-mobile.png')!important;background-position:center center!important;background-size:cover!important}
+}
+</style>
+
+
+<style id="xw-v112-vip-badge-premium-and-logo-spacing">
+#xw-my-account-panel .xw-ma-hero{padding-right:132px!important}
+#xw-my-account-panel .xw-ma-hero .xw-ma-logo{
+  right:68px!important;top:50%!important;bottom:auto!important;
+  width:58px!important;height:58px!important;min-width:58px!important;min-height:58px!important;
+  max-width:58px!important;max-height:58px!important;transform:translateY(-50%)!important;
+  display:grid!important;place-items:center!important;overflow:hidden!important;
+}
+#xw-my-account-panel .xw-ma-hero .xw-ma-logo img{
+  display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;
+}
+#xw-my-account-panel .xw-ma-title,
+#xw-my-account-panel .xw-ma-subtitle{max-width:100%!important}
+#xw-my-account-panel .xw-ma-user .xw-ma-vip{
+  display:inline-flex!important;align-items:center!important;gap:7px!important;
+  width:max-content!important;max-width:100%!important;min-height:30px!important;
+  margin-top:8px!important;padding:6px 13px!important;border-radius:999px!important;
+  border:1px solid rgba(255,211,105,.58)!important;
+  background:linear-gradient(135deg,rgba(104,72,17,.72),rgba(37,39,57,.96) 58%,rgba(15,35,65,.98))!important;
+  color:#ffe6a0!important;font-size:12px!important;font-weight:800!important;
+  letter-spacing:.25px!important;text-shadow:0 1px 5px rgba(255,197,72,.22)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 12px rgba(214,160,47,.12)!important;
+}
+@media(max-width:420px){
+ #xw-my-account-panel .xw-ma-hero{padding-right:126px!important}
+ #xw-my-account-panel .xw-ma-hero .xw-ma-logo{right:64px!important;width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important}
+}
+</style>
+
+<style id="xw-v112-splash-placeholder-compat">
+#splash-screen>div:first-child{display:block!important;pointer-events:none!important;background:transparent!important}
+#splash-screen #splash-buttons{z-index:2147483001!important}
 </style>

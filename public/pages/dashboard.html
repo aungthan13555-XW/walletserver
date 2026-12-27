@@ -3545,17 +3545,12 @@ function xwRunParentAction(action){
   if(!route)return;
   try{
     var w=window.parent;
-    if(w&&w!==window){
-      if(typeof w.openMyAccount==='function')w.openMyAccount();
-      setTimeout(function(){
-        try{
-          if(typeof w.xwOpenMyAccountInlinePage==='function'){
-            w.xwOpenMyAccountInlinePage(route);
-          }else if(typeof w.xwMyAccountAction==='function'){
-            w.xwMyAccountAction(route);
-          }
-        }catch(e){console.error('X-WALLET My Account activity route failed:',e);}
-      },120);
+    if(w&&w!==window&&typeof w.xwOpenMyAccountInlinePage==='function'){
+      w.xwOpenMyAccountInlinePage(route);
+      return;
+    }
+    if(w&&w!==window&&typeof w.xwMyAccountAction==='function'){
+      w.xwMyAccountAction(route);
     }
   }catch(e){console.error('X-WALLET promotion action failed:',e);}
 }
