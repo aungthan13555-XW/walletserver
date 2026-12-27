@@ -3534,6 +3534,8 @@ const chart = LightweightCharts.createChart(document.getElementById('chart'), {
 const candleSeries = chart.addCandlestickSeries();
 
 let currentSymbol = "BTCUSDT";
+// Share the selected Trade asset with the Wallet Send modal so the asset is never silently reset to USDT.
+try { localStorage.setItem('xw_trade_selected_asset', currentSymbol.replace(/USDT$/, '').toUpperCase()); } catch(e) {}
 let currentInterval = "1m";
 let ws;
 let reconnectTimeout;
@@ -3862,6 +3864,7 @@ function updateChartSymbolIcon(symbol) {
 }
 document.getElementById("symbol").onchange = (e) => {
   currentSymbol = e.target.value;
+  try { localStorage.setItem('xw_trade_selected_asset', currentSymbol.replace(/USDT$/, '').toUpperCase()); } catch(err) {}
   updateChartSymbolIcon(currentSymbol);
   loadHistory();
 };

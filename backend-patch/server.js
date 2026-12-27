@@ -994,9 +994,13 @@ app.post('/api/internal-transfer', async (req, res) => {
         return { token:lockToken, expiresAt:Date.now()+30000 };
       });
       if (!lock.committed) throw new Error('Another transfer for this asset is being processed. Please retry shortly.');
+      // Re-read the server-calculated Trade holdings while the per-asset lock is held.
+      // Never trust the amount/asset list sent by the browser for non-USDT transfers.
       const portfolio = await calcPortfolio(senderUid);
       const available = Number(portfolio[coin] || 0);
-      if (available + 1e-10 < totalDebit) throw new Error(`Insufficient ${coin} balance including transfer fee`);
+      if (!Number.isFinite(available) || available <= 0 || available + 1e-10 < totalDebit) {
+        throw new Error(`Insufficient ${coin} holdings`);
+      }
     }
 
     const ts = Date.now();
@@ -1019,6 +1023,12 @@ app.post('/api/internal-transfer', async (req, res) => {
     if (coin === 'USDT') {
       broadcastSSE({ type:'balance', userId:senderUid, balance:Number((Number((await senderBalanceRef.once('value')).val())||0).toFixed(8)), source:'internal-transfer' });
       broadcastSSE({ type:'balance', userId:receiverUid, balance:Number((Number((await receiverBalanceRef.once('value')).val())||0).toFixed(8)), source:'internal-transfer' });
+    } else {
+      // The internal-transfer ledger is the debit/credit source for non-USDT assets.
+      // Push the recalculated holdings immediately so Trade/Wallet views refresh together.
+      const [senderPortfolio, receiverPortfolio] = await Promise.all([calcPortfolio(senderUid), calcPortfolio(receiverUid)]);
+      broadcastSSE({ type:'balance', userId:senderUid, portfolio:senderPortfolio, source:'internal-transfer' });
+      broadcastSSE({ type:'balance', userId:receiverUid, portfolio:receiverPortfolio, source:'internal-transfer' });
     }
     return res.json({ok:true,transferId,coin,amount:record.amount,fee,totalDebit,feeRate,usdValue:record.usdValue});
   } catch(e) {

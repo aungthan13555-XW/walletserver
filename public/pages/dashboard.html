@@ -3623,9 +3623,26 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
   <div id="internalMessage" style="font-size:12px;margin-top:12px;word-break:break-word"></div>
  </div>
 </div>
+<div id="internalTransferErrorPopup" style="display:none;position:fixed;inset:0;z-index:100010;background:rgba(2,8,20,.76);align-items:center;justify-content:center;padding:20px;box-sizing:border-box;">
+ <div style="width:100%;max-width:360px;background:#101b30;border:1px solid rgba(66,190,235,.48);border-radius:16px;padding:22px;color:#eaf3ff;box-sizing:border-box;box-shadow:0 18px 55px rgba(0,0,0,.48);">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;"><span style="display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,90,105,.14);color:#ff7785;font-weight:800;">!</span><b style="font-size:16px;">Transfer Rejected</b></div>
+  <div id="internalTransferErrorText" style="font-size:14px;line-height:1.55;color:#d8e3f2;word-break:break-word;margin-bottom:18px;"></div>
+  <button type="button" onclick="closeInternalTransferErrorPopup()" style="width:100%;padding:12px;border:1px solid #287eaa;border-radius:10px;background:#12304a;color:#eaf8ff;font-weight:700;">OK</button>
+ </div>
+</div>
 <script>
 (function(){
  const modal=()=>document.getElementById('internalTransferModal');
+ window.closeInternalTransferErrorPopup=()=>{const p=document.getElementById('internalTransferErrorPopup');if(p)p.style.display='none'};
+ function showInternalTransferError(message){
+   const popup=document.getElementById('internalTransferErrorPopup');
+   const text=document.getElementById('internalTransferErrorText');
+   if(!popup||!text)return false;
+   const m=String(message||'Transfer failed');
+   text.textContent=/Insufficient\s+[A-Z0-9]+\s+holdings/i.test(m)?m:'Transfer rejected: '+m;
+   popup.style.display='flex';
+   return true;
+ }
  let cameraStream=null, cameraTimer=null, barcodeDetector=null, requestId='';
  const uidNow=()=>String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();
  const makeRequestId=()=>('ITR_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,14));
@@ -3675,22 +3692,32 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    }catch(e){document.getElementById('internalQrLoading').textContent=e.message||'QR code unavailable';}
  };
  window.copyInternalUid=()=>{const v=document.getElementById('internalMyUid').textContent;if(v&&v!=='Wallet UID unavailable'&&navigator.clipboard)navigator.clipboard.writeText(v)};
+ function getPreferredInternalCoin(){
+   const raw=String(localStorage.getItem('xw_trade_selected_asset')||sessionStorage.getItem('selectedSymbol')||localStorage.getItem('selectedSymbol')||document.getElementById('targetSymbol')?.textContent||'').trim().toUpperCase();
+   const base=raw.split(/[\/ _-]/)[0].replace(/[^A-Z0-9]/g,'');
+   return /^[A-Z0-9]{2,12}$/.test(base)?base:'';
+ }
  async function loadInternalAssets(){
-   const uid=uidNow(),sel=document.getElementById('internalCoin'),msg=document.getElementById('internalMessage');
+   const uid=uidNow(),sel=document.getElementById('internalCoin');
    sel.innerHTML='<option value="">Loading assets…</option>';
    if(!uid)throw new Error('Please log in to your wallet first.');
    const r=await fetch('/api/sync/'+encodeURIComponent(uid),{cache:'no-store'});
    const d=await r.json();if(!r.ok||!d.ok||String(d.uid||uid)!==uid)throw new Error(d.error||'Unable to load Trade holdings');
    const holdings={};
    Object.entries(d.portfolio||{}).forEach(([c,q])=>{const qty=Number(q);if(c&&Number.isFinite(qty)&&qty>0)holdings[c.toUpperCase()]=(holdings[c.toUpperCase()]||0)+qty;});
-   // No client-side fallback: only server-confirmed, approved Trade holdings are spendable.
    const balance=Number(d.balance)||0;
    const options=[];
    if(balance>0)options.push({coin:'USDT',qty:balance});
    Object.entries(holdings).filter(([c,q])=>c!=='USDT'&&q>0.0000001).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([coin,qty])=>options.push({coin,qty}));
+   // Carry the currently selected Trade coin into Send. If it is not held, show it with zero
+   // available instead of silently falling back to USDT; the server will independently reject it.
+   const preferred=getPreferredInternalCoin();
+   if(preferred&&preferred!=='USDT'&&!options.some(x=>x.coin===preferred))options.push({coin:preferred,qty:0});
+   if(preferred==='USDT'&&!options.some(x=>x.coin==='USDT'))options.unshift({coin:'USDT',qty:0});
    sel.innerHTML='';
    if(!options.length){sel.innerHTML='<option value="">No available Trade assets</option>';document.getElementById('internalAvailable').textContent='Available: 0';return;}
    options.forEach(x=>{const o=document.createElement('option');o.value=x.coin;o.textContent=x.coin;o.dataset.qty=String(x.qty);sel.appendChild(o)});
+   if(preferred&&Array.from(sel.options).some(o=>o.value===preferred))sel.value=preferred;
    updateAvailable();
  }
  function updateAvailable(){const s=document.getElementById('internalCoin'),o=s.options[s.selectedIndex];document.getElementById('internalAvailable').textContent=o?'Available: '+Number(o.dataset.qty).toLocaleString('en-US',{maximumFractionDigits:8})+' '+o.value:'Available: —'}
@@ -3762,25 +3789,23 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    const payload={fromUid:uidNow(),toUid:document.getElementById('internalToUid').value.trim(),coin:document.getElementById('internalCoin').value,amount:Number(document.getElementById('internalAmount').value),requestId:requestId||makeRequestId()};
    if(!payload.toUid||!payload.coin||!(payload.amount>0)){msg.textContent='Please complete all fields.';return}
    if(payload.toUid===payload.fromUid){msg.textContent='You cannot transfer to your own wallet.';return}
-   btn.disabled=true;btn.textContent='CHECKING HOLDINGS…';msg.textContent='';
+   const selectedOption=document.getElementById('internalCoin').options[document.getElementById('internalCoin').selectedIndex];
+   const available=Number(selectedOption&&selectedOption.dataset.qty||0);
+   if(!Number.isFinite(available)||available<=0){msg.style.color='#ff7777';msg.textContent='No available '+payload.coin+' holdings in your Trade account. Buy or swap this asset first.';showInternalTransferError('Insufficient '+payload.coin+' holdings');return}
+   if(payload.amount>available+1e-10){const rejection='Insufficient '+payload.coin+' holdings. Available: '+available.toLocaleString('en-US',{maximumFractionDigits:8})+' '+payload.coin+'.';msg.style.color='#ff7777';msg.textContent=rejection;showInternalTransferError(rejection);return}
+   btn.disabled=true;btn.textContent='PROCESSING…';msg.textContent='';
    try{
-     const freshResponse=await fetch('/api/sync/'+encodeURIComponent(payload.fromUid),{cache:'no-store'});
-     const fresh=await freshResponse.json();
-     if(!freshResponse.ok||!fresh.ok||String(fresh.uid||'')!==payload.fromUid)throw new Error(fresh.error||'Unable to verify current Trade holdings.');
-     const available=payload.coin==='USDT'?Number(fresh.balance||0):Number((fresh.portfolio||{})[payload.coin]||0);
-     if(!Number.isFinite(available)||available<=0)throw new Error('No available '+payload.coin+' holdings in your Trade account. Buy or swap this asset first.');
-     if(payload.amount>available+1e-10)throw new Error('Insufficient '+payload.coin+' holdings. Available: '+available.toLocaleString('en-US',{maximumFractionDigits:8})+' '+payload.coin+'.');
-     const selectedOption=document.getElementById('internalCoin').options[document.getElementById('internalCoin').selectedIndex];
-     if(selectedOption)selectedOption.dataset.qty=String(available);
-     document.getElementById('internalAvailable').textContent='Available: '+available.toLocaleString('en-US',{maximumFractionDigits:8})+' '+payload.coin;
-     btn.textContent='PROCESSING…';
      const r=await fetch('/api/internal-transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
      const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Transfer failed');
      msg.style.color='#0ecb81';msg.textContent='Transfer successful. ID: '+d.transferId+' · Fee: '+d.fee+' '+d.coin;
      document.getElementById('internalAmount').value='';requestId=makeRequestId();
      await loadInternalAssets();
      try{window.parent&&window.parent.dispatchEvent(new Event('xw-account-sync-request'))}catch(e){}
-   }catch(e){msg.style.color='#ff7777';msg.textContent=e.message||'Transfer failed'}
+   }catch(e){
+     const errorText=String(e.message||'Transfer failed');
+     msg.style.color='#ff7777';msg.textContent=errorText;
+     if(/Insufficient\s+[A-Z0-9]+\s+(?:holdings|balance)/i.test(errorText))showInternalTransferError(errorText.replace(/balance including transfer fee/i,'holdings'));
+   }
    finally{btn.disabled=false;btn.textContent='CONFIRM TRANSFER'}
  };
 })();
