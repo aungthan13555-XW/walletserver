@@ -7062,7 +7062,7 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     notifications:{selector:'#notification-panel',title:'Notifications',mode:'node',hide:'#notification-overlay'},
     security:{selector:'#settings-panel > .edit-content-container',title:'Security',parent:'#settings-panel',mode:'content'},
     roulette:{selector:'#lr-overlay > .lr-overlay-body',title:'Lucky Roulette',parent:'#lr-overlay',mode:'content',hide:'#lr-overlay-close'},
-    lock:{selector:'#lock-screen-ui',title:'Lock',mode:'node'}
+    lock:{selector:null,title:'Lock',mode:'node'}
   };
   function getBySelector(sel){return sel?document.querySelector(sel):null;}
   function hideOriginalShell(){
@@ -7120,12 +7120,19 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     panel.classList.add('xw-ma-subpage');
     panel.scrollTop=0;
     if(key==='roulette'&&typeof window.updateStartBtnState==='function')try{window.updateStartBtnState();}catch(e){}
-    if(key==='checkin'&&typeof window.loadDailyCheckin==='function')try{window.loadDailyCheckin();}catch(e){}
+    if(key==='vip'){try{if(typeof window.updateVIPBadge==='function')window.updateVIPBadge();if(typeof window.renderVIPPanel==='function')window.renderVIPPanel();}catch(e){console.error('VIP inline render failed',e);}}
+    if(key==='checkin'&&typeof window.openDailyCheckin==='function')try{window.openDailyCheckin();}catch(e){}
     if(key==='notifications'&&typeof window.renderNotifications==='function')try{window.renderNotifications();}catch(e){}
     return true;
   }
   backButton.addEventListener('click',backToHub);
   window.xwMyAccountAction=function(action){
+    if(action==='lock'){
+      try{backToHub();}catch(e){}
+      try{if(typeof window.closeMyAccount==='function')window.closeMyAccount();}catch(e){}
+      setTimeout(function(){if(typeof window.openLockUI==='function')window.openLockUI();},80);
+      return;
+    }
     if(action==='help'){
       backToHub();
       if(typeof window.go==='function')window.go('faq');
@@ -10127,3 +10134,229 @@ html,body{background:#080f20!important}
 })();
 </script>
 
+
+
+<!-- XW corrective patch: My Account in-frame profile editor, settings subpages, and global lock -->
+<style id="xw-my-account-inframe-corrections-v4">
+#xw-my-account-panel .xw-ma-inline-slot [data-xw-ma-inline="profile"]{position:relative!important}
+#xw-my-account-panel .xw-ma-profile-popup{
+  position:absolute!important;inset:0!important;z-index:80!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  padding:14px!important;box-sizing:border-box!important;
+  background:rgba(2,8,20,.76)!important;backdrop-filter:blur(5px)!important;
+  border-radius:18px!important;
+}
+#xw-my-account-panel .xw-ma-profile-popup[hidden]{display:none!important}
+#xw-my-account-panel .xw-ma-profile-popup .action-card{
+  width:min(100%,340px)!important;max-width:340px!important;
+  margin:auto!important;border-radius:18px!important;
+  background:linear-gradient(145deg,#142b49,#0b1a32)!important;
+  border:1px solid rgba(75,150,235,.5)!important;
+  box-shadow:0 18px 48px rgba(0,0,0,.5)!important;
+}
+#xw-my-account-panel .xw-ma-profile-popup .edit-content-container{
+  width:min(100%,440px)!important;max-width:440px!important;
+  min-height:0!important;height:auto!important;max-height:calc(100% - 20px)!important;
+  margin:auto!important;padding:22px 18px!important;box-sizing:border-box!important;
+  overflow-y:auto!important;border-radius:20px!important;
+  background:linear-gradient(155deg,#142b49,#0b1a32)!important;
+  border:1px solid rgba(75,150,235,.48)!important;
+  box-shadow:0 18px 48px rgba(0,0,0,.52)!important;
+}
+#xw-my-account-panel .xw-ma-profile-popup .edit-nav{padding:0 0 18px!important;min-height:40px!important}
+#xw-my-account-panel .xw-ma-profile-popup .edit-body{padding:0!important}
+#xw-my-account-panel .xw-ma-profile-popup .custom-input-wrapper input{
+  width:100%!important;box-sizing:border-box!important;background:#0b1930!important;
+  color:#f2f7ff!important;border:1px solid rgba(100,155,215,.4)!important;border-radius:12px!important;
+}
+#xw-my-account-panel .xw-ma-profile-popup .continue-btn{
+  width:100%!important;margin-top:18px!important;border-radius:13px!important;
+}
+#xw-my-account-panel .xw-ma-settings-nested{display:none!important;width:100%!important}
+#xw-my-account-panel .xw-ma-settings-nested.is-active{display:block!important}
+#xw-my-account-panel .xw-ma-settings-nested .edit-content-container{
+  display:flex!important;position:relative!important;inset:auto!important;
+  width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;
+  max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+#xw-my-account-panel .xw-ma-settings-nested .edit-nav{padding:0 0 18px!important}
+#xw-my-account-panel .xw-ma-settings-nested .menu-box,
+#xw-my-account-panel .xw-ma-settings-nested .menu-item{
+  background:rgba(18,42,75,.72)!important;border-color:rgba(83,153,230,.28)!important;color:#edf5ff!important;
+}
+</style>
+<script id="xw-my-account-inframe-corrections-v4">
+(function(){
+  'use strict';
+  var panel=document.getElementById('xw-my-account-panel');
+  if(!panel)return;
+
+  function profileHost(){return panel.querySelector('.xw-ma-inline-slot [data-xw-ma-inline="profile"]');}
+  function saveOrigin(node){
+    if(!node||node.__xwPopupOrigin)return;
+    node.__xwPopupOrigin={parent:node.parentNode,next:node.nextSibling,style:node.getAttribute('style')};
+  }
+  function restoreOrigin(node){
+    if(!node||!node.__xwPopupOrigin)return;
+    var o=node.__xwPopupOrigin;
+    if(o.parent){
+      if(o.next&&o.next.parentNode===o.parent)o.parent.insertBefore(node,o.next);
+      else o.parent.appendChild(node);
+    }
+    if(o.style===null)node.removeAttribute('style');else node.setAttribute('style',o.style);
+    node.hidden=false;node.removeAttribute('hidden');
+    delete node.__xwPopupOrigin;
+    node.classList.remove('xw-ma-profile-popup');
+  }
+  function mountProfilePopup(id){
+    var host=profileHost(),node=document.getElementById(id);
+    if(!host||!node)return null;
+    saveOrigin(node);
+    if(node.parentNode!==host)host.appendChild(node);
+    node.classList.add('xw-ma-profile-popup');
+    node.style.display='none';
+    return node;
+  }
+  function showPopup(id){
+    var node=mountProfilePopup(id);
+    if(node){node.hidden=false;node.style.display='flex';}
+    return node;
+  }
+  function hidePopup(id,restore){
+    var node=document.getElementById(id);
+    if(!node)return;
+    node.style.display='none';
+    node.hidden=true;
+    if(restore)restoreOrigin(node);
+  }
+  function profileIsActive(){return !!profileHost();}
+
+  var oldShow=window.showActionMenu;
+  window.showActionMenu=function(ev){
+    if(ev&&ev.stopPropagation)ev.stopPropagation();
+    if(profileIsActive()){
+      var menu=showPopup('action-menu-modal');
+      if(menu)menu.hidden=false;
+      return;
+    }
+    if(typeof oldShow==='function')return oldShow.apply(this,arguments);
+    var m=document.getElementById('action-menu-modal');if(m)m.style.display='flex';
+  };
+  window.closeActionMenu=function(){
+    hidePopup('action-menu-modal',true);
+    var m=document.getElementById('action-menu-modal');if(m)m.style.display='none';
+  };
+  window.openEditView=function(){
+    if(!profileIsActive()){
+      var menu=document.getElementById('action-menu-modal');if(menu)menu.style.display='flex';
+      return;
+    }
+    var last=localStorage.getItem('KEY_TIME'),now=Date.now();
+    var err=document.getElementById('edit-error-msg');
+    if(last&&(now-parseInt(last,10))/(1000*3600*24)<7){
+      if(err){err.style.display='block';}
+      else{
+        var host=profileHost(),msg=document.createElement('div');
+        msg.className='xw-profile-edit-limit';msg.textContent='You can change your wallet name once every 7 days.';
+        msg.style.cssText='color:#ff8b96;font-size:12px;margin:12px 0;';
+        host.appendChild(msg);
+      }
+      window.closeActionMenu();return;
+    }
+    window.closeActionMenu();
+    var pop=showPopup('edit-name-panel');
+    if(!pop)return;
+    var input=document.getElementById('wallet-name-input');
+    if(input)input.value=localStorage.getItem('KEY_NAME')||'Wallet 1';
+    if(typeof window.updateCharCount==='function')window.updateCharCount();
+    var error=document.getElementById('edit-error-msg');if(error)error.style.display='none';
+  };
+  window.closeEditView=function(){
+    hidePopup('edit-name-panel',true);
+    var ep=document.getElementById('edit-name-panel');if(ep)ep.style.display='none';
+  };
+
+  // Keep Daily Check-in's 1–7 day tiles rendered on every entry, before any claim.
+  var oldOpenDaily=window.openDailyCheckin;
+  window.openDailyCheckin=function(){
+    if(typeof oldOpenDaily==='function')oldOpenDaily.apply(this,arguments);
+    else{
+      var state=typeof window.loadCheckinState==='function'?window.loadCheckinState():null;
+      if(state&&typeof window.renderCheckinDays==='function')window.renderCheckinDays(state);
+    }
+    var days=document.getElementById('checkin-days-container');
+    if(days&&days.children.length!==7&&typeof window.renderCheckinDays==='function'){
+      try{window.renderCheckinDays(window.loadCheckinState());}catch(e){}
+    }
+  };
+
+  // Security settings remain inside the same My Account content frame.
+  function settingsHost(){return panel.querySelector('.xw-ma-inline-slot [data-xw-ma-inline="security"]');}
+  function ensureSettingsNested(){
+    var host=settingsHost();if(!host||host.__xwNestedReady)return host;
+    host.__xwNestedReady=true;
+    var main=document.createElement('div');main.className='xw-ma-settings-main';
+    while(host.firstChild)main.appendChild(host.firstChild);
+    host.appendChild(main);
+    host.__xwSettingsMain=main;
+    [['language-panel','language'],['autolock-panel','autolock']].forEach(function(pair){
+      var outer=document.getElementById(pair[0]);
+      var content=outer&&outer.querySelector(':scope > .edit-content-container');
+      if(!content)return;
+      var wrap=document.createElement('div');wrap.className='xw-ma-settings-nested';wrap.setAttribute('data-xw-settings-page',pair[1]);
+      wrap.appendChild(content);host.appendChild(wrap);
+      outer.style.display='none';
+    });
+    return host;
+  }
+  function showSettingsNested(which){
+    var host=ensureSettingsNested();if(!host)return false;
+    var main=host.__xwSettingsMain;
+    if(main)main.style.display='none';
+    host.querySelectorAll('.xw-ma-settings-nested').forEach(function(n){
+      var active=n.getAttribute('data-xw-settings-page')===which;
+      n.classList.toggle('is-active',active);
+    });
+    panel.scrollTop=0;
+    return true;
+  }
+  function backToSettings(){
+    var host=settingsHost();if(!host)return;
+    host.querySelectorAll('.xw-ma-settings-nested').forEach(function(n){n.classList.remove('is-active');});
+    if(host.__xwSettingsMain)host.__xwSettingsMain.style.display='';
+    panel.scrollTop=0;
+  }
+  var oldOpenLanguage=window.openLanguagePanel;
+  window.openLanguagePanel=function(){
+    if(settingsHost())return showSettingsNested('language');
+    if(typeof oldOpenLanguage==='function')return oldOpenLanguage.apply(this,arguments);
+  };
+  var oldCloseLanguage=window.closeLanguagePanel;
+  window.closeLanguagePanel=function(){
+    if(settingsHost())return backToSettings();
+    if(typeof oldCloseLanguage==='function')return oldCloseLanguage.apply(this,arguments);
+  };
+  var oldOpenAuto=window.openAutoLock;
+  window.openAutoLock=function(){
+    if(settingsHost())return showSettingsNested('autolock');
+    if(typeof oldOpenAuto==='function')return oldOpenAuto.apply(this,arguments);
+  };
+  var oldCloseAuto=window.closeAutoLock;
+  window.closeAutoLock=function(){
+    if(settingsHost())return backToSettings();
+    if(typeof oldCloseAuto==='function')return oldCloseAuto.apply(this,arguments);
+  };
+
+  // The Lock item is a wallet-wide lock, never an inline Lock subpage.
+  var oldAction=window.xwMyAccountAction;
+  window.xwMyAccountAction=function(action){
+    if(action==='lock'){
+      try{if(typeof window.closeMyAccount==='function')window.closeMyAccount();}catch(e){}
+      setTimeout(function(){if(typeof window.openLockUI==='function')window.openLockUI();},80);
+      return;
+    }
+    if(typeof oldAction==='function')return oldAction.apply(this,arguments);
+  };
+})();
+</script>
