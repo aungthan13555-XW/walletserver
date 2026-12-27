@@ -3516,10 +3516,10 @@ new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&
  <div class="xw-promo-window">
   <div class="xw-promo-head"><h2 id="xw-promo-title">X-WALLET Promotions</h2><button class="xw-promo-close" type="button" onclick="xwClosePromotions()">✕ Close</button></div>
   <div id="xw-promo-index" class="xw-promo-grid">
-   <article class="xw-promo-card"><img src="/assets/promotions/vip-levels.png" alt="VIP Levels"><div class="xw-promo-card-body"><h3>VIP Levels & Rewards</h3><p>Unlock higher VIP levels with qualifying cumulative approved deposits and milestone rewards.</p><button class="xw-promo-open" onclick="xwOpenPromoDetail('vip')">View VIP Activity →</button></div></article>
-   <article class="xw-promo-card"><img src="/assets/promotions/referral-promo.png" alt="Invite Friends"><div class="xw-promo-card-body"><h3>Invite Friends</h3><p>Share your personal invitation link and earn eligible referral commissions.</p><button class="xw-promo-open" onclick="xwOpenPromoDetail('referral')">View Referral Activity →</button></div></article>
-   <article class="xw-promo-card"><img src="/assets/promotions/daily-checkin.png" alt="Daily Check-in Rewards"><div class="xw-promo-card-body"><h3>Daily Check-in</h3><p>Complete daily check-ins and collect the scheduled rewards.</p><button class="xw-promo-open" onclick="xwOpenPromoDetail('checkin')">View Check-in Activity →</button></div></article>
-   <article class="xw-promo-card"><img src="/assets/promotions/lucky-roulette.png" alt="Lucky Roulette"><div class="xw-promo-card-body"><h3>Lucky Roulette</h3><p>Complete seven consecutive daily check-ins to unlock a roulette opportunity.</p><button class="xw-promo-open" onclick="xwOpenPromoDetail('roulette')">View Roulette Activity →</button></div></article>
+   <article class="xw-promo-card"><img src="/assets/promotions/vip-levels.png" alt="VIP Levels"><div class="xw-promo-card-body"><h3>VIP Levels & Rewards</h3><p>Unlock higher VIP levels with qualifying cumulative approved deposits and milestone rewards.</p><button class="xw-promo-open" onclick="xwRunParentAction('vip')">View VIP Activity →</button></div></article>
+   <article class="xw-promo-card"><img src="/assets/promotions/referral-promo.png" alt="Invite Friends"><div class="xw-promo-card-body"><h3>Invite Friends</h3><p>Share your personal invitation link and earn eligible referral commissions.</p><button class="xw-promo-open" onclick="xwRunParentAction('invite')">View Referral Activity →</button></div></article>
+   <article class="xw-promo-card"><img src="/assets/promotions/daily-checkin.png" alt="Daily Check-in Rewards"><div class="xw-promo-card-body"><h3>Daily Check-in</h3><p>Complete daily check-ins and collect the scheduled rewards.</p><button class="xw-promo-open" onclick="xwRunParentAction('checkin')">View Check-in Activity →</button></div></article>
+   <article class="xw-promo-card"><img src="/assets/promotions/lucky-roulette.png" alt="Lucky Roulette"><div class="xw-promo-card-body"><h3>Lucky Roulette</h3><p>Complete seven consecutive daily check-ins to unlock a roulette opportunity.</p><button class="xw-promo-open" onclick="xwRunParentAction('roulette')">View Roulette Activity →</button></div></article>
    <article class="xw-promo-card"><img src="/assets/promotions/special-events.png" alt="Special Events"><div class="xw-promo-card-body"><h3>Special Events</h3><p>Discover flash promotions, seasonal bonuses and exclusive campaigns.</p><button class="xw-promo-open" onclick="xwOpenPromoDetail('events')">View Special Events →</button></div></article>
   </div>
   <section class="xw-promo-detail" id="xw-promo-vip"><button class="xw-promo-back" onclick="xwBackToPromotions()">← Back to Promotions</button><img src="/assets/promotions/vip-bonus-rewards.png" alt="X-WALLET VIP Bonus Rewards"><div class="xw-promo-copy"><h3>X-WALLET VIP LEVELS & REWARDS</h3><p><b>Unlock More Privileges. Enjoy Greater Benefits.</b></p><p>VIP status is determined by qualifying cumulative approved deposits. Your current VIP level is shown in your wallet profile and is synchronized with the VIP account status.</p><p id="xw-vip-current-level"><b>Current VIP Level:</b> Checking account status…</p><div class="xw-vip-grid" id="xw-vip-level-grid"></div><div class="xw-promo-table-wrap"><table class="xw-promo-table"><thead><tr><th>VIP Level</th><th>Cumulative Approved Deposits</th><th>Upgrade Reward</th><th>Rebate</th></tr></thead><tbody id="xw-vip-table-body"></tbody></table></div><p>Rewards are subject to approved deposit verification and the official promotion terms.</p><div class="xw-promo-actions"><button onclick="xwRunParentAction('vip')">Open VIP Upgrade</button></div></div></section>
@@ -3539,7 +3539,26 @@ function xwOpenPromotions(){var o=document.getElementById('xw-promotion-overlay'
 function xwClosePromotions(){var o=document.getElementById('xw-promotion-overlay');if(o)o.classList.remove('open');document.body.style.overflow='';}
 function xwBackToPromotions(){document.getElementById('xw-promo-index').style.display='grid';document.querySelectorAll('.xw-promo-detail').forEach(function(e){e.classList.remove('active')});document.getElementById('xw-promo-title').textContent='X-WALLET Promotions';}
 function xwOpenPromoDetail(key){document.getElementById('xw-promo-index').style.display='none';document.querySelectorAll('.xw-promo-detail').forEach(function(e){e.classList.remove('active')});var p=document.getElementById('xw-promo-'+key);if(p)p.classList.add('active');var titles={vip:'VIP Levels & Rewards',referral:'Invite Friends',checkin:'Daily Check-in Rewards',roulette:'Lucky Roulette',events:'Special Events'};document.getElementById('xw-promo-title').textContent=titles[key]||'Promotion Details';if(key==='vip'){try{var badge=window.parent.document.getElementById('vip-badge-text');var level=badge?badge.textContent.trim():'VIP status unavailable';var el=document.getElementById('xw-vip-current-level');if(el)el.innerHTML='<b>Current VIP Level:</b> '+level;}catch(e){}}}
-function xwRunParentAction(action){try{var w=window.parent;if(action==='vip'&&typeof w.openVIPUpgrade==='function'){w.openVIPUpgrade();return;}if(action==='checkin'&&typeof w.openDailyCheckin==='function'){w.openDailyCheckin();return;}if(action==='referral'&&typeof w.openReferralRewards==='function'){w.openReferralRewards();return;}if(action==='invite'){if(typeof w.openReferralRewards==='function')w.openReferralRewards();if(typeof w.navigateToInviteFriends==='function')w.navigateToInviteFriends();else{var p=w.document.getElementById('invite-friends-panel');if(p)p.style.display='flex';}return;}if(action==='roulette'){var b=w.document.getElementById('lrEntryBtn');if(b)b.click();else{var o=w.document.getElementById('lr-overlay');if(o)o.classList.add('show');}return;}}catch(e){console.error('X-WALLET promotion action failed',e);}}
+function xwRunParentAction(action){
+  try{
+    var w=window.parent;
+    var routeMap={vip:'vip',invite:'invite',checkin:'checkin',roulette:'roulette'};
+    var route=routeMap[action];
+    if(route){
+      if(typeof w.openMyAccount==='function')w.openMyAccount();
+      setTimeout(function(){
+        try{
+          if(typeof w.xwMyAccountAction==='function')w.xwMyAccountAction(route);
+          else if(route==='vip'&&typeof w.openVIPUpgrade==='function')w.openVIPUpgrade();
+          else if(route==='checkin'&&typeof w.openDailyCheckin==='function')w.openDailyCheckin();
+          else if(route==='invite'&&typeof w.openInviteFriends==='function')w.openInviteFriends();
+          else if(route==='roulette'){var b=w.document.getElementById('lrEntryBtn');if(b)b.click();}
+        }catch(e){console.error('X-WALLET My Account promotion route failed',e);}
+      },100);
+      return;
+    }
+  }catch(e){console.error('X-WALLET promotion action failed',e);}
+}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromotions()});
 </script>
 

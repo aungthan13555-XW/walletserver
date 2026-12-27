@@ -7168,7 +7168,7 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
       return;
     }
     var key=action==='checkin'?'checkin':action==='roulette'?'roulette':action;
-    if(key==='profile'||key==='vip'||key==='rewards'||key==='notifications'||key==='security'||key==='lock'||key==='checkin'||key==='roulette'){
+    if(key==='profile'||key==='vip'||key==='invite'||key==='rewards'||key==='notifications'||key==='security'||key==='lock'||key==='checkin'||key==='roulette'){
       if(!enterRoute(key))console.error('My Account page content not found:',key);
     }
   };
@@ -10614,65 +10614,208 @@ html,body{background:#080f20!important}
 </script>
 
 
-<style id="xw-android-roulette-center-only">
-/* Android only: keep the complete roulette surface centered inside the device viewport. */
-html.xw-android #lr-overlay{
-  position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
-  min-height:100dvh!important;max-height:100dvh!important;box-sizing:border-box!important;
-  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;
-  padding:0!important;margin:0!important;
-}
-html.xw-android #lr-overlay.show{display:block!important}
-html.xw-android #lr-overlay .lr-overlay-body{
-  display:flex!important;position:relative!important;inset:auto!important;
-  width:100%!important;min-width:0!important;height:100dvh!important;min-height:100dvh!important;
-  max-height:none!important;box-sizing:border-box!important;
-  align-items:center!important;justify-content:center!important;
-  padding:58px 10px 20px!important;margin:0!important;overflow:visible!important;
-}
-html.xw-android #lr-overlay .lr-wheel-container{
-  width:800px!important;height:1120px!important;max-width:none!important;
-  zoom:.42!important;transform:none!important;transform-origin:center center!important;
-  margin:0 auto!important;flex:0 0 auto!important;position:relative!important;
-}
-html.xw-android #lr-overlay .lr-overlay-close{
-  position:fixed!important;top:max(10px,env(safe-area-inset-top))!important;
-  right:max(10px,env(safe-area-inset-right))!important;left:auto!important;
-  z-index:2147483647!important;
-}
-@media(max-width:380px){
-  html.xw-android #lr-overlay .lr-wheel-container{zoom:.38!important}
-}
-@media(min-height:900px) and (min-width:600px){
-  html.xw-android #lr-overlay .lr-wheel-container{zoom:.48!important}
-}
-/* Keep the support dialog visually consistent with X-WALLET navy panels. */
-#xw-contact-change-support-modal{color:#eef6ff}
-#xw-contact-change-support-modal button:focus-visible,
-#xw-contact-change-support-modal a:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
-</style>
-<script id="xw-android-roulette-and-contact-refresh">
-(function(){
-  try{
-    var ua=navigator.userAgent||'';
-    if(/Android/i.test(ua)){
-      document.documentElement.classList.add('xw-android');
-      if(document.body)document.body.classList.add('xw-android');
-      else document.addEventListener('DOMContentLoaded',function(){document.body&&document.body.classList.add('xw-android');},{once:true});
-    }
-  }catch(e){}
-  // Refit only Android roulette after it becomes visible; leave iOS sizing untouched.
-  function refitAndroidRoulette(){
-    if(!document.documentElement.classList.contains('xw-android'))return;
-    var overlay=document.getElementById('lr-overlay');
-    if(!overlay||!overlay.classList.contains('show'))return;
-    var wheel=document.getElementById('lr-wheelContainer');
-    if(wheel){wheel.style.setProperty('zoom',window.innerWidth<=380?'.38':'.42','important');wheel.style.setProperty('margin-top','0','important');wheel.style.setProperty('margin-left','auto','important');wheel.style.setProperty('margin-right','auto','important');}
+
+
+<style id="xw-v109-unified-mobile-checkin-roulette">
+/* Shared mobile layout for iPhone and Android. Keep one responsive rule set. */
+@media (max-width: 850px) {
+  #daily-checkin-panel {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    box-sizing: border-box !important;
+    display: none;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    padding: calc(12px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom)) !important;
   }
-  var roulette=document.getElementById('lr-overlay');
-  if(roulette&&window.MutationObserver)new MutationObserver(refitAndroidRoulette).observe(roulette,{attributes:true,attributeFilter:['class','style']});
-  window.addEventListener('resize',refitAndroidRoulette);
-  window.addEventListener('orientationchange',function(){setTimeout(refitAndroidRoulette,180);});
-  document.addEventListener('DOMContentLoaded',refitAndroidRoulette);
+  #daily-checkin-panel .checkin-nav {
+    width: min(100%, 440px) !important;
+    max-width: 440px !important;
+    flex: 0 0 auto !important;
+    min-height: 58px !important;
+    padding: 10px 18px 18px !important;
+    gap: 12px !important;
+    box-sizing: border-box !important;
+  }
+  #daily-checkin-panel .checkin-body {
+    display: block !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 440px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0 16px 24px !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+  #daily-checkin-panel .checkin-title {
+    margin: 8px 0 10px !important;
+    line-height: 1.3 !important;
+  }
+  #daily-checkin-panel .checkin-subtitle {
+    margin: 0 0 20px !important;
+    line-height: 1.5 !important;
+  }
+  #daily-checkin-panel .checkin-days-row {
+    display: flex !important;
+    width: 100% !important;
+    gap: 6px !important;
+    margin: 0 0 10px !important;
+  }
+  #daily-checkin-panel .checkin-day-box {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding: 13px 2px !important;
+    border-radius: 13px !important;
+  }
+  #daily-checkin-panel .checkin-day-box .day-num {
+    font-size: clamp(17px, 5vw, 22px) !important;
+  }
+  #daily-checkin-panel .checkin-day-box .day-reward {
+    font-size: clamp(9px, 2.8vw, 11px) !important;
+  }
+  #daily-checkin-panel .checkin-hint {
+    margin: 18px 0 10px !important;
+    line-height: 1.5 !important;
+  }
+  #daily-checkin-panel .checkin-total-row {
+    margin: 6px 0 20px !important;
+  }
+  #daily-checkin-panel .checkin-btn {
+    min-height: 54px !important;
+    margin-bottom: 10px !important;
+  }
+  #daily-checkin-panel .checkin-history-container {
+    margin: 18px 0 8px !important;
+    padding: 0 2px !important;
+  }
+
+  /* My Account inline view: let the entire check-in page flow and scroll naturally. */
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel,
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel.xw-ma-inline-node {
+    display: flex !important;
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 0 18px !important;
+    overflow: visible !important;
+    align-items: center !important;
+    flex-direction: column !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel .checkin-nav {
+    width: 100% !important;
+    max-width: 440px !important;
+    padding: 8px 8px 16px !important;
+  }
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel .checkin-body {
+    width: 100% !important;
+    max-width: 440px !important;
+    padding: 0 4px 20px !important;
+  }
+}
+@media (max-width: 850px) {
+  #lr-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+  }
+  #lr-overlay .lr-overlay-body {
+    display: flex !important;
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 100dvh !important;
+    height: auto !important;
+    max-height: none !important;
+    box-sizing: border-box !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    padding: calc(58px + env(safe-area-inset-top)) 8px calc(24px + env(safe-area-inset-bottom)) !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+  #lr-overlay .lr-wheel-container {
+    width: 800px !important;
+    height: 1120px !important;
+    max-width: none !important;
+    flex: 0 0 auto !important;
+    transform: none !important;
+    transform-origin: top center !important;
+    margin: 0 auto !important;
+  }
+  #lr-overlay .lr-overlay-close {
+    position: fixed !important;
+    top: max(10px, env(safe-area-inset-top)) !important;
+    right: max(10px, env(safe-area-inset-right)) !important;
+    left: auto !important;
+    z-index: 2147483647 !important;
+  }
+  /* Same wheel scale calculation on every mobile browser, regardless of OS. */
+  #xw-my-account-panel .xw-ma-inline-slot .lr-overlay-body {
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 12px 0 22px !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+  }
+  #xw-my-account-panel .xw-ma-inline-slot .lr-wheel-container {
+    margin: 0 auto !important;
+  }
+}
+</style>
+<script id="xw-v109-unified-mobile-wheel-fit">
+(function(){
+  'use strict';
+  function fitMobileWheel(){
+    if(window.innerWidth > 850) return;
+    var wheel=document.getElementById('lr-wheelContainer');
+    if(!wheel) return;
+    var width=Math.max(280,window.innerWidth||360);
+    var height=Math.max(480,window.innerHeight||700);
+    var scale=Math.min(0.50,(width-28)/800,(height-210)/1120);
+    scale=Math.max(0.30,scale);
+    wheel.style.setProperty('zoom',String(scale),'important');
+    wheel.style.setProperty('margin-left','auto','important');
+    wheel.style.setProperty('margin-right','auto','important');
+    wheel.style.setProperty('margin-top','0px','important');
+  }
+  function scheduleFit(){requestAnimationFrame(fitMobileWheel);}
+  window.addEventListener('resize',scheduleFit,{passive:true});
+  window.addEventListener('orientationchange',function(){setTimeout(scheduleFit,180);});
+  document.addEventListener('DOMContentLoaded',scheduleFit);
+  var overlay=document.getElementById('lr-overlay');
+  if(overlay&&window.MutationObserver){
+    new MutationObserver(function(){if(overlay.classList.contains('show'))scheduleFit();})
+      .observe(overlay,{attributes:true,attributeFilter:['class','style']});
+  }
+  scheduleFit();
 })();
 </script>
