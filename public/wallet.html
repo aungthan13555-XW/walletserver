@@ -10987,7 +10987,7 @@ html,body{background:#080f20!important}
   <h2>Verify Email Address</h2><p>Confirm your wallet password, then verify the email code. The verified email will be synchronized to your account and admin profile.</p>
   <input id="xw-email-bind-address" type="email" autocomplete="email" placeholder="Email address">
   <input id="xw-email-bind-password" type="password" autocomplete="current-password" placeholder="Wallet login password">
-  <div class="xw-auth-actions"><button type="button" onclick="xwCloseAuthModal('xw-email-bind-modal')">Cancel</button><button type="button" class="primary" onclick="xwRequestEmailBindCode()">Send Code</button></div>
+  <div class="xw-auth-actions"><button type="button" onclick="xwCloseAuthModal('xw-email-bind-modal')">Cancel</button><button id="xw-email-bind-send" type="button" class="primary" onclick="xwRequestEmailBindCode()">Send Code</button></div>
   <input id="xw-email-bind-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit verification code">
   <button type="button" class="xw-auth-primary" style="width:100%" onclick="xwVerifyEmailBindCode()">Verify & Bind Email</button>
   <div id="xw-email-bind-error" class="xw-auth-error"></div>
@@ -11025,7 +11025,37 @@ html,body{background:#080f20!important}
  function closeError(id){var el=document.getElementById(id);if(el){el.textContent='';el.style.display='none';}}
  window.xwCloseAuthModal=function(id){var el=document.getElementById(id);if(el){el.style.display='none';el.setAttribute('aria-hidden','true');}};
  function open(id){var el=document.getElementById(id);if(el){el.style.display='flex';el.setAttribute('aria-hidden','false');}}
- async function api(url,body){var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});var j=await r.json().catch(function(){return {}});if(!r.ok||!j.ok)throw new Error(j.error||j.message||'Request failed');return j;}
+ async function api(url,body){
+  var controller=window.AbortController?new AbortController():null;
+  var timer=controller?setTimeout(function(){controller.abort();},25000):null;
+  try{
+   var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(body||{}),cache:'no-store',signal:controller?controller.signal:undefined});
+   var raw=await r.text(),j={};try{j=raw?JSON.parse(raw):{};}catch(_){j={error:'Backend returned an invalid response. Check the backend deployment and API route.'};}
+   if(!r.ok||!j.ok){var message=j.error||j.message||('Request failed (HTTP '+r.status+').');
+    var friendly={
+     'email-not-linked-to-wallet':'This email is not linked to an X-WALLET account.',
+     'email-not-verified-bind-again':'This email has not been verified for this wallet. Bind and verify it first.',
+     'email-service-not-configured':'Email service is not configured on the backend. Check RESEND_API_KEY and EMAIL_FROM.',
+     'email-send-failed':'Resend rejected the email. Check that EMAIL_FROM uses a verified domain in Resend.',
+     'please-wait-before-resending':'Please wait 60 seconds before requesting another code.',
+     'wallet-password-incorrect':'The wallet login password is incorrect.',
+     'invalid-email-address':'Please enter a valid email address.',
+     'email-already-linked':'This email is already linked to another wallet.'
+    };throw new Error(friendly[message]||message);
+   }
+   return j;
+  }catch(e){if(e&&e.name==='AbortError')throw new Error('The request timed out. Please check the backend service and try again.');throw e;}
+  finally{if(timer)clearTimeout(timer);}
+ }
+ function setEmailStatus(id,msg,ok){var el=document.getElementById(id);if(!el)return;el.textContent=msg||'';el.style.display=msg?'block':'none';el.style.color=ok?'#69dfb0':'#ff9ca5';}
+ async function requestEmailCode(buttonId,errorId,url,payload,successText){
+  var button=document.getElementById(buttonId);if(button&&button.disabled)return;
+  setEmailStatus(errorId,'',false);
+  if(button){button.disabled=true;button.dataset.originalText=button.textContent;button.textContent='Sending…';button.style.opacity='.72';}
+  try{await api(url,payload);setEmailStatus(errorId,successText,true);}
+  catch(e){setEmailStatus(errorId,e.message||'Unable to send the verification code. Please try again.',false);}
+  finally{if(button){button.disabled=false;button.textContent=button.dataset.originalText||'Send Code';button.style.opacity='1';}}
+ }
  function enterWallet(result,method){
   var accountUid=String(result.uid||'').trim();if(!accountUid)throw new Error('Account ID was not returned.');
   ['wallet_uid','nexbit_uid','userid'].forEach(function(k){localStorage.setItem(k,accountUid);});
@@ -11039,9 +11069,9 @@ html,body{background:#080f20!important}
  window.xwOpenEmailLogin=function(){closeError('xw-email-login-error');open('xw-email-login-modal');};
  window.xwOpenMoreLoginOptions=function(){open('xw-more-login-modal');};
  window.xwRequestEmailLoginCode=async function(){
-  closeError('xw-email-login-error');var email=document.getElementById('xw-email-login-address').value.trim();
-  try{await api('/api/auth/email/request',{email});showError('xw-email-login-error','A verification code has been sent. Check your inbox and spam folder.');}
-  catch(e){showError('xw-email-login-error',e.message);}
+  var email=document.getElementById('xw-email-login-address').value.trim();
+  if(!email){setEmailStatus('xw-email-login-error','Please enter your email address.',false);return;}
+  await requestEmailCode('xw-email-login-send','xw-email-login-error','/api/auth/email/request',{email},'Verification code sent. Check your inbox and spam folder.');
  };
  window.xwVerifyEmailLoginCode=async function(){
   closeError('xw-email-login-error');var email=document.getElementById('xw-email-login-address').value.trim(),code=document.getElementById('xw-email-login-code').value.trim();
@@ -11053,9 +11083,12 @@ html,body{background:#080f20!important}
   closeError('xw-email-bind-error');open('xw-email-bind-modal');
  };
  window.xwRequestEmailBindCode=async function(){
-  closeError('xw-email-bind-error');
-  try{await api('/api/user/email-bind/request',{uid:uid(),email:document.getElementById('xw-email-bind-address').value.trim(),password:document.getElementById('xw-email-bind-password').value});showError('xw-email-bind-error','Verification code sent. Please check your email.');}
-  catch(e){showError('xw-email-bind-error',e.message);}
+  var email=document.getElementById('xw-email-bind-address').value.trim();
+  var password=document.getElementById('xw-email-bind-password').value;
+  if(!uid()){setEmailStatus('xw-email-bind-error','Please log in to your wallet first.',false);return;}
+  if(!email){setEmailStatus('xw-email-bind-error','Please enter your email address.',false);return;}
+  if(!password){setEmailStatus('xw-email-bind-error','Please enter your wallet login password.',false);return;}
+  await requestEmailCode('xw-email-bind-send','xw-email-bind-error','/api/user/email-bind/request',{uid:uid(),email:email,password:password},'Verification code sent. Please check your inbox and spam folder.');
  };
  window.xwVerifyEmailBindCode=async function(){
   closeError('xw-email-bind-error');
@@ -11102,3 +11135,59 @@ html,body{background:#080f20!important}
  };
 })();
 </script>
+
+<style id="xw-auth-splash-layout-final">
+/* Keep the original two wallet actions together; place alternative sign-in below them. */
+#splash-buttons[style*="display: flex"],#splash-buttons[style*="display:flex"]{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ align-items:stretch!important;justify-content:center!important;gap:10px!important;
+ width:min(92vw,440px)!important;max-width:92vw!important;margin:0!important;
+ left:50%!important;right:auto!important;top:auto!important;bottom:13.5%!important;
+ transform:translateX(-50%)!important;box-sizing:border-box!important;
+}
+#splash-buttons #btn-create-wallet,#splash-buttons #btn-login-wallet{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;min-width:0!important;height:48px!important;min-height:48px!important;
+ padding:0 7px!important;box-sizing:border-box!important;white-space:nowrap!important;
+ border-radius:12px!important;font-size:clamp(12px,3.2vw,14px)!important;font-weight:800!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 5px 16px rgba(0,0,0,.18)!important;
+}
+#splash-buttons #btn-create-wallet{
+ color:#f4f9ff!important;background:linear-gradient(135deg,#1768ad 0%,#2387cf 100%)!important;
+ border:1px solid rgba(93,183,245,.7)!important;
+}
+#splash-buttons #btn-login-wallet{
+ color:#c7e6ff!important;background:linear-gradient(145deg,#122b49 0%,#0a1930 100%)!important;
+ border:1px solid rgba(65,151,226,.72)!important;
+}
+#splash-buttons .xw-splash-or{grid-column:1/-1!important;width:100%!important;margin:2px 0 0!important;gap:12px!important;color:#8996a8!important;font-size:12px!important}
+#splash-buttons .xw-splash-or span{height:1px!important;background:rgba(148,163,184,.28)!important}
+#splash-buttons .xw-splash-or b{color:#8996a8!important;font-weight:600!important}
+#splash-buttons .xw-splash-alt{
+ grid-column:1/-1!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ align-items:stretch!important;justify-content:center!important;gap:8px!important;width:100%!important;
+}
+#splash-buttons .xw-splash-alt button{
+ display:flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+ width:100%!important;min-width:0!important;min-height:48px!important;height:48px!important;
+ padding:0 4px!important;box-sizing:border-box!important;white-space:nowrap!important;overflow:hidden!important;
+ border:1px solid rgba(65,151,226,.58)!important;border-radius:12px!important;
+ background:linear-gradient(145deg,rgba(20,51,88,.96),rgba(9,24,48,.98))!important;
+ color:#eaf4ff!important;font-size:clamp(10px,2.9vw,13px)!important;font-weight:750!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+#splash-buttons .xw-splash-alt button span{min-width:0!important;overflow:hidden!important;text-overflow:clip!important;white-space:nowrap!important}
+#splash-buttons .xw-splash-alt svg{width:17px!important;height:17px!important;flex:0 0 17px!important}
+#splash-buttons .xw-splash-alt button:nth-child(2){gap:4px!important}
+#splash-buttons .xw-splash-alt button:nth-child(2) span{letter-spacing:-.25px!important}
+#splash-buttons .xw-splash-alt .xw-more-dots{flex:0 0 auto!important;letter-spacing:0!important}
+@media(max-width:360px){
+ #splash-buttons[style*="display: flex"],#splash-buttons[style*="display:flex"]{width:94vw!important;gap:8px!important}
+ #splash-buttons #btn-create-wallet,#splash-buttons #btn-login-wallet{font-size:11px!important}
+ #splash-buttons .xw-splash-alt{gap:5px!important}
+ #splash-buttons .xw-splash-alt button{font-size:10px!important;padding:0 2px!important}
+ #splash-buttons .xw-splash-alt svg{width:15px!important;height:15px!important;flex-basis:15px!important}
+}
+.xw-auth-error{min-height:0!important}
+.xw-auth-actions button:disabled{cursor:wait!important;filter:saturate(.75)!important}
+</style>
