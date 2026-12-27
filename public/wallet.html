@@ -9940,3 +9940,190 @@ html,body{background:#080f20!important}
  #xw-my-account-panel{padding-top:calc(12px + env(safe-area-inset-top))!important}
 }
 </style>
+
+<style id="xw-my-account-final-visual-repair-v3">
+/* Brand marks: use the same compact mark as the main X-WALLET header. */
+#xw-my-account-panel .xw-ma-hero{position:relative!important;}
+#xw-my-account-panel .xw-ma-hero .xw-ma-logo{
+  position:absolute!important;right:18px!important;top:50%!important;bottom:auto!important;
+  transform:translateY(-50%)!important;width:34px!important;height:34px!important;
+  min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important;
+  display:grid!important;place-items:center!important;overflow:hidden!important;
+  border-radius:10px!important;border:1px solid rgba(83,173,255,.32)!important;
+  background:#080f20!important;box-shadow:none!important;filter:none!important;
+}
+#xw-my-account-panel .xw-ma-hero .xw-ma-logo img,
+#xw-my-account-panel .xw-ma-footer .xw-ma-footer-mark img{
+  display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;
+  border-radius:inherit!important;border:0!important;background:transparent!important;box-shadow:none!important;
+}
+#xw-my-account-panel .xw-ma-footer{display:flex!important;align-items:center!important;justify-content:center!important;gap:9px!important;flex-wrap:wrap!important}
+#xw-my-account-panel .xw-ma-footer .xw-ma-footer-mark{
+  display:inline-grid!important;place-items:center!important;width:34px!important;height:34px!important;
+  min-width:34px!important;min-height:34px!important;overflow:hidden!important;border-radius:10px!important;
+  border:1px solid rgba(83,173,255,.32)!important;background:#080f20!important;box-shadow:none!important;
+}
+#xw-my-account-panel .xw-ma-footer img{width:34px!important;height:34px!important;object-fit:cover!important}
+#xw-my-account-panel .xw-ma-footer strong{display:inline-block!important;vertical-align:middle!important}
+#xw-my-account-panel .xw-ma-footer small{flex-basis:100%!important;text-align:center!important}
+
+/* Desktop account controls: compact avatar, one horizontal center line, no overlap. */
+#custom-header-user{
+  top:10px!important;right:18px!important;left:auto!important;transform:none!important;
+  width:auto!important;max-width:none!important;height:40px!important;min-height:40px!important;
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;
+}
+#custom-header-user .header-trigger{
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;
+  flex-wrap:nowrap!important;gap:8px!important;width:auto!important;height:40px!important;min-height:40px!important;
+}
+#custom-header-user #header-avatar-img{
+  display:block!important;width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;
+  flex:0 0 30px!important;align-self:center!important;object-fit:cover!important;border-radius:50%!important;margin:0!important;
+}
+#custom-header-user #header-nickname-text,#custom-header-user .header-arrow,
+#custom-header-user #xw-qr-login-trigger,#custom-header-user .vip-badge{
+  display:inline-flex!important;align-items:center!important;align-self:center!important;
+  flex:0 0 auto!important;white-space:nowrap!important;line-height:1!important;margin:0!important;
+}
+#custom-header-user #header-nickname-text{font-size:13px!important;max-width:100px!important;overflow:hidden!important;text-overflow:ellipsis!important}
+#custom-header-user .vip-badge{min-height:30px!important;height:30px!important;padding:0!important;font-size:12px!important}
+#custom-header-user .vip-crown-icon{width:16px!important;height:16px!important;flex:0 0 16px!important}
+#xw-app-topbar .xw-desktop-links{padding-right:265px!important;box-sizing:border-box!important}
+@media(max-width:850px){
+  /* Mobile: only QR and VIP remain in the top-right header; avatar/name are in My Account. */
+  #custom-header-user{top:calc(env(safe-area-inset-top) + 8px)!important;right:10px!important;height:32px!important;min-height:32px!important;max-width:none!important}
+  #custom-header-user .header-trigger{height:32px!important;min-height:32px!important;gap:8px!important}
+  #custom-header-user #header-avatar-img,#custom-header-user #header-nickname-text,
+  #custom-header-user .header-arrow{display:none!important}
+  #custom-header-user #xw-qr-login-trigger{display:inline-flex!important;width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;padding:3px!important}
+  #custom-header-user .vip-badge{display:inline-flex!important;height:28px!important;min-height:28px!important;font-size:11px!important}
+  #xw-app-topbar .xw-desktop-links{padding-right:0!important}
+}
+
+/* VIP content must retain the same card/list composition after it is moved into My Account. */
+#xw-my-account-panel .xw-ma-inline-slot > .vip-upgrade-main-box{
+  display:flex!important;position:relative!important;flex-direction:column!important;box-sizing:border-box!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;max-height:none!important;height:auto!important;
+  margin:0!important;padding:18px!important;overflow:visible!important;border-radius:20px!important;
+  border:1px solid rgba(70,145,225,.36)!important;
+  background:linear-gradient(155deg,#122b4a 0%,#0b1a32 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-close-icon{display:none!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-title{
+  display:flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;
+  text-align:center!important;font-size:17px!important;font-weight:800!important;line-height:1.35!important;
+  color:#f2f7ff!important;margin:0 0 14px!important;padding:0!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-title-crown{width:22px!important;height:22px!important;max-width:22px!important;max-height:22px!important;flex:0 0 22px!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-stats{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;
+  margin:0 0 14px!important;padding:12px!important;border-radius:15px!important;
+  background:rgba(5,17,36,.72)!important;border:1px solid rgba(74,143,220,.3)!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-stat-item{
+  display:flex!important;flex-direction:column!important;gap:5px!important;min-width:0!important;
+  padding:9px!important;border-radius:11px!important;background:rgba(23,49,81,.72)!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-stat-lbl{font-size:11px!important;color:#9db5d5!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-stat-val{font-size:17px!important;font-weight:800!important;color:#f4f8ff!important;overflow-wrap:anywhere!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-list{
+  display:flex!important;flex-direction:column!important;gap:9px!important;width:100%!important;max-height:none!important;
+  min-height:0!important;overflow:visible!important;padding:0!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-row{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;
+  width:100%!important;box-sizing:border-box!important;margin:0!important;padding:12px!important;
+  border-radius:14px!important;background:linear-gradient(145deg,#183554,#102744)!important;
+  border:1px solid rgba(75,145,225,.3)!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-info{display:flex!important;flex:1 1 auto!important;min-width:0!important;flex-direction:column!important;gap:4px!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-tier-lbl{font-size:13px!important;font-weight:800!important;color:#f2f7ff!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-dep{font-size:11px!important;color:#a9c0df!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-reward{font-size:11px!important;color:#32d9a0!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-tier-badge{width:42px!important;height:42px!important;min-width:42px!important;flex:0 0 42px!important;font-size:10px!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-claim-btn{min-width:76px!important;max-width:100px!important;padding:8px 10px!important;border-radius:10px!important;font-size:11px!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-msg{margin-top:10px!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-footer{margin-top:12px!important}
+
+/* The wallet-name edit view is rendered inside the Profile page, not as a modal. */
+#xw-my-account-panel .xw-profile-inline-edit{display:block!important;margin:16px 0 0!important;padding:16px!important;
+  border:1px solid rgba(74,145,220,.34)!important;border-radius:16px!important;
+  background:linear-gradient(145deg,#102744,#0b1b34)!important;box-sizing:border-box!important}
+#xw-my-account-panel .xw-profile-inline-edit .edit-content-container{
+  display:flex!important;position:relative!important;inset:auto!important;transform:none!important;
+  width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:visible!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;flex-direction:column!important;
+}
+#xw-my-account-panel .xw-profile-inline-edit .edit-nav{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:0 0 14px!important}
+#xw-my-account-panel .xw-profile-inline-edit .edit-body{display:block!important;padding:0!important}
+#xw-my-account-panel .xw-profile-inline-edit .custom-input-wrapper input{width:100%!important;box-sizing:border-box!important}
+#xw-my-account-panel .xw-profile-inline-edit .continue-btn{width:100%!important;margin-top:16px!important}
+#xw-my-account-panel .xw-profile-inline-edit .nav-icon{cursor:pointer!important}
+</style>
+<script id="xw-my-account-final-behavior-repair-v3">
+(function(){
+  'use strict';
+  var panel=document.getElementById('xw-my-account-panel');
+  if(!panel)return;
+  var profileEditorHost=null, profileEditorWrap=null, profileEditorNode=null, profileEditorParent=null, profileEditorNext=null, profileEditorStyle=null;
+  function isProfileOpen(){return !!panel.querySelector('.xw-ma-inline-slot [data-xw-ma-inline="profile"]');}
+  function syncAccountAvatar(){
+    var keys=['KEY_AVATAR','wallet_user_avatar','wallet_avtr_v4','user_avatar_url'];var src='';
+    for(var i=0;i<keys.length;i++){try{var v=localStorage.getItem(keys[i]);if(v&&v!=='null'&&v!=='undefined'){src=v;break;}}catch(e){}}
+    var img=document.getElementById('xw-my-account-avatar'),fallback=document.getElementById('xw-my-account-avatar-fallback');
+    if(img){if(src){img.src=src;img.style.display='block';if(fallback)fallback.style.display='none';}else{img.removeAttribute('src');img.style.display='none';if(fallback)fallback.style.display='block';}}
+  }
+  var oldOpen=window.openMyAccount;
+  window.openMyAccount=function(){if(typeof oldOpen==='function')oldOpen.apply(this,arguments);syncAccountAvatar();};
+  function restoreProfileEditor(){
+    if(!profileEditorNode)return;
+    try{
+      if(profileEditorParent){if(profileEditorNext&&profileEditorNext.parentNode===profileEditorParent)profileEditorParent.insertBefore(profileEditorNode,profileEditorNext);else profileEditorParent.appendChild(profileEditorNode);}
+      if(profileEditorStyle===null)profileEditorNode.removeAttribute('style');else profileEditorNode.setAttribute('style',profileEditorStyle);
+      if(profileEditorWrap&&profileEditorWrap.parentNode)profileEditorWrap.parentNode.removeChild(profileEditorWrap);
+    }catch(e){console.warn('Profile editor restore:',e);}
+    profileEditorHost=profileEditorWrap=profileEditorNode=profileEditorParent=profileEditorNext=profileEditorStyle=null;
+  }
+  window.showActionMenu=function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();if(isProfileOpen())window.openEditView();else{var m=document.getElementById('action-menu-modal');if(m)m.style.display='flex';}};
+  window.openEditView=function(){
+    if(!isProfileOpen()){var m=document.getElementById('action-menu-modal');if(m)m.style.display='flex';return;}
+    var editPanel=document.getElementById('edit-name-panel');
+    var node=editPanel&&editPanel.querySelector('.edit-content-container');
+    var host=panel.querySelector('.xw-ma-inline-slot [data-xw-ma-inline="profile"]');
+    if(!node||!host)return;
+    var last=localStorage.getItem('KEY_TIME'),now=Date.now();
+    var err=document.getElementById('edit-error-msg');
+    if(last&&(now-parseInt(last,10))/(1000*3600*24)<7){
+      if(!err){err=document.createElement('div');err.id='xw-inline-edit-error';}
+      err.textContent='You can change your wallet name once every 7 days.';
+      err.style.cssText='display:block!important;color:#ff8b96!important;font-size:12px!important;margin:8px 0!important;';
+      var wrap=host.querySelector('.xw-profile-inline-edit');if(!wrap){wrap=document.createElement('div');wrap.className='xw-profile-inline-edit';host.appendChild(wrap);}wrap.appendChild(err);return;
+    }
+    if(profileEditorNode)restoreProfileEditor();
+    profileEditorHost=host;profileEditorNode=node;profileEditorParent=node.parentNode;profileEditorNext=node.nextSibling;profileEditorStyle=node.getAttribute('style');
+    profileEditorWrap=document.createElement('div');profileEditorWrap.className='xw-profile-inline-edit';
+    host.appendChild(profileEditorWrap);profileEditorWrap.appendChild(node);
+    node.style.display='flex';
+    var input=document.getElementById('wallet-name-input');if(input)input.value=localStorage.getItem('KEY_NAME')||'Wallet 1';
+    if(typeof window.updateCharCount==='function')window.updateCharCount();
+    var menu=document.getElementById('action-menu-modal');if(menu)menu.style.display='none';
+    var e=document.getElementById('xw-inline-edit-error');if(e)e.remove();
+    try{profileEditorWrap.scrollIntoView({behavior:'smooth',block:'nearest'});}catch(e){}
+  };
+  window.closeEditView=function(){restoreProfileEditor();var ep=document.getElementById('edit-name-panel');if(ep)ep.style.display='none';};
+  window.closeActionMenu=function(){var m=document.getElementById('action-menu-modal');if(m)m.style.display='none';};
+  document.addEventListener('click',function(ev){
+    var t=ev.target;if(!t||!t.closest)return;
+    if(t.closest('#xw-my-account-panel #xw-my-account-uid-card'))setTimeout(syncAccountAvatar,0);
+  },true);
+  // Re-sync the profile avatar whenever the existing avatar picker updates its local values.
+  var oldChangeAvatar=window.changeAvatar;
+  if(typeof oldChangeAvatar==='function')window.changeAvatar=function(url){var r=oldChangeAvatar.apply(this,arguments);var listPanel=document.getElementById('wallet-list-panel');if(listPanel)listPanel.style.display='none';syncAccountAvatar();return r;};
+  // Keep the inline editor mounted in Profile when opening the dots menu after a re-render.
+  syncAccountAvatar();
+})();
+</script>
+
