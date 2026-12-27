@@ -6807,7 +6807,7 @@ body.xw-my-account-open #xw-mobile-bottom-nav{display:none!important}
 <section id="xw-my-account-panel" aria-label="My Account" aria-hidden="true">
 <button class="xw-ma-close" type="button" aria-label="Close My Account" onclick="closeMyAccount()">×</button>
 <div class="xw-ma-wrap">
-<header class="xw-ma-hero"><h1 class="xw-ma-title">My Account</h1><div class="xw-ma-subtitle">Manage your account and personal settings</div><img class="xw-ma-logo" src="/assets/xwallet-mark.png" alt="X-Wallet logo"></header>
+<header class="xw-ma-hero"><h1 class="xw-ma-title">My Account</h1><div class="xw-ma-subtitle">Manage your account and personal settings</div><span class="xw-logo-mark xw-ma-logo" aria-label="X-WALLET logo"><img src="/assets/xwallet-mark.png" alt="X-Wallet"></span></header>
 <button type="button" class="xw-ma-user" id="xw-my-account-uid-card" onclick="openMyAccountContacts()" aria-label="Account contact details"><span class="xw-ma-avatar"><img id="xw-my-account-avatar" src="" alt="Profile avatar"><svg id="xw-my-account-avatar-fallback" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 21c.6-4.2 3.3-6.5 8-6.5s7.4 2.3 8 6.5"/></svg></span><span style="min-width:0;flex:1;text-align:left"><span class="xw-ma-uid" id="xw-my-account-uid">X-WALLET Account</span><span class="xw-ma-vip">♛ <span id="xw-my-account-vip">VIP Member</span></span></span><span class="xw-ma-arrow">›</span></button>
 <div class="xw-ma-list">
 <button class="xw-ma-item" onclick="xwMyAccountAction('profile')"><span class="xw-ma-icon"><img src="/assets/my-account-icons/profile.png" alt=""></span><span class="xw-ma-copy"><span class="xw-ma-label">Profile</span><span class="xw-ma-desc">View and edit your personal information</span></span><span class="xw-ma-arrow">›</span></button>
@@ -6822,24 +6822,34 @@ body.xw-my-account-open #xw-mobile-bottom-nav{display:none!important}
 <button class="xw-ma-item" onclick="xwMyAccountAction('lock')"><span class="xw-ma-icon"><img src="/assets/my-account-icons/lock.png" alt=""></span><span class="xw-ma-copy"><span class="xw-ma-label">Lock</span><span class="xw-ma-desc">Lock your account for safety</span></span><span class="xw-ma-arrow">›</span></button>
 </div>
 <section id="xw-my-account-contacts" aria-label="Account Contact Details"><div class="xw-ma-contact-head"><button type="button" onclick="closeMyAccountContacts()">‹</button><strong>Account Contact Details</strong></div><p class="xw-ma-contact-hint">Manage your bound phone number and email address.</p><div id="xw-my-account-contact-slot"></div></section>
-<footer class="xw-ma-footer"><img src="/assets/xwallet-mark.png" alt=""><strong>X-Wallet</strong><small>Secure · Fast · Reliable</small></footer>
+<footer class="xw-ma-footer"><span class="xw-logo-mark xw-ma-footer-logo" aria-label="X-WALLET logo"><img src="/assets/xwallet-mark.png" alt="X-Wallet"></span><strong>X-Wallet</strong><small>Secure · Fast · Reliable</small></footer>
 </div></section>
 <script id="xw-my-account-hub-script">
 (function(){
 function readVal(keys){for(var i=0;i<keys.length;i++){try{var v=localStorage.getItem(keys[i]);if(v&&v!=='null'&&v!=='undefined')return v;}catch(e){}}return'';}
 window.openMyAccount=function(){var p=document.getElementById('xw-my-account-panel');if(!p)return;var uid=readVal(['xw_uid','userId','user_id','uid','currentUserId','wallet_uid']);var vip=readVal(['xw_vip_level','vipLevel','vip_level','userVipLevel']);var u=document.getElementById('xw-my-account-uid');var v=document.getElementById('xw-my-account-vip');if(u)u.textContent=uid?'UID: '+uid:'X-WALLET Account';if(v)v.textContent=vip?(String(vip).toUpperCase().indexOf('VIP')===0?vip:'VIP-'+vip):'VIP Member';var av=readVal(['KEY_AVATAR','wallet_avtr_v4','wallet_user_avatar']);var ai=document.getElementById('xw-my-account-avatar'),af=document.getElementById('xw-my-account-avatar-fallback');if(ai){if(av){ai.src=av;ai.style.display='block';if(af)af.style.display='none';}else{ai.removeAttribute('src');ai.style.display='none';if(af)af.style.display='block';}}p.classList.add('open');p.setAttribute('aria-hidden','false');document.body.classList.add('xw-my-account-open');};
 window.openMyAccountContacts=function(){var p=document.getElementById('xw-my-account-contacts');var slot=document.getElementById('xw-my-account-contact-slot');var section=document.getElementById('xw-contact-binding');if(section&&slot&&section.parentNode!==slot)slot.appendChild(section);if(p){p.classList.add('open');p.setAttribute('aria-hidden','false');}};window.closeMyAccountContacts=function(){var p=document.getElementById('xw-my-account-contacts');if(p){p.classList.remove('open');p.setAttribute('aria-hidden','true');}};window.closeMyAccount=function(){var p=document.getElementById('xw-my-account-panel');if(p){p.classList.remove('open');p.setAttribute('aria-hidden','true');}document.body.classList.remove('xw-my-account-open');};
-window.xwMyAccountAction=function(a){window.closeMyAccount();setTimeout(function(){try{
-if(a==='profile'&&typeof toggleWalletList==='function')return toggleWalletList();
-if(a==='vip'&&typeof openVIPUpgrade==='function')return openVIPUpgrade();
-if(a==='checkin'&&typeof openDailyCheckin==='function')return openDailyCheckin();
-if(a==='roulette'){var b=document.getElementById('lrEntryBtn');if(b)b.click();return;}
-if(a==='rewards'&&typeof openReferralRewards==='function')return openReferralRewards();
-if(a==='notifications'&&typeof openNotificationPanel==='function')return openNotificationPanel();
-if(a==='help'){window.location.href='/wallet.html?view=faq';return;}
-if(a==='security'&&typeof openSettings==='function')return openSettings();
-if(a==='lock'&&typeof openLockUI==='function')return openLockUI();
-}catch(e){console.error('My Account action failed',e);}},80);};
+window.xwMyAccountAction=function(a){
+  window.closeMyAccount();
+  document.body.classList.add('xw-ma-subpage-open');
+  var targetMap={profile:'wallet-list-panel',vip:'vip-upgrade-panel',checkin:'daily-checkin-panel',rewards:'referral-rewards-panel',roulette:'lr-overlay',notifications:'notification-panel',security:'settings-panel',lock:'lock-screen-ui'};
+  function presentPage(){
+    var target=targetMap[a];
+    if(target){var el=document.getElementById(target);if(el)el.classList.add('xw-ma-full-page');}
+  }
+  setTimeout(function(){try{
+    if(a==='profile'&&typeof toggleWalletList==='function')toggleWalletList();
+    else if(a==='vip'&&typeof openVIPUpgrade==='function')openVIPUpgrade();
+    else if(a==='checkin'&&typeof openDailyCheckin==='function')openDailyCheckin();
+    else if(a==='roulette'){var b=document.getElementById('lrEntryBtn');if(b)b.click();}
+    else if(a==='rewards'&&typeof openReferralRewards==='function')openReferralRewards();
+    else if(a==='notifications'&&typeof openNotificationPanel==='function')openNotificationPanel();
+    else if(a==='help'){document.body.classList.remove('xw-ma-subpage-open');window.location.href='/wallet.html?view=faq';return;}
+    else if(a==='security'&&typeof openSettings==='function')openSettings();
+    else if(a==='lock'&&typeof openLockUI==='function')openLockUI();
+    setTimeout(presentPage,80);
+  }catch(e){document.body.classList.remove('xw-ma-subpage-open');console.error('My Account page navigation failed',e);}},80);
+};
 document.addEventListener('DOMContentLoaded',function(){var section=document.getElementById('xw-contact-binding'),slot=document.getElementById('xw-my-account-contact-slot');if(section&&slot)slot.appendChild(section);});document.addEventListener('keydown',function(e){if(e.key==='Escape'){window.closeMyAccountContacts();window.closeMyAccount();}});
 })();
 </script>
@@ -9621,3 +9631,113 @@ html,body{background:#080f20!important}
  #xw-my-account-panel{padding-top:calc(12px + env(safe-area-inset-top))!important}
 }
 </style>
+
+
+<style id="xw-my-account-page-navigation-repair">
+/* My Account logo: exactly the same compact mark treatment as the X-WALLET top-left brand. */
+#xw-my-account-panel .xw-ma-hero .xw-ma-logo{
+  position:absolute!important;right:18px!important;bottom:12px!important;
+  display:grid!important;place-items:center!important;
+  width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;
+  padding:0!important;border-radius:11px!important;overflow:hidden!important;
+  background:linear-gradient(145deg,#34c6ff,#1769e8 72%)!important;
+  border:0!important;box-shadow:0 5px 18px rgba(22,140,255,.32),inset 0 1px 0 rgba(255,255,255,.35)!important;
+  filter:none!important;
+}
+#xw-my-account-panel .xw-ma-hero .xw-ma-logo img{
+  display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:inherit!important;
+}
+#xw-my-account-panel .xw-ma-footer-logo{
+  display:inline-grid!important;vertical-align:middle!important;place-items:center!important;
+  width:34px!important;height:34px!important;margin:0 8px 0 0!important;
+  border-radius:11px!important;overflow:hidden!important;
+}
+#xw-my-account-panel .xw-ma-footer-logo img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:inherit!important;margin:0!important}
+#xw-my-account-panel .xw-ma-footer{display:block!important}
+#xw-my-account-panel .xw-ma-footer small{display:block!important}
+
+/* Align avatar, wallet name, QR, arrow and VIP on the same centerline as the X-WALLET brand row. */
+#custom-header-user{
+  top:calc(env(safe-area-inset-top) + 12px)!important;
+  right:12px!important;transform:none!important;height:30px!important;
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;
+}
+#custom-header-user .header-trigger{
+  height:30px!important;min-height:30px!important;display:flex!important;
+  align-items:center!important;justify-content:flex-end!important;gap:7px!important;padding:0!important;
+}
+#custom-header-user .header-avatar-circle{
+  width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;
+  flex:0 0 30px!important;align-self:center!important;object-fit:cover!important;
+}
+#custom-header-user #header-nickname-text,
+#custom-header-user .header-arrow,
+#custom-header-user #xw-qr-login-trigger,
+#custom-header-user .vip-badge{align-self:center!important;line-height:30px!important;margin:0!important}
+#custom-header-user .vip-badge{display:inline-flex!important;align-items:center!important;height:30px!important;min-height:30px!important;line-height:1!important}
+#custom-header-user .vip-crown-icon{width:18px!important;height:18px!important;display:block!important}
+
+/* A selected My Account item becomes a true page surface, not a centered popup over the wallet. */
+body.xw-ma-subpage-open #xw-my-account-panel{display:none!important}
+body.xw-ma-subpage-open #xw-mobile-bottom-nav,
+body.xw-ma-subpage-open #xw-app-bottom{display:none!important}
+body.xw-ma-subpage-open #custom-header-user{display:none!important}
+body.xw-ma-subpage-open #main-menu-panel{display:none!important}
+.xw-ma-full-page{position:fixed!important;inset:0!important;z-index:1000008!important;
+  width:100vw!important;height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;
+  margin:0!important;padding:calc(12px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom))!important;
+  box-sizing:border-box!important;border:0!important;border-radius:0!important;
+  overflow-y:auto!important;overscroll-behavior:contain!important;
+  background:#080f20!important;background-image:none!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+#wallet-list-panel.xw-ma-full-page{display:flex!important;align-items:flex-start!important;justify-content:center!important}
+#wallet-list-panel.xw-ma-full-page .panel-content{width:100%!important;max-width:620px!important;max-height:none!important;height:auto!important;margin:0 auto!important;border-radius:18px!important}
+#vip-upgrade-panel.xw-ma-full-page{display:flex!important;align-items:flex-start!important;justify-content:center!important}
+#vip-upgrade-panel.xw-ma-full-page .vip-upgrade-main-box{width:100%!important;max-width:680px!important;max-height:none!important;height:auto!important;margin:0 auto!important;overflow:visible!important;border-radius:20px!important}
+#referral-rewards-panel.xw-ma-full-page{display:flex!important;align-items:flex-start!important;justify-content:center!important}
+#referral-rewards-panel.xw-ma-full-page .referral-main-box{width:100%!important;max-width:700px!important;max-height:none!important;height:auto!important;margin:0 auto!important;overflow:visible!important;border-radius:20px!important}
+#daily-checkin-panel.xw-ma-full-page{display:block!important;position:fixed!important;inset:0!important;z-index:1000008!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;overflow-y:auto!important;background:#080f20!important;padding:calc(12px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important}
+#notification-overlay.xw-ma-full-page{display:none!important}
+#notification-panel.xw-ma-full-page{display:flex!important;position:fixed!important;inset:0!important;z-index:1000008!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;box-sizing:border-box!important;overflow-y:auto!important;flex-direction:column!important;border-radius:0!important;background:#080f20!important;padding:calc(16px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))!important}
+#settings-panel.xw-ma-full-page{display:block!important;align-items:stretch!important;justify-content:flex-start!important;padding:0!important;background:#080f20!important}
+#settings-panel.xw-ma-full-page .edit-content-container{width:100%!important;max-width:760px!important;height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;margin:0 auto!important;padding:calc(12px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important;overflow-y:auto!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+#lr-overlay.xw-ma-full-page{display:block!important;position:fixed!important;inset:0!important;z-index:1000008!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;overflow-y:auto!important;background:#080f20!important;background-image:none!important}
+#lr-overlay.xw-ma-full-page .lr-overlay-body{min-height:100dvh!important;height:auto!important;max-height:none!important;padding:calc(58px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom))!important;background:#080f20!important}
+#lr-overlay.xw-ma-full-page .lr-overlay-close{top:calc(10px + env(safe-area-inset-top))!important;left:auto!important;right:12px!important}
+#lock-screen-ui.xw-ma-full-page{display:flex!important;position:fixed!important;inset:0!important;z-index:1000008!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;background:#080f20!important}
+@media(max-width:850px){
+ #custom-header-user{top:calc(env(safe-area-inset-top) + 12px)!important;right:10px!important}
+ #custom-header-user .header-trigger{height:30px!important;min-height:30px!important;gap:5px!important}
+ #custom-header-user #header-nickname-text{max-width:58px!important;overflow:hidden!important;text-overflow:ellipsis!important}
+ #custom-header-user .vip-badge{font-size:11px!important}
+}
+</style>
+<script id="xw-my-account-page-navigation-state">
+(function(){
+  var pageIds=['wallet-list-panel','vip-upgrade-panel','daily-checkin-panel','referral-rewards-panel','notification-panel','settings-panel','lr-overlay','lock-screen-ui'];
+  function clearPageMode(){document.body.classList.remove('xw-ma-subpage-open');pageIds.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.remove('xw-ma-full-page');});}
+  // Close/back controls leave the full-page mode after their original handlers run.
+  document.addEventListener('click',function(ev){
+    var t=ev.target;
+    if(!t||!t.closest)return;
+    var close=t.closest('#lr-overlay-close,.vip-upgrade-close-icon,.referral-close-icon,.notif-header button,.nav-icon,.panel-close-btn,#lock-back-btn');
+    if(close&&document.body.classList.contains('xw-ma-subpage-open'))setTimeout(function(){
+      var visible=pageIds.some(function(id){var e=document.getElementById(id);if(!e)return false;var cs=getComputedStyle(e);return cs.display!=='none'&&cs.visibility!=='hidden'&&e.getClientRects().length>0;});
+      if(!visible)clearPageMode();
+    },120);
+  },true);
+  window.addEventListener('keydown',function(e){if(e.key==='Escape')setTimeout(function(){
+    var visible=pageIds.some(function(id){var el=document.getElementById(id);if(!el)return false;var cs=getComputedStyle(el);return cs.display!=='none'&&cs.visibility!=='hidden'&&el.getClientRects().length>0;});
+    if(!visible)clearPageMode();
+  },120);});
+  ['toggleWalletList','closeVIPUpgrade','closeDailyCheckin','closeReferralRewards','closeNotificationPanel','closeSettings','closeLockUI'].forEach(function(name){
+    var original=window[name];if(typeof original!=='function'||original.__xwPageWrapped)return;
+    var wrapped=function(){var result=original.apply(this,arguments);setTimeout(function(){
+      var visible=pageIds.some(function(id){var el=document.getElementById(id);if(!el)return false;var cs=getComputedStyle(el);return cs.display!=='none'&&cs.visibility!=='hidden'&&el.getClientRects().length>0;});
+      if(!visible)clearPageMode();
+    },100);return result;};
+    wrapped.__xwPageWrapped=true;window[name]=wrapped;
+  });
+})();
+</script>
