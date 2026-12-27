@@ -583,7 +583,7 @@ function closeMainMenuOnOutside() {
         </div>
         <div class="section-label" style="margin-top:10px;"><span data-i18n="settings.preferences">Preferences</span></div>
         <div class="menu-box">
-            <div class="menu-item" onclick="closeSettings();openLanguagePanel();"><div><div class="menu-text-main" data-i18n="settings.language">Language</div><div id="lang-status-label" class="menu-text-info">English</div></div><span>▶</span></div>
+            <div class="menu-item" onclick="openLanguagePanel();"><div><div class="menu-text-main" data-i18n="settings.language">Language</div><div id="lang-status-label" class="menu-text-info">English</div></div><span>▶</span></div>
         </div>
     </div>
 </div>
@@ -6805,8 +6805,8 @@ body.xw-my-account-open #xw-mobile-bottom-nav{display:none!important}
 @media(min-width:851px){#xw-my-account-panel{padding-top:24px}#xw-my-account-panel .xw-ma-close{top:20px}}
 </style>
 <section id="xw-my-account-panel" aria-label="My Account" aria-hidden="true">
-<button class="xw-ma-close" type="button" aria-label="Close My Account" onclick="closeMyAccount()">×</button>
 <div class="xw-ma-wrap">
+<button class="xw-ma-close" type="button" aria-label="Close My Account" onclick="closeMyAccount()">×</button>
 <header class="xw-ma-hero"><h1 class="xw-ma-title">My Account</h1><div class="xw-ma-subtitle">Manage your account and personal settings</div><span class="xw-logo-mark xw-ma-logo" aria-label="X-WALLET"><img src="/assets/xwallet-mark.png" alt="X-Wallet"></span></header>
 <button type="button" class="xw-ma-user" id="xw-my-account-uid-card" onclick="openMyAccountContacts()" aria-label="Account contact details"><span class="xw-ma-avatar"><img id="xw-my-account-avatar" src="" alt="Profile avatar"><svg id="xw-my-account-avatar-fallback" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 21c.6-4.2 3.3-6.5 8-6.5s7.4 2.3 8 6.5"/></svg></span><span style="min-width:0;flex:1;text-align:left"><span class="xw-ma-uid" id="xw-my-account-uid">X-WALLET Account</span><span class="xw-ma-vip">♛ <span id="xw-my-account-vip">VIP Member</span></span></span><span class="xw-ma-arrow">›</span></button>
 <div class="xw-ma-list">
@@ -7059,8 +7059,12 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     vip:{selector:'#vip-upgrade-panel > .vip-upgrade-main-box',title:'VIP Upgrade',parent:'#vip-upgrade-panel',mode:'content'},
     checkin:{selector:'#daily-checkin-panel',title:'Daily Check-in',mode:'node'},
     rewards:{selector:'#referral-rewards-panel > .referral-main-box',title:'Rewards',parent:'#referral-rewards-panel',mode:'content'},
+    invite:{selector:'#invite-friends-panel > .referral-main-box',title:'Invite Friends',parent:'#invite-friends-panel',mode:'content'},
+    commission:{selector:'#commission-wallet-panel > .referral-main-box',title:'Commission Wallet',parent:'#commission-wallet-panel',mode:'content'},
     notifications:{selector:'#notification-panel',title:'Notifications',mode:'node',hide:'#notification-overlay'},
+    priceAlerts:{selector:'#price-alert-panel > .pa-content',title:'Price Alerts',parent:'#price-alert-panel',mode:'content'},
     security:{selector:'#settings-panel > .edit-content-container',title:'Security',parent:'#settings-panel',mode:'content'},
+    language:{selector:'#language-panel > .edit-content-container',title:'Language',parent:'#language-panel',mode:'content'},
     roulette:{selector:'#lr-overlay > .lr-overlay-body',title:'Lucky Roulette',parent:'#lr-overlay',mode:'content',hide:'#lr-overlay-close'},
     lock:{selector:null,title:'Lock',mode:'node'}
   };
@@ -7123,6 +7127,11 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     if(key==='vip'){try{if(typeof window.updateVIPBadge==='function')window.updateVIPBadge();if(typeof window.renderVIPPanel==='function')window.renderVIPPanel();}catch(e){console.error('VIP inline render failed',e);}}
     if(key==='checkin'&&typeof window.openDailyCheckin==='function')try{window.openDailyCheckin();}catch(e){}
     if(key==='notifications'&&typeof window.renderNotifications==='function')try{window.renderNotifications();}catch(e){}
+    if(key==='rewards'){try{if(typeof window.loadReferralNetwork==='function')window.loadReferralNetwork();if(typeof window.loadRealCommissionData==='function')window.loadRealCommissionData();}catch(e){}}
+    if(key==='commission'){try{if(typeof window.loadReferralNetwork==='function')window.loadReferralNetwork();if(typeof window.loadRealCommissionData==='function')window.loadRealCommissionData();}catch(e){}}
+    if(key==='invite'){try{if(typeof window.applyLanguage==='function')window.applyLanguage();}catch(e){}}
+    if(key==='priceAlerts'){try{if(typeof window.renderPriceAlertList==='function')window.renderPriceAlertList();}catch(e){}}
+    if(key==='language'){try{if(typeof window.applyLanguage==='function')window.applyLanguage();if(typeof window.refreshLanguageChecks==='function')window.refreshLanguageChecks();}catch(e){}}
     return true;
   }
   backButton.addEventListener('click',backToHub);
@@ -7154,7 +7163,9 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
   [
     ['toggleWalletList','profile'],['closeVIPUpgrade','vip'],
     ['closeDailyCheckin','checkin'],['closeReferralRewards','rewards'],
-    ['closeNotificationPanel','notifications'],['closeSettings','security']
+    ['closeInviteFriends','invite'],['closeCommissionWallet','commission'],
+    ['closeNotificationPanel','notifications'],['closePriceAlertPanel','priceAlerts'],
+    ['closeSettings','security'],['closeLanguagePanel','language']
   ].forEach(function(pair){
     var name=pair[0], key=pair[1], fn=window[name];
     if(typeof fn!=='function'||fn.__xwMaInlineWrapped)return;
@@ -10358,5 +10369,213 @@ html,body{background:#080f20!important}
     }
     if(typeof oldAction==='function')return oldAction.apply(this,arguments);
   };
+})();
+</script>
+
+
+<style id="xw-my-account-final-vip-rewards-language-notification-repair">
+/* Restore the original compact VIP tier-card layout inside My Account.
+   The previous modal-scoped rules did not follow the moved content, leaving SVGs at intrinsic size. */
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-main-box{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;
+  max-height:none!important;margin:0!important;padding:16px!important;overflow:visible!important;
+  border-radius:18px!important;background:linear-gradient(160deg,#142944 0%,#0c192d 100%)!important;
+  border:1px solid rgba(56,155,255,.48)!important;box-shadow:0 12px 36px rgba(0,0,0,.28)!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-title{
+  display:flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;
+  font-size:16px!important;line-height:1.35!important;text-align:center!important;margin:0 0 12px!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot svg.vip-title-crown{
+  display:inline-block!important;width:19px!important;height:19px!important;min-width:19px!important;
+  min-height:19px!important;max-width:19px!important;max-height:19px!important;flex:0 0 19px!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-stats{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;
+  padding:10px!important;margin:0 0 12px!important;border-radius:14px!important;
+  background:#0d1c32!important;border:1px solid rgba(77,166,255,.32)!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-stat-item{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important;
+  min-width:0!important;padding:9px!important;border-radius:11px!important;background:#142b48!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-stat-lbl{font-size:10px!important;color:#9db5d5!important;white-space:normal!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-stat-val{font-size:15px!important;color:#f4f8ff!important;text-align:left!important;width:100%!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-list{
+  display:flex!important;flex-direction:column!important;gap:10px!important;width:100%!important;
+  max-height:none!important;min-height:0!important;overflow:visible!important;padding:0!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-card{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;
+  width:100%!important;min-width:0!important;box-sizing:border-box!important;
+  padding:12px!important;margin:0!important;border-radius:14px!important;position:relative!important;
+  background:linear-gradient(145deg,#173253,#10233d)!important;
+  border:1px solid rgba(59,130,246,.52)!important;box-shadow:0 5px 16px rgba(0,0,0,.18)!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-head{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-title{
+  display:inline-flex!important;align-items:center!important;gap:6px!important;
+  font-size:15px!important;font-weight:800!important;color:#e6edf3!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot svg.vip-card-crown{
+  display:inline-block!important;width:16px!important;height:16px!important;min-width:16px!important;
+  min-height:16px!important;max-width:16px!important;max-height:16px!important;flex:0 0 16px!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-tag{
+  display:inline-block!important;font-size:9px!important;font-weight:800!important;
+  background:#f5c518!important;color:#12141a!important;padding:3px 8px!important;border-radius:10px!important;
+  white-space:nowrap!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-tier{font-size:11px!important;color:#38bdf8!important;font-weight:700!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-row{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-key{font-size:11px!important;color:#9fc3e8!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-val{font-size:12px!important;font-weight:750!important;color:#32d9a0!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-btn-wrap{display:flex!important;justify-content:flex-end!important;margin-top:2px!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-claim-btn{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  min-width:76px!important;max-width:110px!important;padding:7px 11px!important;border-radius:9px!important;
+  font-size:11px!important;font-weight:800!important;color:#fff!important;
+  background:linear-gradient(135deg,#0879e8,#08b6d7)!important;border:1px solid rgba(125,211,252,.35)!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-claim-btn.claimed{
+  background:#202a38!important;border-color:#42536a!important;color:#b9c8dc!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-claim-btn.locked,
+#xw-my-account-panel .xw-ma-inline-slot .vip-claim-btn.insufficient{
+  background:linear-gradient(135deg,#263e5e,#1a2d48)!important;border-color:#3a5c83!important;color:#c2d4ea!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-coins{display:flex!important;align-items:center!important;gap:6px!important;margin-top:3px!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-coin{
+  display:block!important;width:20px!important;height:20px!important;min-width:20px!important;
+  border-radius:50%!important;object-fit:cover!important;background:#fff!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .vip-card-hint{font-size:10px!important;line-height:1.35!important}
+#xw-my-account-panel .xw-ma-inline-slot .vip-upgrade-footer{font-size:11px!important;line-height:1.5!important;color:#9db5d5!important;margin-top:10px!important}
+
+/* The close control belongs to the My Account frame, not outside its rounded border. */
+#xw-my-account-panel .xw-ma-wrap{position:relative!important}
+#xw-my-account-panel .xw-ma-close{
+  position:absolute!important;top:12px!important;right:12px!important;z-index:30!important;
+  width:40px!important;height:40px!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  border-radius:12px!important;background:rgba(7,20,46,.82)!important;border:1px solid rgba(143,190,255,.38)!important;
+}
+@media(max-width:850px){
+  #xw-my-account-panel .xw-ma-close{top:10px!important;right:10px!important}
+}
+
+/* Embedded language and settings pages use the same in-frame page route. */
+#xw-my-account-panel .xw-ma-inline-slot > .edit-content-container{
+  width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;
+  max-height:none!important;padding:0!important;margin:0!important;overflow:visible!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .edit-nav{padding:0 0 18px!important}
+#xw-my-account-panel .xw-ma-inline-slot .menu-box{
+  margin:0!important;background:rgba(18,42,75,.72)!important;border-color:rgba(83,153,230,.28)!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .menu-item{color:#edf5ff!important;border-color:rgba(83,153,230,.24)!important}
+#xw-my-account-panel .xw-ma-inline-slot .menu-text-info{color:#a9bdd8!important}
+
+/* Price-alert panel is embedded in Notifications when opened from My Account. */
+#xw-my-account-panel .xw-ma-inline-slot > .pa-content{
+  display:block!important;position:relative!important;inset:auto!important;transform:none!important;
+  width:100%!important;max-width:100%!important;max-height:none!important;height:auto!important;
+  margin:0!important;padding:16px!important;box-sizing:border-box!important;overflow:visible!important;
+  border-radius:16px!important;background:linear-gradient(145deg,#122b4a,#0b1a32)!important;
+  border:1px solid rgba(75,150,235,.38)!important;color:#edf5ff!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .pa-row select,
+#xw-my-account-panel .xw-ma-inline-slot .pa-row input,
+#xw-my-account-panel .xw-ma-inline-slot .pa-alert-item{
+  background:#10213b!important;border-color:#29466e!important;color:#edf5ff!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .pa-back-btn{display:none!important}
+#xw-my-account-panel .xw-ma-inline-slot .notif-header{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:wrap!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .xw-ma-price-alert-link{
+  border:1px solid rgba(56,189,248,.48)!important;border-radius:9px!important;padding:7px 10px!important;
+  color:#7dd3fc!important;background:rgba(8,47,73,.65)!important;font-size:11px!important;font-weight:700!important;
+}
+</style>
+<script id="xw-my-account-final-vip-rewards-language-notification-routing">
+(function(){
+  'use strict';
+  var account=document.getElementById('xw-my-account-panel');
+  if(!account)return;
+  function isAccountOpen(){return account.classList.contains('open');}
+  function route(key){return typeof window.xwOpenMyAccountInlinePage==='function'&&window.xwOpenMyAccountInlinePage(key);}
+  function activeRoute(){var slot=account.querySelector('.xw-ma-inline-slot [data-xw-ma-inline]');return slot?slot.getAttribute('data-xw-ma-inline'):'';}
+
+  // Rewards subpages must replace the current content inside the same My Account frame.
+  var oldInvite=window.navigateToInviteFriends;
+  window.navigateToInviteFriends=function(){
+    if(isAccountOpen()&&activeRoute()==='rewards'){route('invite');return;}
+    if(typeof oldInvite==='function')return oldInvite.apply(this,arguments);
+  };
+  var oldCommission=window.navigateToCommissionWallet;
+  window.navigateToCommissionWallet=function(){
+    if(isAccountOpen()&&activeRoute()==='rewards'){route('commission');return;}
+    if(typeof oldCommission==='function')return oldCommission.apply(this,arguments);
+  };
+  var oldBackInvite=window.goBackFromInvite;
+  window.goBackFromInvite=function(){
+    if(isAccountOpen()&&activeRoute()==='invite'){route('rewards');return;}
+    if(typeof oldBackInvite==='function')return oldBackInvite.apply(this,arguments);
+  };
+  var oldBackCommission=window.goBackFromSubNetwork;
+  window.goBackFromSubNetwork=function(){
+    if(isAccountOpen()&&activeRoute()==='commission'){route('rewards');return;}
+    if(typeof oldBackCommission==='function')return oldBackCommission.apply(this,arguments);
+  };
+
+  // Language opened from Security stays in the same page frame; the selector itself is the page body.
+  var oldLanguageOpen=window.openLanguagePanel;
+  window.openLanguagePanel=function(){
+    if(isAccountOpen()){route('language');return;}
+    if(typeof oldLanguageOpen==='function')return oldLanguageOpen.apply(this,arguments);
+  };
+  var oldLanguageClose=window.closeLanguagePanel;
+  window.closeLanguagePanel=function(){
+    if(isAccountOpen()&&activeRoute()==='language'){route('security');return;}
+    if(typeof oldLanguageClose==='function')return oldLanguageClose.apply(this,arguments);
+  };
+
+  // Keep the original live price-alert system; expose its configuration from Notifications.
+  function ensurePriceAlertButton(){
+    var head=account.querySelector('.xw-ma-inline-slot [data-xw-ma-inline="notifications"] .notif-header');
+    if(!head||head.querySelector('.xw-ma-price-alert-link'))return;
+    var b=document.createElement('button');b.type='button';b.className='xw-ma-price-alert-link';
+    b.textContent='📉 Price Alerts';b.addEventListener('click',function(){route('priceAlerts');});
+    head.appendChild(b);
+  }
+  var observer=new MutationObserver(function(){ensurePriceAlertButton();});
+  observer.observe(account,{childList:true,subtree:true});
+  ensurePriceAlertButton();
+
+  var oldOpenPrice=window.openPriceAlertPanel;
+  window.openPriceAlertPanel=function(){
+    if(isAccountOpen()&&activeRoute()==='notifications'){
+      // Build/populate the original Binance-backed panel first, then move its content into the account frame.
+      if(typeof oldOpenPrice==='function')oldOpenPrice.apply(this,arguments);
+      var outer=document.getElementById('price-alert-panel');if(outer)outer.style.display='none';
+      route('priceAlerts');return;
+    }
+    if(typeof oldOpenPrice==='function')return oldOpenPrice.apply(this,arguments);
+  };
+  var oldClosePrice=window.closePriceAlertPanel;
+  window.closePriceAlertPanel=function(){
+    if(isAccountOpen()&&activeRoute()==='priceAlerts'){route('notifications');return;}
+    if(typeof oldClosePrice==='function')return oldClosePrice.apply(this,arguments);
+  };
+  // Make sure the original Binance WebSocket alert engine remains running and notification entries render.
+  if(typeof window.renderNotifications==='function'&&isAccountOpen()&&activeRoute()==='notifications'){
+    try{window.renderNotifications();}catch(e){}
+  }
 })();
 </script>
