@@ -2601,10 +2601,18 @@ async function syncDailyStateFromCloud() {
         const response = await fetch(CHECKIN_BACKEND + '/api/user/daily-state?uid=' + encodeURIComponent(uid), { cache: 'no-store' });
         const data = await response.json();
         if (!response.ok || !data.ok || !data.state) return loadCheckinState();
-        const cloud = data.state;
-        // Firebase is authoritative. Local cache must never overwrite newer or canonical cloud state.
-        localStorage.setItem(CHECKIN_KEY, JSON.stringify(cloud));
-        return cloud;
+        const local = loadCheckinState(), cloud = data.state;
+        const localIsNewer = Number(local.lastCheckinTime || 0) > Number(cloud.lastCheckinTime || 0);
+        const merged = Object.assign({}, localIsNewer ? local : cloud);
+        const byKey = new Map();
+        [...(Array.isArray(cloud.checkinHistory) ? cloud.checkinHistory : []), ...(Array.isArray(local.checkinHistory) ? local.checkinHistory : [])].forEach(function(row) {
+            if (!row) return;
+            byKey.set([row.date || '', row.time || '', row.count || '', row.amount || ''].join('|'), row);
+        });
+        merged.checkinHistory = Array.from(byKey.values()).sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || ''))).slice(0,50);
+        // Persist the merged state even when cloud is newer so local-only historical rows survive.
+        await saveCheckinState(merged);
+        return merged;
     } catch (e) {
         console.warn('[Check-in] cloud restore failed:', e.message);
         return loadCheckinState();
@@ -2703,6 +2711,7 @@ async function openDailyCheckin() {
     panel.style.display = 'flex';
     let state = await syncDailyStateFromCloud();
     state = resetIfWeekComplete(state);
+    await saveCheckinState(state);
     renderCheckinDays(state);
     renderCheckinHistory(state);
     document.getElementById('checkin-msg').innerText = '';
@@ -2745,18 +2754,18 @@ function renderCheckinHistory(state) {
 
 async function creditBalanceAPI(uid, amount, day, timeUs) {
     try {
-        const requestId = 'ci_' + (window.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : (Date.now().toString(36) + Math.random().toString(36).slice(2)));
-        const res = await fetch(CHECKIN_BACKEND + '/api/checkin/claim', {
+        const body = { amount: amount, reason: 'daily_checkin' };
+        if (day) { body.day = day; body.time_us = timeUs || ''; }
+        const res = await fetch(CHECKIN_BACKEND + '/wallet/' + uid + '/credit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ uid: uid, requestId: requestId })
+            body: JSON.stringify(body)
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) throw new Error(data.error || 'checkin-claim-failed');
-        return data;
+        const data = await res.json();
+        return data.ok;
     } catch(e) {
-        console.error('Atomic check-in claim failed:', e);
-        return null;
+        console.error('Credit balance failed:', e);
+        return false;
     }
 }
 
@@ -2791,17 +2800,56 @@ async function doDailyCheckin() {
         return;
     }
     
-    // The backend validates the 24-hour rule and commits balance, record and state atomically.
-    const claimResult = await creditBalanceAPI(uid, 0, state.currentDay, '');
+    const today = getNYDate();
+    const reward = DAY_REWARDS[state.currentDay] || 0;
     
-    if (claimResult && claimResult.ok && claimResult.state) {
-        state = claimResult.state;
-        localStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
-        const reward = Number(claimResult.record && claimResult.record.amount || 0);
+    // 签到参数：天数 + 美国时间，在 credit API 调用前取值
+    const checkinDay = state.currentDay;
+    const nowUsTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
+    
+    // Credit balance via API
+    const credited = await creditBalanceAPI(uid, reward, checkinDay, nowUsTime);
+    
+    if (credited) {
+        // Mark day as checked
+        if (!state.checkedDays) state.checkedDays = [];
+        state.checkedDays.push(state.currentDay);
+        state.totalEarned = (state.totalEarned || 0) + reward;
+        state.lastCheckinDate = today;
+        state.lastCheckinTime = Date.now();
+        
+        // Record check-in history (NY timezone, English labels)
+        if (!state.checkinHistory) state.checkinHistory = [];
+        const nyNow = new Date();
+        const nyDateStr = nyNow.toLocaleDateString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+        const nyTimeStr = nyNow.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        state.checkinHistory.unshift({
+            date: nyDateStr,
+            time: nyTimeStr,
+            amount: reward,
+            count: state.currentDay
+        });
+        // Keep only latest 50 records
+        if (state.checkinHistory.length > 50) state.checkinHistory = state.checkinHistory.slice(0, 50);
+        
+        // Advance to next day
+        state.currentDay++;
+        if (state.currentDay > 7) {
+            state.currentDay = 1;
+            state.checkedDays = [];
+        }
+        
+        const stateSaved = await saveCheckinState(state);
         renderCheckinDays(state);
-        renderCheckinHistory(state);
+        if (!stateSaved) console.warn('[Check-in] daily state sync needs retry.');
+        
         msgEl.innerText = '✅ Check-in successful! $' + reward.toFixed(2) + ' added to your balance.';
-        if (typeof window.pullBalance === 'function') setTimeout(() => window.pullBalance(), 500);
+        
+        // Trigger balance refresh on the main UI
+        if (typeof window.pullBalance === 'function') {
+            setTimeout(() => window.pullBalance(), 500);
+        }
+        // Also dispatch custom event for wallet widget
         window.dispatchEvent(new CustomEvent('nexbit-balance-change', { detail: { amount: reward } }));
     } else {
         msgEl.className = 'checkin-msg error';
