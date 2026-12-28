@@ -140,7 +140,7 @@
     <div id="splash-xwallet-text" style="position:fixed; bottom:0; left:0; width:100%; text-align:center; color:#fff; font-size:11px; font-weight:800; letter-spacing:2.5px; padding-bottom:24px;">X-Wallet</div>
 </div>
 <script>
-(function(){var _p=(location.pathname||'/').replace(/\/+$/,'')||'/';var _v=new URLSearchParams(location.search).get('view');var _isWalletHome=_p==='/wallet.html';var _isHome=(_p==='/'||_p==='/index.html'||_p==='/home'||_p==='/index'||_isWalletHome)||/^https?:\/\/(www\.)?aifuturetrade\.com\/home(\/|$|\?|#)/i.test(location.href);if(!_isHome){var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='none';_sp.remove();}document.body.classList.remove('locked-state');}else{var _sp=document.getElementById('splash-screen');if(_sp){_sp.style.display='flex';_sp.style.opacity='1';}}})();
+(function(){var _p=(location.pathname||'/').replace(/\/+$/,'')||'/';var _params=new URLSearchParams(location.search);var _v=_params.get('view');var _isWalletShell=_p==='/wallet.html'&&!!_v;var _isHome=(!_isWalletShell&&(_p==='/'||_p==='/index.html'||_p==='/home'||_p==='/index'||_p==='/wallet.html'))||/^https?:\/\/(www\.)?aifuturetrade\.com\/home(\/|$|\?|#)/i.test(location.href);var _sp=document.getElementById('splash-screen');if(_isWalletShell){if(_sp){_sp.style.display='none';_sp.style.opacity='0';_sp.style.visibility='hidden';}document.body.classList.remove('locked-state');}else if(!_isHome){if(_sp){_sp.style.display='none';_sp.style.opacity='0';_sp.style.visibility='hidden';}document.body.classList.remove('locked-state');}else if(_sp){_sp.style.display='flex';_sp.style.opacity='1';_sp.style.visibility='visible';}})();;
 </script>
 <script>
   // ================================
@@ -152,15 +152,15 @@
 function isHomePage() {
     var p = location.pathname || '/';
     p = p.replace(/\/+$/, '') || '/';
-    var view = new URLSearchParams(location.search).get('view');
+    var params = new URLSearchParams(location.search);
+    var view = params.get('view');
     if (p === '/' || p === '/index.html' || p === '/home' || p === '/index') return true;
-    // Open X-Wallet lands on wallet.html?view=wallet; protect this app home too.
-    if (p === '/wallet.html') return true;
+    // wallet.html is the app shell whenever an internal app route is selected.
+    if (p === '/wallet.html') return !view || params.get('auth') === 'required';
     var full = location.href || '';
-    if (/^https?:\/\/(www\.)?aifuturetrade\.com\/home(\/|$|\?|#)/i.test(full)) return true;
+    if (/^https?:\/\/(www\.)?aifuturetrade\.com\/home(\/|\?|#)/i.test(full)) return true;
     return false;
 }
-
 const urlParams = new URLSearchParams(location.search);
 const ref = urlParams.get("ref");
 
@@ -397,6 +397,7 @@ function closeMainMenuOnOutside() {
     if(create)create.style.display='none';
     if(login)login.style.display='none';
     var buttons=document.getElementById('splash-buttons');if(buttons)buttons.style.display='flex';
+    var splashRoot=document.getElementById('splash-screen');if(splashRoot)splashRoot.classList.add('xw-has-existing-wallet');
     document.body.classList.add('locked-state');
     xwPasscodeGateCheck=(async function(){
       var synced=false;
@@ -11477,3 +11478,33 @@ html,body{background:#080f20!important}
   window.addEventListener('focus',restore);
 })();
 </script>
+
+
+<style id="xw-2fa-native-page-and-transition-fix">
+/* 2FA setup is presented as a first-party wallet page, not a browser-style popup. */
+#twofa-setup-panel{position:fixed!important;inset:0!important;z-index:999985!important;display:none;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;overflow-y:auto!important;overscroll-behavior:contain!important;padding:calc(18px + env(safe-area-inset-top)) 18px calc(88px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important;background:#080f20!important;color:#edf5ff!important}
+#twofa-setup-panel .setup-nav{width:100%!important;max-width:680px!important;min-height:54px!important;margin:0 auto 22px!important;padding:8px 4px 16px!important;border-bottom:1px solid rgba(96,165,250,.2)!important;display:grid!important;grid-template-columns:42px 1fr 42px!important;align-items:center!important}
+#twofa-setup-panel .setup-nav .nav-icon{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid #315781;border-radius:12px;background:#112746;color:#eaf4ff!important;font-size:24px!important}
+#twofa-setup-panel .setup-nav .nav-title{text-align:center!important;font-size:20px!important;font-weight:700!important;color:#edf5ff!important}
+#twofa-setup-panel .setup-body{width:100%!important;max-width:680px!important;margin:0 auto!important;padding:24px!important;box-sizing:border-box!important;border:1px solid #294c78!important;border-radius:22px!important;background:linear-gradient(145deg,#122b4b,#0b1a33)!important;box-shadow:0 14px 38px rgba(0,0,0,.22)!important}
+#twofa-setup-panel .step-title{font-size:22px!important;font-weight:750!important;color:#edf5ff!important;margin:0 0 10px!important}
+#twofa-setup-panel .step-desc{font-size:15px!important;line-height:1.55!important;color:#a8bad3!important;margin:0 0 20px!important}
+#twofa-setup-panel .qr-box{padding:12px!important;border-radius:18px!important;margin:0 0 20px!important;box-shadow:0 8px 24px rgba(0,0,0,.2)!important}
+#twofa-setup-panel .qr-box img{width:min(54vw,220px)!important;height:auto!important;aspect-ratio:1!important}
+#twofa-setup-panel .secret-row{gap:10px!important;min-width:0!important;background:#09172c!important;border:1px solid #29496d!important;border-radius:13px!important;padding:12px!important;margin-bottom:24px!important}
+#twofa-setup-panel .secret-row .secret-text{min-width:0!important;overflow-wrap:anywhere!important;word-break:break-all!important;line-height:1.45!important;font-size:13px!important;color:#d5e4f7!important}
+#twofa-setup-panel .secret-row .copy-btn{flex:0 0 auto!important;padding:9px 14px!important;border-radius:10px!important;background:linear-gradient(135deg,#168cff,#12b9d8)!important}
+#twofa-setup-panel .verify-row{width:100%!important;margin:0 0 14px!important}
+#twofa-setup-panel .verify-row input{width:100%!important;max-width:260px!important;min-height:54px!important;box-sizing:border-box!important;background:#08162c!important;border:1px solid #315579!important;border-radius:12px!important;color:#fff!important}
+#twofa-setup-panel .confirm-btn{min-height:52px!important;background:linear-gradient(100deg,#087ee8,#0ab7d4)!important;color:#fff!important;border-radius:13px!important}
+#twofa-setup-panel .setup-err{margin:6px 0 10px!important;text-align:left!important;color:#ff8fa3!important}
+#twofa-setup-panel[style*="display: flex"],#twofa-setup-panel[style*="display:flex"]{display:flex!important}
+@media(max-width:768px){#twofa-setup-panel{padding:calc(12px + env(safe-area-inset-top)) 16px calc(82px + env(safe-area-inset-bottom))!important}#twofa-setup-panel .setup-nav{margin-bottom:16px!important;padding-bottom:12px!important}#twofa-setup-panel .setup-body{padding:20px 18px!important;border-radius:20px!important}#twofa-setup-panel .step-title{font-size:21px!important}#twofa-setup-panel .step-desc{font-size:14px!important}#twofa-setup-panel .qr-box img{width:min(58vw,210px)!important}#twofa-setup-panel .secret-row{align-items:center!important}}
+/* A lone Login Wallet action is always centered, on mobile and desktop. */
+#splash-screen.xw-has-existing-wallet #splash-buttons{left:50%!important;right:auto!important;width:200px!important;max-width:88vw!important;align-items:center!important;justify-content:center!important;transform:translateX(-50%)!important}
+#splash-screen.xw-has-existing-wallet #splash-buttons .xw-splash-primary{display:flex!important;width:100%!important;justify-content:center!important;align-items:center!important}
+#splash-screen.xw-has-existing-wallet #btn-login-wallet{display:flex!important;width:200px!important;min-width:200px!important;max-width:88vw!important;margin:0 auto!important;flex:0 0 auto!important}
+/* Keep app route changes inside the shell; do not repaint the public splash between routes. */
+body:not(.locked-state) #xw-app-shell #xw-app-frame{visibility:visible}
+@media(max-width:768px){#twofa-setup-panel{bottom:calc(66px + env(safe-area-inset-bottom))!important}}
+</style>
