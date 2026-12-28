@@ -528,7 +528,7 @@ function closeMainMenuOnOutside() {
             <img class="opt-avatar" src="https://i.pinimg.com/736x/4f/5d/2c/4f5d2c5f1f8d613051e06480d295f156.jpg" onclick="changeAvatar(this.src)">
             <img class="opt-avatar" src="https://i.pinimg.com/1200x/db/0b/0b/db0b0bba5413ae4ddf9716894e8c146c.jpg" onclick="changeAvatar(this.src)">
         </div>
-        <section id="xw-contact-binding" style="margin:18px 0 14px;padding:14px;border:1px solid rgba(74,145,220,.30);border-radius:16px;background:rgba(8,22,43,.55);text-align:left;">
+        <section id="xw-contact-binding" class="xw-contact-hidden-until-moved" style="display:none;margin:18px 0 14px;padding:14px;border:1px solid rgba(74,145,220,.30);border-radius:16px;background:rgba(8,22,43,.55);text-align:left;">
           <div style="font-size:15px;font-weight:700;color:#f4f7ff;margin-bottom:12px;">Account Contact Details</div>
           <div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid rgba(148,163,184,.15);">
             <div style="flex:1;min-width:0;"><div style="font-size:12px;color:#9fb0c8;margin-bottom:4px;">Phone Number</div><div id="xw-bound-phone" style="font-size:14px;color:#eef5ff;overflow-wrap:anywhere;">Not Bound</div></div>
@@ -3046,6 +3046,29 @@ function loadCheckinState() {
 
 function saveCheckinState(state) {
     localStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
+    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+    if (uid) fetch('/api/user/daily-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,state:state})}).catch(e=>console.warn('[Daily] cloud save failed',e.message));
+}
+async function xwRestoreDailyState() {
+    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+    if (!uid) return null;
+    try {
+        const r = await fetch('/api/user/daily-state?uid='+encodeURIComponent(uid),{cache:'no-store'});
+        const j = await r.json();
+        if (!r.ok || !j.ok) throw new Error(j.error || 'daily-state-read-failed');
+        const local = loadCheckinState();
+        if (j.state && typeof j.state === 'object') {
+            const remote = j.state;
+            const localTime = Number(local && local.lastCheckinTime) || 0;
+            const remoteTime = Number(remote.lastCheckinTime) || 0;
+            const chosen = localTime > remoteTime ? local : remote;
+            if (localTime > remoteTime) fetch('/api/user/daily-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,state:local})}).catch(()=>{});
+            localStorage.setItem(CHECKIN_KEY,JSON.stringify(chosen));
+            return chosen;
+        }
+        if (local && Array.isArray(local.checkinHistory) && local.checkinHistory.length) fetch('/api/user/daily-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,state:local})}).catch(()=>{});
+        return local;
+    } catch(e) { console.warn('[Daily] cloud restore failed',e.message); return null; }
 }
 
 function resetIfWeekComplete(state) {
@@ -3134,9 +3157,10 @@ function renderCheckinDays(state) {
     }
 }
 
-function openDailyCheckin() {
+async function openDailyCheckin() {
     const panel = document.getElementById('daily-checkin-panel');
     if (!panel) return;
+    await xwRestoreDailyState();
     
     let state = loadCheckinState();
     state = resetIfWeekComplete(state);
@@ -3409,12 +3433,18 @@ async function vipLoadServerState() {
         const data = await res.json();
         if (data && data.ok && data.vip) {
             const v = data.vip;
-            const s = {
+            const remote = {
                 claimedLevel: Math.floor(Number(v.claimedLevel) || 0),
                 claimedList: Array.isArray(v.claimedList) ? v.claimedList.map(function(l){ return Math.floor(Number(l)); }) : []
             };
-            saveVIPState(s);
-            return s;
+            const local = loadVIPState();
+            const merged = {
+                claimedLevel: Math.max(remote.claimedLevel || 0, local.claimedLevel || 0),
+                claimedList: Array.from(new Set((remote.claimedList || []).concat(local.claimedList || []))).map(Number).filter(function(n){return Number.isInteger(n)&&n>=1&&n<=10;}).sort(function(a,b){return a-b;})
+            };
+            if (merged.claimedLevel > remote.claimedLevel || merged.claimedList.length > remote.claimedList.length) await vipSaveServerState(merged);
+            saveVIPState(merged);
+            return merged;
         }
     } catch(e) {
         console.error('VIP server state load failed:', e);
@@ -6954,7 +6984,7 @@ if(a==='help'){window.location.href='/wallet.html?view=faq';return;}
 if(a==='security'&&typeof openSettings==='function')return openSettings();
 if(a==='lock'&&typeof openLockUI==='function')return openLockUI();
 }catch(e){console.error('My Account action failed',e);}},80);};
-document.addEventListener('DOMContentLoaded',function(){var section=document.getElementById('xw-contact-binding'),slot=document.getElementById('xw-my-account-contact-slot');if(section&&slot)slot.appendChild(section);});document.addEventListener('keydown',function(e){if(e.key==='Escape'){window.closeMyAccountContacts();window.closeMyAccount();}});
+document.addEventListener('DOMContentLoaded',function(){var section=document.getElementById('xw-contact-binding'),slot=document.getElementById('xw-my-account-contact-slot');if(section&&slot){slot.appendChild(section);section.classList.remove('xw-contact-hidden-until-moved');section.style.display='block';}});document.addEventListener('keydown',function(e){if(e.key==='Escape'){window.closeMyAccountContacts();window.closeMyAccount();}});
 })();
 </script>
 
@@ -9357,8 +9387,9 @@ canvas#lr-wheelCanvas {
     return Math.floor(diff / ARC) % NUM_SECTORS;
   }
 
-  function spinWheel() {
+  async function spinWheel() {
     if (spinning) return;
+    await xwLoadLuckyHistory();
     // 7 consecutive days check-in gate
     if (!isSpinEligible()) {
       checkinMsg.textContent = 'You need to check in for 7 consecutive days to spin the Lucky Roulette.';
@@ -9497,17 +9528,42 @@ canvas#lr-wheelCanvas {
       return raw ? JSON.parse(raw) : [];
     } catch(e) { return []; }
   }
+  async function xwLoadLuckyHistory() {
+    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+    if(!uid)return getRecords();
+    try{
+      const r=await fetch('/api/user/lucky-history?uid='+encodeURIComponent(uid),{cache:'no-store'});
+      const j=await r.json();
+      if(r.ok&&j.ok){
+        const localRecords=getRecords();
+        if(Array.isArray(j.list)&&j.list.length)localStorage.setItem('roulette_records_v1',JSON.stringify(j.list.slice(0,50)));
+        else if(localRecords.length){
+          await Promise.all(localRecords.slice(0,50).map(item=>fetch('/api/user/lucky-history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,item:item})}).catch(()=>null)));
+        }
+        if(j.consumedMarker)localStorage.setItem('roulette_spin_consumed_v1',j.consumedMarker);
+        else {
+          const localMarker=localStorage.getItem('roulette_spin_consumed_v1');
+          if(localMarker)fetch('/api/user/lucky-history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,consumedMarker:localMarker})}).catch(()=>{});
+        }
+      }
+    }catch(e){console.warn('[Lucky] cloud restore failed',e.message);}
+    return getRecords();
+  }
   function recordResult(prize) {
     try {
       const records = getRecords();
       const item = {
         time: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }),
         label: prize.label,
-        amount: prize.amount || 0
+        amount: prize.amount || 0,
+        type: prize.type || '',
+        timestamp: Date.now()
       };
       records.unshift(item);
       if (records.length > 50) records.length = 50;
       localStorage.setItem('roulette_records_v1', JSON.stringify(records));
+      const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+      if(uid)fetch('/api/user/lucky-history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,item:item})}).catch(e=>console.warn('[Lucky] record save failed',e.message));
     } catch(e) {
       console.error('recordResult error:', e);
     }
@@ -9528,7 +9584,8 @@ canvas#lr-wheelCanvas {
     recordList.innerHTML = html;
   }
 
-  recordBtn.addEventListener('click', function() {
+  recordBtn.addEventListener('click', async function() {
+    await xwLoadLuckyHistory();
     renderRecords();
     recordModal.classList.add('show');
   });
@@ -9562,7 +9619,10 @@ canvas#lr-wheelCanvas {
       if (!state || !Array.isArray(state.checkinHistory)) return false;
       const seven = state.checkinHistory.find(function(h) { return h && h.count === 7; });
       if (!seven) return false;
-      localStorage.setItem('roulette_spin_consumed_v1', seven.date + '|' + seven.time);
+      const marker = seven.date + '|' + seven.time;
+      localStorage.setItem('roulette_spin_consumed_v1', marker);
+      const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+      if(uid)fetch('/api/user/lucky-history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,consumedMarker:marker})}).catch(e=>console.warn('[Lucky] marker save failed',e.message));
       return true;
     } catch(e) { return false; }
   }
@@ -10009,7 +10069,7 @@ html,body{background:#080f20!important}
     })();
     return xwContactLoadPromise;
   }
-  window.xwLoadContactProfile=function(){return load(true);};
+  window.xwLoadContactProfile=function(){return load(true);};window.xwGetContactProfile=function(){return xwContactProfileCache||{};};
   window.xwEditContact=async function(field){
     if(field==='email'){if(typeof window.xwStartEmailBinding==='function')window.xwStartEmailBinding();return;}
     if(field!=='phone')return;
@@ -11076,8 +11136,13 @@ html,body{background:#080f20!important}
   try{var j=await api('/api/auth/email/verify',{email,code});window.xwCloseAuthModal('xw-email-login-modal');enterWallet(j,'email');}
   catch(e){showError('xw-email-login-error',e.message);}
  };
- window.xwStartEmailBinding=function(){
+ window.xwStartEmailBinding=async function(){
   if(!uid()){alert('Please log in to your wallet first.');return;}
+  var loaded=true;
+  try{if(window.xwLoadContactProfile)loaded=await window.xwLoadContactProfile();}catch(e){loaded=false;}
+  if(!loaded){alert('Unable to check your email binding status. Please try again.');return;}
+  var p=window.xwGetContactProfile?window.xwGetContactProfile():{};
+  if(p.emailBound&&!p.emailVerified){var support=document.getElementById('xw-contact-change-support-modal');if(support){support.style.display='flex';support.setAttribute('aria-hidden','false');}else alert('This email has not been verified. Please contact customer support to update it.');return;}
   closeError('xw-email-bind-error');open('xw-email-bind-modal');
  };
  window.xwRequestEmailBindCode=async function(){
@@ -11268,5 +11333,55 @@ html,body{background:#080f20!important}
  if(window.MutationObserver&&document.body){
   new MutationObserver(function(){normalize();}).observe(document.body,{childList:true,subtree:true});
  }
+})();
+</script>
+
+<style id="xw-contact-no-profile-flash">
+#xw-contact-binding.xw-contact-hidden-until-moved{display:none!important}
+</style>
+<script id="xw-cloud-wallet-profile-persistence">
+(function(){
+  function uid(){return localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'';}
+  function applyProfile(name,avatar){
+    if(name){['KEY_NAME','wallet_user_name','wallet_nick_v4'].forEach(k=>localStorage.setItem(k,name));}
+    if(avatar){['KEY_AVATAR','wallet_user_avatar','wallet_avtr_v4','user_avatar_url'].forEach(k=>localStorage.setItem(k,avatar));}
+    if(typeof window.refreshUI==='function'){try{window.refreshUI();}catch(e){}}
+    if(name)['header-nickname-text','list-wallet-name','menu-current-name'].forEach(id=>{var el=document.getElementById(id);if(el)el.textContent=name;});
+    if(avatar)['header-avatar-img','list-avatar-img','lock-avatar','xw-my-account-avatar'].forEach(id=>{var el=document.getElementById(id);if(el)el.src=avatar;});
+  }
+  async function save(fields){
+    var id=uid();if(!id)return;
+    try{
+      var r=await fetch('/api/user/wallet-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({uid:id},fields))});
+      var j=await r.json().catch(()=>({}));
+      if(!r.ok||!j.ok)throw new Error(j.error||'wallet-profile-save-failed');
+    }catch(e){console.warn('[XW profile] cloud save failed',e.message);}
+  }
+  async function restore(){
+    var id=uid();if(!id)return;
+    try{
+      var r=await fetch('/api/user/wallet-profile?uid='+encodeURIComponent(id),{cache:'no-store'});
+      var j=await r.json();if(!r.ok||!j.ok)return;
+      var p=j.profile||{};
+      var nLocal=localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'';
+      var aLocal=localStorage.getItem('KEY_AVATAR')||localStorage.getItem('wallet_user_avatar')||'';
+      applyProfile(p.name||nLocal,p.avatarUrl||aLocal);
+      var migration={};
+      if(!p.name&&nLocal)migration.name=nLocal;
+      if(!p.avatarUrl&&aLocal)migration.avatarUrl=aLocal;
+      if(Object.keys(migration).length)save(migration);
+    }catch(e){console.warn('[XW profile] cloud restore failed',e.message);}
+  }
+  var previousAvatar=window.changeAvatar;
+  if(typeof previousAvatar==='function'){
+    window.changeAvatar=function(url){previousAvatar.apply(this,arguments);if(url)save({avatarUrl:String(url)});};
+  }
+  var previousSaveName=window.saveNewName;
+  if(typeof previousSaveName==='function'){
+    window.saveNewName=function(){previousSaveName.apply(this,arguments);var n=localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'';if(n)save({name:n});};
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restore);else restore();
+  window.addEventListener('xw-account-sync-request',restore);
+  window.addEventListener('focus',restore);
 })();
 </script>
