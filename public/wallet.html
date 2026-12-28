@@ -113,6 +113,14 @@
 @media(max-width:850px){.xw-qr-login-trigger{width:23px!important;height:26px!important;margin:0 2px!important}.xw-qr-login-trigger svg{width:18px;height:18px}.xw-qr-card{padding:25px 18px 18px}.xw-qr-camera-stage{max-height: min(58vh,360px)}}
 </style>
 
+
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="X-WALLET">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#080f20">
 </head>
 <body class="xw-app-body">
 
@@ -7599,6 +7607,17 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
   letter-spacing:1px!important;
 }
 </style>
+
+
+<script id="xw-pwa-service-worker-registration">
+(() => {
+  if (!('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+      .catch((error) => console.warn('[X-WALLET PWA] Service worker registration failed:', error));
+  });
+})();
+</script>
 
 </body>
 </html>

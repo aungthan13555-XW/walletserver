@@ -1,0 +1,31 @@
+{
+  "id": "/wallet.html",
+  "name": "X-WALLET",
+  "short_name": "X-WALLET",
+  "description": "X-WALLET digital asset wallet",
+  "lang": "en",
+  "start_url": "/wallet.html?view=wallet&auth=required",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#050d1d",
+  "theme_color": "#080f20",
+  "icons": [
+    {
+      "src": "/assets/pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
