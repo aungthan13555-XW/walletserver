@@ -435,9 +435,10 @@ router.post('/poll', async (req, res) => {
 router.post('/sync-confirm', async (req, res) => {
   if (!requireDb(res)) return;
   try {
-    const { challengeId, pollSecret, uid, syncSummary } = req.body || {};
+    const { challengeId, pollSecret, uid, syncSummary, snapshotHash } = req.body || {};
     if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) ||
         !/^[a-f0-9]{64}$/i.test(String(pollSecret || '')) ||
+        !/^[a-f0-9]{64}$/i.test(String(snapshotHash || '')) ||
         !safeUid(String(uid || ''))) {
       return res.status(400).json({ ok:false, error:'invalid-request' });
     }
@@ -458,10 +459,13 @@ router.post('/sync-confirm', async (req, res) => {
       return res.status(409).json({ ok:false, error:'qr-device-session-not-active' });
     }
     const safeSummary = {};
-    ['recharge','withdraw','buysell','swap','plan','loans','holdings'].forEach(key => {
+    ['recharge','withdraw','buysell','swap','plan','loans','holdings','transfers','accountData'].forEach(key => {
       const value = syncSummary && syncSummary[key];
       if (Number.isFinite(Number(value))) safeSummary[key] = Math.max(0, Math.min(1000000, Number(value)));
     });
+    if (Number(safeSummary.accountData || 0) < 1 || !Number.isFinite(Number(safeSummary.transfers))) {
+      return res.status(409).json({ ok:false, error:'complete-account-snapshot-required' });
+    }
     const confirmedAt = Date.now();
     await ref.transaction(current => {
       if (!current || current.uid !== String(uid) ||
@@ -470,6 +474,7 @@ router.post('/sync-confirm', async (req, res) => {
       if (current.syncConfirmedAt) return current;
       current.syncConfirmedAt = confirmedAt;
       current.syncSummary = safeSummary;
+      current.snapshotHash = String(snapshotHash).toLowerCase();
       return current;
     });
     const verified = (await ref.once('value')).val() || {};
