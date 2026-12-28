@@ -6251,7 +6251,9 @@ body.locked-state .nexbit-wallet nav{display:none!important;visibility:hidden!im
   function hasExistingWallet(){
     var a=localStorage.getItem('wallet_pass_val')||'';
     var b=localStorage.getItem('KEY_PASS')||'';
-    return a.length>=6||b.length>=6;
+    var initialized=localStorage.getItem('wallet_has_initialized')==='1'||
+                    localStorage.getItem('has_set_pwd')==='true';
+    return a.length>=6||b.length>=6||initialized;
   }
   function tuneSplash(){
     var splash=document.getElementById('splash-screen');
@@ -7524,6 +7526,80 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
+
+
+<style id="xw-v114-existing-wallet-entry-only-fix">
+/* Scope these visual changes ONLY to accounts that already have a wallet password.
+   The first-time Create Wallet layout and all button actions remain untouched. */
+#splash-screen.xw-has-existing-wallet #splash-buttons{
+  width:min(92vw,440px)!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  justify-items:center!important;
+  align-items:center!important;
+}
+#splash-screen.xw-has-existing-wallet #splash-buttons .xw-splash-primary{
+  grid-area:primary!important;
+  display:flex!important;
+  width:100%!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0 auto!important;
+}
+#splash-screen.xw-has-existing-wallet #btn-login-wallet{
+  display:flex!important;
+  width:min(200px,100%)!important;
+  min-width:0!important;
+  margin:0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  text-align:center!important;
+  box-sizing:border-box!important;
+}
+#splash-screen.xw-has-existing-wallet #btn-create-wallet{display:none!important}
+#splash-screen.xw-has-existing-wallet #splash-buttons .xw-splash-alt{
+  grid-area:alt!important;
+  display:grid!important;
+  grid-template-columns:repeat(3,64px)!important;
+  justify-content:center!important;
+  justify-items:center!important;
+  align-items:center!important;
+  gap:12px!important;
+  width:100%!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+}
+#splash-screen.xw-has-existing-wallet #splash-buttons .xw-splash-alt button{
+  display:flex!important;
+  width:64px!important;
+  min-width:64px!important;
+  max-width:64px!important;
+  height:52px!important;
+  min-height:52px!important;
+  padding:0!important;
+  margin:0!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:0!important;
+  overflow:hidden!important;
+}
+#splash-screen.xw-has-existing-wallet #splash-buttons .xw-splash-alt button > span:not(.xw-more-dots){
+  display:none!important;
+}
+#splash-screen.xw-has-existing-wallet #splash-buttons .xw-splash-alt button > svg{
+  display:block!important;
+  width:21px!important;
+  height:21px!important;
+  flex:0 0 21px!important;
+}
+#splash-screen.xw-has-existing-wallet #splash-buttons .xw-splash-alt .xw-more-dots{
+  display:block!important;
+  font-size:22px!important;
+  line-height:1!important;
+  letter-spacing:1px!important;
+}
+</style>
+
 </body>
 </html>
 
