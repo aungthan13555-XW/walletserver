@@ -274,7 +274,11 @@ function closeMainMenuOnOutside() {
 @media(max-width:900px){.xw-home-link{display:none}.xw-mobile-home{display:flex;flex:1 1 0;min-width:0;flex-direction:column;padding:5px 2px;font-size:10px}#xw-app-bottom{display:flex;gap:2px}#xw-app-bottom button{flex:1 1 0;min-width:0}}
 </style><script>
 (function(){
-  const frame=document.getElementById('xw-app-frame');
+  let frame=document.getElementById('xw-app-frame');
+  const originalFrame=frame;
+  const routeFrames=Object.create(null);
+  let activeRouteKey='';
+  routeFrames['wallet']=originalFrame;
   // A fresh visit from the public Home page must always re-check the wallet passcode.
   // The auth=required marker is added only by the public Open X-Wallet entry link.
   // Keep the verified flag for the lifetime of the current wallet visit so internal
@@ -288,15 +292,37 @@ function closeMainMenuOnOutside() {
   }
   const menu=document.getElementById('xw-more-menu');
   const routes={wallet:'/pages/dashboard.html',dashboard:'/pages/dashboard.html',market:'/pages/market.html',deposit:'/pages/deposit.html',trade:'/pages/trade.html',plan:'/pages/plan.html',swap:'/pages/swap.html',loan:'/pages/loan.html',withdraw:'/pages/withdraw.html',order:'/pages/order.html',faq:'/pages/faq.html', 'ai-bot':'/pages/ai-bot.html'};
-  function prepareFrame(){
+  function routeFrameFor(routeKey,next){
+    var cached=routeFrames[routeKey];
+    if(cached){
+      if(cached.getAttribute('src')!==next && cached===originalFrame && (cached.getAttribute('src')||'')==='about:blank')cached.src=next;
+      return cached;
+    }
+    var created=document.createElement('iframe');
+    created.className='xw-app-frame-cache';
+    created.title='X-Wallet '+routeKey+' page';
+    created.setAttribute('loading','eager');
+    created.setAttribute('referrerpolicy','same-origin');
+    created.style.display='none';
+    created.style.width='100%';
+    created.style.border='0';
+    created.style.background='#080f20';
+    created.src=next;
+    originalFrame.parentNode.insertBefore(created,menu);
+    routeFrames[routeKey]=created;
+    bindFrame(created);
+    return created;
+  }
+  function prepareFrame(targetFrame){
+    targetFrame=targetFrame||frame;
     try{
-      const d=frame.contentDocument;if(!d||!d.head)return;
+      const d=targetFrame.contentDocument;if(!d||!d.head)return;
       let st=d.getElementById('xw-frame-host-fix');
       if(!st){st=d.createElement('style');st.id='xw-frame-host-fix';d.head.appendChild(st);}
       var isAI=false;try{isAI=/\/pages\/ai-bot\.html$/.test(d.location.pathname);}catch(e){}
       var isMobile=!!(window.matchMedia&&window.matchMedia('(max-width:850px)').matches);
-      if(isAI&&isMobile){frame.style.height='calc(100dvh - 130px)';frame.style.minHeight='0';}
-      else{frame.style.height='';frame.style.minHeight='';}
+      if(isAI&&isMobile){targetFrame.style.height='calc(100dvh - 130px)';targetFrame.style.minHeight='0';}
+      else{targetFrame.style.height='';targetFrame.style.minHeight='';}
       st.textContent=isAI
         ? 'html,body{width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;background:#080f20!important}body{max-width:100%!important;margin:0!important;padding:0!important;position:relative!important}#ai-bot-chat{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}#ai-bot-chat .chat-header{flex:0 0 66px!important;min-height:66px!important}#ai-bot-chat .chat-body{flex:1 1 0!important;min-height:0!important;height:0!important;overflow-y:auto!important}#ai-bot-chat .chat-footer{display:block!important;position:relative!important;flex:0 0 auto!important;flex-shrink:0!important;width:100%!important;min-height:72px!important;z-index:20!important}#ai-bot-chat .chat-input-row{display:flex!important;width:100%!important;min-width:0!important;align-items:center!important}#ai-bot-chat .chat-input-row input{min-width:0!important;width:0!important;flex:1 1 0!important}img,video,canvas,svg{max-width:100%}'
         : 'html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';
@@ -304,24 +330,17 @@ function closeMainMenuOnOutside() {
         d.defaultView.__xwAccountSyncMessageBound=true;
         d.defaultView.addEventListener('message',function(event){
           if(event.origin!==location.origin||!event.data||event.data.type!=='xw-account-sync-refresh')return;
-          var target=d.activeElement;
-          var dirty=!!(target&&/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)&&
-            ((target.type==='file'&&target.files&&target.files.length>0)||
-             (target.value&&target.value!==target.defaultValue)));
-          if(dirty){
-            if(!d.__xwSyncReloadPending){
-              d.__xwSyncReloadPending=true;
-              target.addEventListener('blur',function(){setTimeout(function(){try{d.defaultView.location.reload();}catch(e){}},350);},{once:true});
-            }
-            return;
-          }
-          clearTimeout(d.__xwSyncReloadTimer);
-          d.__xwSyncReloadTimer=setTimeout(function(){try{d.defaultView.location.reload();}catch(e){}},350);
+          // Refresh the active page's data without reloading its document.
+          try{
+            d.defaultView.dispatchEvent(new d.defaultView.CustomEvent('xw-account-sync-refresh',{detail:event.data}));
+            d.dispatchEvent(new d.defaultView.CustomEvent('xw-account-sync-refresh',{detail:event.data}));
+          }catch(e){}
         });
       }
     }catch(e){}
   }
-  frame.addEventListener('load',prepareFrame);
+  function bindFrame(targetFrame){targetFrame.addEventListener('load',function(){prepareFrame(targetFrame);});}
+  bindFrame(originalFrame);
   let shellSyncUid='',shellSyncStream=null,shellSyncTimer=null,shellSyncBusy=false,shellSyncQueued=false;
   function shellApplySnapshot(snapshot){
     if(!snapshot||snapshot.ok!==true||!snapshot.orders||!snapshot.portfolio)return false;
@@ -432,10 +451,16 @@ function closeMainMenuOnOutside() {
       if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
       showPasscodeGate(p);return;
     }
-    if(frame){frame.style.visibility='visible';frame.removeAttribute('aria-hidden');}
     var requestedAsset=p==='market'?(new URLSearchParams(location.search).get('asset')||''):'';
     var next=routes[p]+(requestedAsset?'?asset='+encodeURIComponent(requestedAsset):'');
-    if(frame.getAttribute('src')!==next)frame.src=next;
+    var routeKey=p+(requestedAsset?':'+requestedAsset:'');
+    var nextFrame=routeFrameFor(routeKey,next);
+    if(frame&&frame!==nextFrame){frame.style.display='none';frame.setAttribute('aria-hidden','true');}
+    frame=nextFrame;
+    frame.style.display='block';
+    frame.style.visibility='visible';
+    frame.removeAttribute('aria-hidden');
+    activeRouteKey=routeKey;
     document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
     if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
     if(menu)menu.classList.remove('open');
@@ -3953,25 +3978,18 @@ function closeReferralRewards(){
         if (document.getElementById('twofa-setup-panel')) return;
         const panel = document.createElement('div');
         panel.id = 'twofa-setup-panel';
-        panel.className = 'modal-overlay full-view';
         panel.innerHTML = `
-            <div class="edit-content-container">
-                <div class="edit-nav">
-                    <span class="nav-icon" onclick="window._close2FASetup()">←</span>
-                    <span class="nav-title">2FA Setup</span>
-                    <span></span>
-                </div>
-                <div class="twofa-page-body">
-                    <div class="step-title">Scan QR Code</div>
-                    <div class="step-desc">Open Google Authenticator and scan this QR code, or enter the secret key manually.</div>
-                    <div class="twofa-qr-wrap"><div class="qr-box"><img id="twofa-qr-img" src="" alt="QR"></div></div>
-                    <div class="secret-row"><span class="secret-text" id="twofa-secret-display"></span><button class="copy-btn" onclick="window._copy2FASecret()">Copy</button></div>
-                    <div class="step-title">Verify Code</div>
-                    <div class="step-desc">Enter the 6-digit code from your app to confirm setup.</div>
-                    <div class="verify-row"><input type="text" id="twofa-verify-input" maxlength="6" placeholder="000000" inputmode="numeric" autocomplete="off"></div>
-                    <div class="setup-err" id="twofa-setup-err"></div>
-                    <button class="confirm-btn" onclick="window._confirm2FASetup()">Confirm & Enable</button>
-                </div>
+            <div class="setup-nav"><span class="nav-icon" onclick="window._close2FASetup()">←</span><span class="nav-title">2FA Setup</span><span></span></div>
+            <div class="setup-body">
+                <div class="step-title">Scan QR Code</div>
+                <div class="step-desc">Open Google Authenticator and scan this QR code, or enter the secret key manually.</div>
+                <div style="text-align:center;"><div class="qr-box"><img id="twofa-qr-img" src="" alt="QR"></div></div>
+                <div class="secret-row"><span class="secret-text" id="twofa-secret-display"></span><button class="copy-btn" onclick="window._copy2FASecret()">Copy</button></div>
+                <div class="step-title">Verify Code</div>
+                <div class="step-desc">Enter the 6-digit code from your app to confirm setup.</div>
+                <div class="verify-row"><input type="text" id="twofa-verify-input" maxlength="6" placeholder="000000" inputmode="numeric" autocomplete="off"></div>
+                <div class="setup-err" id="twofa-setup-err"></div>
+                <button class="confirm-btn" onclick="window._confirm2FASetup()">Confirm & Enable</button>
             </div>`;
         document.body.appendChild(panel);
     }
@@ -7448,166 +7466,6 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
   #splash-screen #splash-buttons .xw-splash-alt button { padding:0 3px!important; }
 }
 </style>
-
-
-<style id="xw-v114-backup-twofa-login-center">
-/* 2FA setup uses the same full-page layout and visual system as native wallet settings pages. */
-#twofa-setup-panel.modal-overlay.full-view{
-  position:fixed!important;inset:0!important;width:100%!important;height:100%!important;
-  display:none;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
-  padding:0!important;overflow-y:auto!important;z-index:2147483000!important;
-  background:#080f20!important;color:#edf5ff!important;backdrop-filter:none!important;
-}
-#twofa-setup-panel.modal-overlay.full-view .edit-content-container{
-  width:100%!important;min-height:100dvh!important;height:auto!important;max-width:none!important;
-  display:flex!important;flex-direction:column!important;box-sizing:border-box!important;
-  padding:calc(76px + env(safe-area-inset-top)) 20px 28px!important;
-  overflow:visible!important;background:linear-gradient(145deg,#101d34 0%,#0b1730 100%)!important;
-  border:0!important;border-radius:0!important;box-shadow:none!important;color:#edf5ff!important;
-}
-#twofa-setup-panel .edit-nav{display:flex!important;justify-content:space-between!important;align-items:center!important;
-  padding:14px 0 26px!important;min-height:58px!important;flex-shrink:0!important}
-#twofa-setup-panel .edit-nav .nav-icon{color:#dcecff!important;background:#102541!important;
-  border:1px solid #2d5b8e!important;border-radius:10px!important;padding:7px 12px!important;line-height:1!important}
-#twofa-setup-panel .edit-nav .nav-title{color:#f2f7ff!important;font-size:20px!important;font-weight:600!important}
-#twofa-setup-panel .twofa-page-body{width:100%!important;max-width:620px!important;margin:0 auto!important;box-sizing:border-box!important}
-#twofa-setup-panel .step-title{color:#f2f7ff!important;font-size:20px!important;font-weight:700!important;margin:18px 0 8px!important}
-#twofa-setup-panel .step-desc{color:#a9bdd8!important;font-size:15px!important;line-height:1.55!important;margin:0 0 22px!important}
-#twofa-setup-panel .twofa-qr-wrap{text-align:center!important}
-#twofa-setup-panel .qr-box{background:#fff!important;padding:14px!important;border-radius:16px!important;display:inline-block!important;margin:0 auto 20px!important}
-#twofa-setup-panel .qr-box img{width:180px!important;height:180px!important;display:block!important}
-#twofa-setup-panel .secret-row{background:rgba(20,43,73,.96)!important;border:1px solid rgba(100,160,220,.24)!important;
-  border-radius:12px!important;padding:12px 14px!important;display:flex!important;gap:10px!important;
-  justify-content:space-between!important;align-items:center!important;margin-bottom:24px!important;min-width:0!important}
-#twofa-setup-panel .secret-row .secret-text{overflow-wrap:anywhere!important;color:#eaf4ff!important}
-#twofa-setup-panel .verify-row{display:flex!important;gap:10px!important;margin-bottom:12px!important}
-#twofa-setup-panel .verify-row input{flex:1!important;width:100%!important;max-width:260px!important;
-  background:#09172d!important;border:1px solid #31577f!important;border-radius:10px!important;
-  padding:14px!important;color:#fff!important;font-size:18px!important;text-align:center!important;letter-spacing:4px!important}
-#twofa-setup-panel .setup-err{color:#ff8d9d!important;min-height:20px!important}
-#twofa-setup-panel .confirm-btn{width:100%!important;max-width:420px!important;background:linear-gradient(100deg,#147be8,#08b6d2)!important;
-  color:#fff!important;border:0!important;padding:14px!important;border-radius:12px!important;font-size:16px!important;font-weight:700!important}
-#splash-screen.xw-login-only #splash-buttons,
-#splash-screen.xw-login-only #splash-buttons .xw-splash-primary{
-  width:190px!important;max-width:190px!important;display:flex!important;justify-content:center!important;
-  align-items:center!important;grid-template-columns:1fr!important;margin-left:auto!important;margin-right:auto!important;
-}
-#splash-screen.xw-login-only #splash-buttons #btn-login-wallet{
-  display:flex!important;grid-column:1/-1!important;justify-self:center!important;align-self:center!important;
-  width:100%!important;min-width:190px!important;max-width:190px!important;margin:0 auto!important;
-}
-</style>
-<script id="xw-v114-login-only-centering">
-(function(){
-  function syncLoginOnly(){
-    var splash=document.getElementById('splash-screen');
-    var box=document.getElementById('splash-buttons');
-    if(!splash||!box)return;
-    var create=document.getElementById('btn-create-wallet');
-    var login=document.getElementById('btn-login-wallet');
-    var createVisible=!!(create && getComputedStyle(create).display!=='none' && create.offsetWidth>0);
-    var loginVisible=!!(login && getComputedStyle(login).display!=='none' && login.offsetWidth>0);
-    splash.classList.toggle('xw-login-only',loginVisible&&!createVisible);
-  }
-  function init(){
-    syncLoginOnly();
-    if(window.MutationObserver){
-      var ob=new MutationObserver(syncLoginOnly);
-      ob.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['style','class']});
-    }
-    window.addEventListener('resize',syncLoginOnly);
-    window.addEventListener('pageshow',syncLoginOnly);
-    setTimeout(syncLoginOnly,100);
-    setTimeout(syncLoginOnly,500);
-    setTimeout(syncLoginOnly,1500);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-})();
-</script>
-
-
-<!-- XW V114 targeted follow-up: full splash labels + seamless internal route transitions -->
-<style id="xw-v114-full-labels-smooth-routes">
-/* Keep the three secondary startup actions readable at normal size on narrow phones. */
-#splash-buttons{width:min(92vw,440px)!important;max-width:92vw!important;box-sizing:border-box!important}
-#splash-buttons .xw-splash-alt{
-  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
-  gap:8px!important;width:100%!important;min-width:0!important;overflow:visible!important;
-}
-#splash-buttons .xw-splash-alt button{
-  min-width:0!important;width:100%!important;max-width:none!important;
-  padding:0 5px!important;gap:5px!important;overflow:visible!important;
-  white-space:nowrap!important;font-size:13px!important;line-height:1!important;
-}
-#splash-buttons .xw-splash-alt button span{
-  display:inline-block!important;flex:0 0 auto!important;min-width:max-content!important;
-  max-width:none!important;overflow:visible!important;text-overflow:clip!important;
-  white-space:nowrap!important;font-size:inherit!important;letter-spacing:normal!important;
-}
-#splash-buttons .xw-splash-alt svg{width:17px!important;height:17px!important;flex:0 0 17px!important}
-#splash-buttons .xw-splash-alt button:nth-child(2){gap:5px!important}
-#splash-buttons .xw-splash-alt button:nth-child(2) span{letter-spacing:normal!important}
-#splash-buttons .xw-splash-alt .xw-more-dots{min-width:0!important;flex:0 0 auto!important;letter-spacing:0!important}
-@media(max-width:390px){
-  #splash-buttons{width:94vw!important;max-width:94vw!important}
-  #splash-buttons .xw-splash-alt{gap:6px!important}
-  #splash-buttons .xw-splash-alt button{padding:0 3px!important;gap:4px!important;font-size:12px!important}
-  #splash-buttons .xw-splash-alt svg{width:16px!important;height:16px!important;flex-basis:16px!important}
-}
-@media(max-width:350px){
-  #splash-buttons .xw-splash-alt{gap:4px!important}
-  #splash-buttons .xw-splash-alt button{padding:0 2px!important;font-size:11px!important;gap:3px!important}
-  #splash-buttons .xw-splash-alt svg{width:15px!important;height:15px!important;flex-basis:15px!important}
-}
-/* Internal page changes stay inside the wallet shell; never flash the startup screen. */
-#xw-app-shell,#xw-app-frame{background:#080f20!important}
-#xw-app-frame{
-  display:block!important;opacity:1!important;visibility:visible!important;
-  border:0!important;outline:0!important;color-scheme:dark!important;
-  transition:opacity .14s ease!important;
-  -webkit-backface-visibility:hidden!important;backface-visibility:hidden!important;
-}
-#xw-app-frame[aria-hidden="true"]{visibility:hidden!important}
-</style>
-<script id="xw-v114-smooth-internal-navigation">
-(function(){
-  'use strict';
-  var frame=document.getElementById('xw-app-frame');
-  if(!frame||frame.__xwV114SmoothNav)return;
-  frame.__xwV114SmoothNav=true;
-  frame.style.backgroundColor='#080f20';
-  frame.style.opacity='1';
-  function stabilizeLoadedDocument(){
-    try{
-      var d=frame.contentDocument;
-      if(!d||!d.documentElement)return;
-      d.documentElement.style.backgroundColor='#080f20';
-      d.documentElement.style.colorScheme='dark';
-      if(d.body)d.body.style.backgroundColor='#080f20';
-      if(d.defaultView&&!d.defaultView.__xwV114BeforeUnloadPaint){
-        d.defaultView.__xwV114BeforeUnloadPaint=true;
-        d.defaultView.addEventListener('beforeunload',function(){
-          try{
-            if(d.documentElement)d.documentElement.style.backgroundColor='#080f20';
-            if(d.body)d.body.style.backgroundColor='#080f20';
-          }catch(e){}
-        });
-      }
-    }catch(e){}
-    frame.style.opacity='1';
-    frame.style.visibility='visible';
-    frame.removeAttribute('aria-hidden');
-  }
-  frame.addEventListener('load',stabilizeLoadedDocument);
-  if(frame.contentDocument&&frame.contentDocument.readyState==='complete')stabilizeLoadedDocument();
-  /* Route navigation keeps the same wallet shell and passcode session visible. */
-  window.addEventListener('pageshow',function(){
-    if(document.body.classList.contains('locked-state'))return;
-    frame.style.backgroundColor='#080f20';
-    frame.style.opacity='1';
-  });
-})();
-</script>
 
 </body>
 </html>
@@ -11644,3 +11502,39 @@ html,body{background:#080f20!important}
   window.addEventListener('focus',restore);
 })();
 </script>
+
+
+<style id="xw-v114-icon-only-splash-and-cached-navigation">
+/* Splash alternatives: retain working buttons and icons, remove visible text labels. */
+#splash-buttons .xw-splash-alt button{
+  min-width:56px!important;
+  width:56px!important;
+  max-width:56px!important;
+  padding:0!important;
+  gap:0!important;
+  justify-content:center!important;
+  overflow:hidden!important;
+}
+#splash-buttons .xw-splash-alt button > span:not(.xw-more-dots){display:none!important}
+#splash-buttons .xw-splash-alt button > svg{width:23px!important;height:23px!important;flex:0 0 23px!important}
+#splash-buttons .xw-splash-alt button .xw-more-dots{display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:21px!important;line-height:1!important;letter-spacing:1px!important}
+#splash-buttons .xw-splash-alt{grid-template-columns:repeat(3,56px)!important;justify-content:center!important;gap:14px!important}
+#xw-app-frame,.xw-app-frame-cache{
+  display:block;
+  width:100%;
+  height:calc(100dvh - 64px);
+  min-height:0;
+  border:0!important;
+  background:#080f20!important;
+  color-scheme:dark!important;
+  overflow:auto!important;
+}
+.xw-app-frame-cache{display:none}
+@media(max-width:850px){
+  #xw-app-frame,.xw-app-frame-cache{
+    height:calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+    min-height:0!important;
+    max-height:none!important;
+  }
+}
+</style>
