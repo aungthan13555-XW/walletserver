@@ -2095,6 +2095,16 @@ async function handleCreatePassword() {
             localStorage.setItem('wallet_pass_val', pwdInput);
             localStorage.setItem('KEY_PASS', pwdInput);
 
+            // A newly-created wallet always opens the Wallet dashboard first.
+            // Keep the authenticated session for all internal wallet pages.
+            sessionStorage.setItem('xw_passcode_verified', '1');
+            sessionStorage.setItem('xw_wallet_open_verified', '1');
+            window.__xwPendingRoute = 'wallet';
+            try { history.replaceState({view:'wallet'}, '', '/wallet.html?view=wallet'); } catch(e) {}
+            if (typeof window.__xwResumePendingRoute === 'function') {
+                window.__xwResumePendingRoute();
+            }
+
         } else {
 
             alert(data.message || "密码设置失败，请重试");
@@ -2478,6 +2488,10 @@ async function processPasscode() {
             return;
         }
         sessionStorage.setItem('xw_passcode_verified','1');
+        sessionStorage.setItem('xw_wallet_open_verified','1');
+        // First-time creation must land on Wallet, regardless of any stale route.
+        window.__xwPendingRoute = 'wallet';
+        try { history.replaceState({view:'wallet'}, '', '/wallet.html?view=wallet'); } catch(e) {}
 
         currentInput = '';
         updateDots();
