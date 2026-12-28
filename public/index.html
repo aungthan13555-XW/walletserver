@@ -1,5 +1,18 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080f20"><title>X-Wallet | Multi-Chain Digital Asset Platform</title><style>
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:82px}body{margin:0;background:#080f20;color:#fff;font-family:Inter,Arial,sans-serif;overflow-x:hidden}.top{height:72px;position:sticky;top:0;z-index:50;background:rgba(8,15,32,.97);backdrop-filter:blur(18px);border-bottom:1px solid #1d2b46;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100vw - 1200px)/2))}.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.08em;white-space:nowrap}.logo{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#080f20;overflow:hidden;border:1px solid rgba(83,173,255,.32);box-shadow:none}.logo img{width:100%;height:100%;object-fit:cover;display:block}.links{display:flex;gap:22px;align-items:center}.links a{color:#dbeafe;text-decoration:none;font-size:14px}.links a:hover{color:#45c7ff}.cta{background:linear-gradient(110deg,#1677ef,#10b8df);padding:12px 20px;border-radius:12px;color:white!important;font-weight:700}.marketing-section{width:100%;scroll-margin-top:80px}.section-frame{display:block;width:100%;border:0;min-height:420px;background:#080f20!important;color-scheme:dark}.footer{padding:35px;text-align:center;color:#8ca4c8;border-top:1px solid #1d2b46}@media(max-width:700px){.links{gap:10px}.links a:not(.cta){display:none}.top{height:72px;padding:0 14px;align-items:center}.brand{font-size:14px}.cta{padding:10px 13px;display:inline-flex;align-items:center;min-height:42px}.section-frame{min-height:0;height:auto}}
+
+/* X-WALLET standalone installation guide */
+.install-guide{position:fixed;inset:0;z-index:1000;display:none;overflow-y:auto;background:radial-gradient(ellipse at 50% 0%,rgba(18,116,204,.22),transparent 48%),#080f20;color:#f4f8ff;padding:22px 18px max(28px,env(safe-area-inset-bottom));}
+.install-guide.is-open{display:block}.install-guide-inner{width:min(100%,720px);margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+.ig-top{display:flex;align-items:center;justify-content:space-between;padding:8px 0 22px;border-bottom:1px solid #1d2b46}
+.ig-brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.08em}.ig-brand img{width:42px;height:42px;object-fit:cover;border-radius:11px;border:1px solid rgba(83,173,255,.35)}
+.ig-close{width:42px;height:42px;border:1px solid #294363;border-radius:12px;background:#101d33;color:#dbeafe;font-size:24px;cursor:pointer}
+.ig-heading{text-align:center;padding:34px 0 22px}.ig-heading .eyebrow{color:#54c7f5;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}.ig-heading h1{font-size:clamp(27px,6vw,38px);margin:10px 0 9px}.ig-heading p{color:#9db1ce;margin:0;line-height:1.6}
+.ig-choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 22px}.ig-choice button{border:1px solid #294363;border-radius:15px;background:#0d1930;color:#c5d5ec;padding:16px 12px;font:inherit;font-weight:750;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;min-height:66px}.ig-choice button[aria-pressed="true"]{border-color:#25b9e8;background:linear-gradient(135deg,rgba(22,119,239,.28),rgba(16,184,223,.16));color:#fff;box-shadow:0 0 0 1px rgba(37,185,232,.16) inset}.ig-choice .ig-device{font-size:23px}
+.ig-panel{border:1px solid #233b5b;border-radius:20px;background:linear-gradient(160deg,rgba(18,38,68,.94),rgba(10,20,39,.98));padding:22px;box-shadow:0 18px 55px rgba(0,0,0,.2)}.ig-panel h2{font-size:21px;margin:0 0 8px}.ig-panel .ig-sub{color:#9db1ce;line-height:1.55;margin:0 0 20px}
+.ig-steps{display:grid;gap:14px;list-style:none;padding:0;margin:0}.ig-steps li{display:flex;gap:13px;align-items:flex-start}.ig-num{flex:0 0 30px;height:30px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#1677ef,#10b8df);font-weight:800;color:#fff}.ig-step-copy{padding-top:2px;line-height:1.5}.ig-step-copy strong{display:block;color:#fff;margin-bottom:2px}.ig-step-copy span{color:#a9bdd8;font-size:14px}.ig-step-media{display:block;width:min(100%,420px);height:auto;margin:12px 0 4px;border:1px solid #294363;border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.28)}.ig-steps li{display:block;padding:14px;border:1px solid rgba(42,67,99,.55);border-radius:16px;background:rgba(7,16,31,.38)}.ig-step-head{display:flex;gap:13px;align-items:flex-start}.ig-step-media-wrap{padding-left:43px}.ig-url{color:#54c7f5;font-weight:700;text-decoration:none}
+.ig-tip{margin-top:20px;padding:14px 15px;border:1px solid rgba(61,172,231,.28);border-radius:13px;background:rgba(15,105,166,.12);color:#b8d8f3;font-size:13px;line-height:1.55}.ig-action{width:100%;margin-top:20px;border:0;border-radius:13px;padding:15px 18px;background:linear-gradient(110deg,#1677ef,#10b8df);color:#fff;font:inherit;font-weight:800;cursor:pointer}.ig-action:disabled{opacity:.55;cursor:default}.ig-foot{text-align:center;color:#7189aa;font-size:12px;padding:22px 0 4px}
+@media(max-width:480px){.install-guide{padding-left:14px;padding-right:14px}.ig-heading{padding-top:26px}.ig-panel{padding:18px}.ig-choice button{font-size:14px;gap:7px}.ig-choice .ig-device{font-size:20px}}
 </style>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
@@ -15,38 +28,69 @@
 <script id="xw-pwa-install-controller">
 (() => {
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
-        .catch((error) => console.warn('[X-WALLET PWA] Service worker registration failed:', error));
-    });
+    window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+      .catch((error) => console.warn('[X-WALLET PWA] Service worker registration failed:', error)));
   }
   const installButton = document.getElementById('xw-install-app');
-  if (!installButton) return;
+  const guide = document.getElementById('xw-install-guide');
+  if (!installButton || !guide) return;
   let deferredInstallPrompt = null;
+  const iosTab = document.getElementById('ig-ios-tab');
+  const androidTab = document.getElementById('ig-android-tab');
+  const iosPanel = document.getElementById('ig-ios-panel');
+  const androidPanel = document.getElementById('ig-android-panel');
+  const androidInstallAction = document.getElementById('ig-android-install');
+  androidInstallAction.hidden = true;
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  if (isStandalone) {
-    installButton.hidden = true;
-    return;
+  if (isStandalone) installButton.hidden = true;
+  window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); deferredInstallPrompt = event; androidInstallAction.hidden = false; });
+  function chooseDevice(device) {
+    const ios = device === 'ios';
+    iosTab.setAttribute('aria-pressed', String(ios));
+    androidTab.setAttribute('aria-pressed', String(!ios));
+    iosPanel.hidden = !ios;
+    androidPanel.hidden = ios;
   }
-  window.addEventListener('beforeinstallprompt', (event) => {
-    event.preventDefault();
-    deferredInstallPrompt = event;
+  function openGuide() {
+    chooseDevice(isIos ? 'ios' : 'android');
+    guide.classList.add('is-open');
+    guide.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    document.getElementById(isIos ? 'ig-ios-tab' : 'ig-android-tab').focus();
+  }
+  function closeGuide() {
+    guide.classList.remove('is-open');
+    guide.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    installButton.focus();
+  }
+  installButton.addEventListener('click', openGuide);
+  document.getElementById('ig-close').addEventListener('click', closeGuide);
+  document.getElementById('ig-ios-done').addEventListener('click', closeGuide);
+  iosTab.addEventListener('click', () => chooseDevice('ios'));
+  androidTab.addEventListener('click', () => chooseDevice('android'));
+  androidInstallAction.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try { await deferredInstallPrompt.userChoice; } catch (_) {}
+    deferredInstallPrompt = null;
+    androidInstallAction.hidden = true;
   });
-  installButton.addEventListener('click', async () => {
-    if (isIos) {
-      window.alert('To install X-WALLET on iPhone: tap the Share button in Safari, then choose “Add to Home Screen”, and tap “Add”.');
-      return;
-    }
-    if (deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      try { await deferredInstallPrompt.userChoice; } catch (_) {}
-      deferredInstallPrompt = null;
-      return;
-    }
-    window.alert('To install X-WALLET, open this website in Chrome or your browser menu and choose “Install app” or “Add to Home screen”.');
-  });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && guide.classList.contains('is-open')) closeGuide(); });
 })();
 </script>
+
+
+<section class="install-guide" id="xw-install-guide" aria-hidden="true" aria-labelledby="ig-title">
+ <div class="install-guide-inner">
+  <div class="ig-top"><div class="ig-brand"><img src="/assets/xwallet-mark.png" alt="X-WALLET"><span>X-WALLET</span></div><button class="ig-close" id="ig-close" type="button" aria-label="Close installation guide">×</button></div>
+  <div class="ig-heading"><div class="eyebrow">X-WALLET APP</div><h1 id="ig-title">Install X-WALLET</h1><p>Choose your device to see the installation steps.<br>Install directly from this website — no app store required.</p></div>
+  <div class="ig-choice" role="group" aria-label="Choose your device"><button id="ig-ios-tab" type="button" aria-pressed="true"><span class="ig-device"></span> iPhone / iOS</button><button id="ig-android-tab" type="button" aria-pressed="false"><span class="ig-device">▣</span> Android</button></div>
+  <div class="ig-panel" id="ig-ios-panel"><h2>Install on iPhone</h2><p class="ig-sub">Use Safari to add X-WALLET to your Home Screen.</p><ol class="ig-steps"><li><div class="ig-step-head"><span class="ig-num">1</span><div class="ig-step-copy"><strong>Open this website in Safari</strong><span>Visit <a class="ig-url" href="https://xwalletmarket.com">https://xwalletmarket.com</a> using Safari.</span></div></div><div class="ig-step-media-wrap"><img class="ig-step-media" src="/assets/install-guide/ios-1.png" alt="iPhone Safari Share button guide for xwalletmarket.com" loading="lazy"></div></li><li><div class="ig-step-head"><span class="ig-num">2</span><div class="ig-step-copy"><strong>Tap Share, then Add to Home Screen</strong><span>In Safari’s Share sheet, choose “Add to Home Screen”.</span></div></div><div class="ig-step-media-wrap"><img class="ig-step-media" src="/assets/install-guide/ios-2.png" alt="iPhone Add to Home Screen option guide" loading="lazy"></div></li><li><div class="ig-step-head"><span class="ig-num">3</span><div class="ig-step-copy"><strong>Confirm the X-WALLET shortcut</strong><span>Check the X-WALLET name and <a class="ig-url" href="https://xwalletmarket.com">xwalletmarket.com</a>, then tap “Add”.</span></div></div><div class="ig-step-media-wrap"><img class="ig-step-media" src="/assets/install-guide/ios-3.png" alt="Confirm X-WALLET Add to Home Screen installation" loading="lazy"></div></li></ol><div class="ig-tip">Tip: If “Add to Home Screen” is not shown, make sure this page is open in Safari, not inside another app's built-in browser.</div><button class="ig-action" id="ig-ios-done" type="button">Got it</button></div>
+  <div class="ig-panel" id="ig-android-panel" hidden><h2>Install on Android</h2><p class="ig-sub">Install X-WALLET from Chrome and add it to your app list.</p><ol class="ig-steps"><li><div class="ig-step-head"><span class="ig-num">1</span><div class="ig-step-copy"><strong>Open this website in Chrome</strong><span>Visit <a class="ig-url" href="https://xwalletmarket.com">https://xwalletmarket.com</a> using Chrome.</span></div></div><div class="ig-step-media-wrap"><img class="ig-step-media" src="/assets/install-guide/android-1.png" alt="Android Chrome menu guide for X-WALLET" loading="lazy"></div></li><li><div class="ig-step-head"><span class="ig-num">2</span><div class="ig-step-copy"><strong>Choose “Install app”</strong><span>Some devices may show “Add to Home screen” instead. Confirm the install prompt.</span></div></div><div class="ig-step-media-wrap"><img class="ig-step-media" src="/assets/install-guide/android-2.png" alt="Android install X-WALLET confirmation guide" loading="lazy"></div></li><li><div class="ig-step-head"><span class="ig-num">3</span><div class="ig-step-copy"><strong>Open X-WALLET from your device</strong><span>The silver X-WALLET wallet icon will appear in your app list or Home screen.</span></div></div><div class="ig-step-media-wrap"><img class="ig-step-media" src="/assets/install-guide/android-3.png" alt="X-WALLET installed app icon on Android" loading="lazy"></div></li></ol><div class="ig-tip">If Chrome shows an Install app button below, you can use it directly. Otherwise, follow the browser-menu steps above.</div><button class="ig-action" id="ig-android-install" type="button">Install App</button></div>
+  <div class="ig-foot"><a class="ig-url" href="https://xwalletmarket.com">https://xwalletmarket.com</a> · Official X-WALLET installation guide</div>
+ </div>
+</section>
 
 </body></html>

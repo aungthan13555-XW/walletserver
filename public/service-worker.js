@@ -1,11 +1,17 @@
 /* X-WALLET PWA service worker: cache only public app metadata and icons. */
 'use strict';
-const XW_PWA_CACHE = 'xwallet-pwa-static-v1';
+const XW_PWA_CACHE = 'xwallet-pwa-static-v2';
 const XW_PWA_ASSETS = [
   '/manifest.webmanifest',
   '/assets/pwa-icon-192.png',
   '/assets/pwa-icon-512.png',
-  '/assets/apple-touch-icon.png'
+  '/assets/apple-touch-icon.png',
+  '/assets/install-guide/ios-1.png',
+  '/assets/install-guide/ios-2.png',
+  '/assets/install-guide/ios-3.png',
+  '/assets/install-guide/android-1.png',
+  '/assets/install-guide/android-2.png',
+  '/assets/install-guide/android-3.png'
 ];
 
 self.addEventListener('install', (event) => {
