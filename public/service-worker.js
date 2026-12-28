@@ -1,6 +1,6 @@
 /* X-WALLET PWA service worker: cache only public app metadata and icons. */
 'use strict';
-const XW_PWA_CACHE = 'xwallet-pwa-static-v2';
+const XW_PWA_CACHE = 'xwallet-pwa-static-v3';
 const XW_PWA_ASSETS = [
   '/manifest.webmanifest',
   '/assets/pwa-icon-192.png',
