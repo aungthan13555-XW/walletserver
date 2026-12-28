@@ -7524,6 +7524,91 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
+
+
+<!-- XW V114 targeted follow-up: full splash labels + seamless internal route transitions -->
+<style id="xw-v114-full-labels-smooth-routes">
+/* Keep the three secondary startup actions readable at normal size on narrow phones. */
+#splash-buttons{width:min(92vw,440px)!important;max-width:92vw!important;box-sizing:border-box!important}
+#splash-buttons .xw-splash-alt{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:8px!important;width:100%!important;min-width:0!important;overflow:visible!important;
+}
+#splash-buttons .xw-splash-alt button{
+  min-width:0!important;width:100%!important;max-width:none!important;
+  padding:0 5px!important;gap:5px!important;overflow:visible!important;
+  white-space:nowrap!important;font-size:13px!important;line-height:1!important;
+}
+#splash-buttons .xw-splash-alt button span{
+  display:inline-block!important;flex:0 0 auto!important;min-width:max-content!important;
+  max-width:none!important;overflow:visible!important;text-overflow:clip!important;
+  white-space:nowrap!important;font-size:inherit!important;letter-spacing:normal!important;
+}
+#splash-buttons .xw-splash-alt svg{width:17px!important;height:17px!important;flex:0 0 17px!important}
+#splash-buttons .xw-splash-alt button:nth-child(2){gap:5px!important}
+#splash-buttons .xw-splash-alt button:nth-child(2) span{letter-spacing:normal!important}
+#splash-buttons .xw-splash-alt .xw-more-dots{min-width:0!important;flex:0 0 auto!important;letter-spacing:0!important}
+@media(max-width:390px){
+  #splash-buttons{width:94vw!important;max-width:94vw!important}
+  #splash-buttons .xw-splash-alt{gap:6px!important}
+  #splash-buttons .xw-splash-alt button{padding:0 3px!important;gap:4px!important;font-size:12px!important}
+  #splash-buttons .xw-splash-alt svg{width:16px!important;height:16px!important;flex-basis:16px!important}
+}
+@media(max-width:350px){
+  #splash-buttons .xw-splash-alt{gap:4px!important}
+  #splash-buttons .xw-splash-alt button{padding:0 2px!important;font-size:11px!important;gap:3px!important}
+  #splash-buttons .xw-splash-alt svg{width:15px!important;height:15px!important;flex-basis:15px!important}
+}
+/* Internal page changes stay inside the wallet shell; never flash the startup screen. */
+#xw-app-shell,#xw-app-frame{background:#080f20!important}
+#xw-app-frame{
+  display:block!important;opacity:1!important;visibility:visible!important;
+  border:0!important;outline:0!important;color-scheme:dark!important;
+  transition:opacity .14s ease!important;
+  -webkit-backface-visibility:hidden!important;backface-visibility:hidden!important;
+}
+#xw-app-frame[aria-hidden="true"]{visibility:hidden!important}
+</style>
+<script id="xw-v114-smooth-internal-navigation">
+(function(){
+  'use strict';
+  var frame=document.getElementById('xw-app-frame');
+  if(!frame||frame.__xwV114SmoothNav)return;
+  frame.__xwV114SmoothNav=true;
+  frame.style.backgroundColor='#080f20';
+  frame.style.opacity='1';
+  function stabilizeLoadedDocument(){
+    try{
+      var d=frame.contentDocument;
+      if(!d||!d.documentElement)return;
+      d.documentElement.style.backgroundColor='#080f20';
+      d.documentElement.style.colorScheme='dark';
+      if(d.body)d.body.style.backgroundColor='#080f20';
+      if(d.defaultView&&!d.defaultView.__xwV114BeforeUnloadPaint){
+        d.defaultView.__xwV114BeforeUnloadPaint=true;
+        d.defaultView.addEventListener('beforeunload',function(){
+          try{
+            if(d.documentElement)d.documentElement.style.backgroundColor='#080f20';
+            if(d.body)d.body.style.backgroundColor='#080f20';
+          }catch(e){}
+        });
+      }
+    }catch(e){}
+    frame.style.opacity='1';
+    frame.style.visibility='visible';
+    frame.removeAttribute('aria-hidden');
+  }
+  frame.addEventListener('load',stabilizeLoadedDocument);
+  if(frame.contentDocument&&frame.contentDocument.readyState==='complete')stabilizeLoadedDocument();
+  /* Route navigation keeps the same wallet shell and passcode session visible. */
+  window.addEventListener('pageshow',function(){
+    if(document.body.classList.contains('locked-state'))return;
+    frame.style.backgroundColor='#080f20';
+    frame.style.opacity='1';
+  });
+})();
+</script>
+
 </body>
 </html>
 
