@@ -345,7 +345,7 @@ function closeMainMenuOnOutside() {
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
-  let shellSyncUid='',shellSyncStream=null,shellSyncTimer=null,shellSyncBusy=false,shellSyncQueued=false;
+  let shellSyncUid='',shellSyncStream=null,shellSyncTimer=null,shellSyncPollTimer=null,shellSyncBusy=false,shellSyncQueued=false;
   function shellApplySnapshot(snapshot){
     if(!snapshot||snapshot.ok!==true||!snapshot.orders||!snapshot.portfolio)return false;
     try{
@@ -384,12 +384,12 @@ function closeMainMenuOnOutside() {
     const uid=String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();
     if(!uid||uid===shellSyncUid)return;
     if(shellSyncStream){try{shellSyncStream.close();}catch(e){}shellSyncStream=null;}
+    if(shellSyncPollTimer){clearInterval(shellSyncPollTimer);shellSyncPollTimer=null;}
     shellSyncUid=uid;
+    refreshShellSnapshot(uid);
+    shellSyncPollTimer=setInterval(function(){refreshShellSnapshot(uid);},15000);
     try{
-      const sseAuth=new URLSearchParams();
-      const sseSid=localStorage.getItem('xw_qr_session_id')||'',sseSt=localStorage.getItem('xw_qr_session_token')||'',sseAuthToken=localStorage.getItem('xw_auth_session_token')||'';
-      if(sseSid&&sseSt){sseAuth.set('sid',sseSid);sseAuth.set('st',sseSt);}else if(sseAuthToken){sseAuth.set('auth',sseAuthToken);}
-      const stream=new EventSource('/wallet/'+encodeURIComponent(uid)+'/sse?'+sseAuth.toString());
+      const stream=new EventSource('/wallet/'+encodeURIComponent(uid)+'/sse');
       shellSyncStream=stream;
       const handleAccountEvent=function(evt){
         try{
@@ -1708,7 +1708,7 @@ function updateCommissionBalance(amount) {
 
     function initVIPBalanceSSE(){
         const sse =
-            new EventSource('/wallet/' + encodeURIComponent(uid) + '/sse?' + (function(){var p=new URLSearchParams(),sid=localStorage.getItem('xw_qr_session_id')||'',st=localStorage.getItem('xw_qr_session_token')||'',a=localStorage.getItem('xw_auth_session_token')||'';if(sid&&st){p.set('sid',sid);p.set('st',st);}else if(a)p.set('auth',a);return p.toString();})());
+            new EventSource('' + '/wallet/' + encodeURIComponent(uid) + '/sse');
 
         // 后端推送的是具名 balance 事件，必须用 addEventListener 才能收到（onmessage 只收默认事件）
         sse.addEventListener('balance', function(event){
@@ -2898,14 +2898,6 @@ async function loadReferralNetwork(){
 
 const CHECKIN_BACKEND = "";
 const CHECKIN_KEY = "daily_checkin_state_v1";
-function xwPrivateApiHeaders(){
-  const headers={};
-  const sid=localStorage.getItem('xw_qr_session_id')||'',st=localStorage.getItem('xw_qr_session_token')||'';
-  const auth=localStorage.getItem('xw_auth_session_token')||'';
-  if(sid&&st){headers['X-XW-Device-Session']=sid;headers['X-XW-Device-Token']=st;}
-  else if(auth){headers.Authorization='Bearer '+auth;}
-  return headers;
-}
 
 // 从服务器同步 passcode 到本地 localStorage
 async function syncPasscodeFromServer() {
@@ -3105,16 +3097,22 @@ function loadCheckinState() {
     return { currentDay: 1, lastCheckinDate: null, lastCheckinTime: null, totalEarned: 0, checkedDays: [], checkinHistory: [] };
 }
 
-function saveCheckinState(state) {
+async function saveCheckinState(state) {
     localStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
     const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
-    if (uid) fetch('/api/user/daily-state',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},xwPrivateApiHeaders()),body:JSON.stringify({uid:uid,state:state})}).catch(e=>console.warn('[Daily] cloud save failed',e.message));
+    if (!uid) return true;
+    try {
+        const response = await fetch('/api/user/daily-state', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({uid:uid,state:state}) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) throw new Error(data.error || 'daily-state-save-failed');
+        return true;
+    } catch (e) { console.warn('[Daily] cloud save failed:', e.message); return false; }
 }
 async function xwRestoreDailyState() {
     const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
     if (!uid) return null;
     try {
-        const r = await fetch('/api/user/daily-state?uid='+encodeURIComponent(uid),{cache:'no-store',headers:xwPrivateApiHeaders()});
+        const r = await fetch('/api/user/daily-state?uid='+encodeURIComponent(uid),{cache:'no-store'});
         const j = await r.json();
         if (!r.ok || !j.ok) throw new Error(j.error || 'daily-state-read-failed');
         const local = loadCheckinState();
@@ -3122,12 +3120,17 @@ async function xwRestoreDailyState() {
             const remote = j.state;
             const localTime = Number(local && local.lastCheckinTime) || 0;
             const remoteTime = Number(remote.lastCheckinTime) || 0;
-            const chosen = localTime > remoteTime ? local : remote;
-            if (localTime > remoteTime) fetch('/api/user/daily-state',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},xwPrivateApiHeaders()),body:JSON.stringify({uid:uid,state:local})}).catch(()=>{});
+            const chosen = Object.assign({}, localTime > remoteTime ? local : remote);
+            const history = new Map();
+            [...(Array.isArray(remote.checkinHistory)?remote.checkinHistory:[]),...(Array.isArray(local.checkinHistory)?local.checkinHistory:[])].forEach(function(row){
+                if(!row)return;history.set([row.date||'',row.time||'',row.count||'',row.amount||''].join('|'),row);
+            });
+            chosen.checkinHistory=Array.from(history.values()).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||''))).slice(0,50);
+            if (localTime > remoteTime) await fetch('/api/user/daily-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,state:chosen})});
             localStorage.setItem(CHECKIN_KEY,JSON.stringify(chosen));
             return chosen;
         }
-        if (local && Array.isArray(local.checkinHistory) && local.checkinHistory.length) fetch('/api/user/daily-state',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},xwPrivateApiHeaders()),body:JSON.stringify({uid:uid,state:local})}).catch(()=>{});
+        if (local && Array.isArray(local.checkinHistory) && local.checkinHistory.length) fetch('/api/user/daily-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,state:local})}).catch(()=>{});
         return local;
     } catch(e) { console.warn('[Daily] cloud restore failed',e.message); return null; }
 }
@@ -3225,7 +3228,7 @@ async function openDailyCheckin() {
     
     let state = loadCheckinState();
     state = resetIfWeekComplete(state);
-    saveCheckinState(state);
+    await saveCheckinState(state);
     
     panel.style.display = 'flex';
     renderCheckinDays(state);
@@ -3356,8 +3359,9 @@ async function doDailyCheckin() {
             state.checkedDays = [];
         }
         
-        saveCheckinState(state);
+        const stateSaved = await saveCheckinState(state);
         renderCheckinDays(state);
+        if (!stateSaved) console.warn('[Daily] check-in ledger was credited but daily state sync needs retry.');
         
         msgEl.innerText = '✅ Check-in successful! $' + reward.toFixed(2) + ' added to your balance.';
         
@@ -4601,9 +4605,7 @@ function closeReferralRewards(){
         }
         if (!uid) return;
 
-        var sseParams=new URLSearchParams(),sseSid=localStorage.getItem('xw_qr_session_id')||'',sseSt=localStorage.getItem('xw_qr_session_token')||'',sseAuth=localStorage.getItem('xw_auth_session_token')||'';
-        if(sseSid&&sseSt){sseParams.set('sid',sseSid);sseParams.set('st',sseSt);}else if(sseAuth)sseParams.set('auth',sseAuth);
-        var sseUrl = '/wallet/' + encodeURIComponent(uid) + '/sse?' + sseParams.toString();
+        var sseUrl = '/wallet/' + encodeURIComponent(uid) + '/sse';
         try {
             var es = new EventSource(sseUrl);
 
@@ -6639,16 +6641,15 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     }
     if(snapshot.transfers) localStorage.setItem('xw_user_transfers_v1',JSON.stringify(snapshot.transfers));
     if(snapshot.relatedData) localStorage.setItem('xw_user_related_data_v1',JSON.stringify(snapshot.relatedData));
-    var rewards=snapshot.rewardData||{};
-    var dailyState=rewards.dailyCheckinState||(snapshot.userData&&snapshot.userData.dailyCheckinState);
-    var checkinLedger=rewards.checkinRecords||(snapshot.userData&&snapshot.userData.checkinRecords)||{};
-    var luckyRecords=rewards.luckyWheelRecords||(snapshot.userData&&snapshot.userData.luckyWheelRecords)||{};
-    var rouletteMarker=rewards.rouletteSpinConsumed||(snapshot.userData&&snapshot.userData.rouletteSpinConsumed)||'';
-    if(dailyState){localStorage.setItem('daily_checkin_state_v1',JSON.stringify(dailyState));}
-    localStorage.setItem('daily_checkin_records_v1',JSON.stringify(checkinLedger));
-    localStorage.setItem('roulette_records_v1',JSON.stringify(Object.values(luckyRecords).sort(function(a,b){return Number(b.timestamp||0)-Number(a.timestamp||0);}).slice(0,50)));
-    if(rouletteMarker){localStorage.setItem('roulette_spin_consumed_v1',String(rouletteMarker));}
-    localStorage.setItem('xw_reward_data_v1',JSON.stringify(rewards));
+    var rewardState=snapshot.rewardState||snapshot.userData||{};
+    if(rewardState.checkinRecords){localStorage.setItem('xw_checkin_records_v1',JSON.stringify(rewardState.checkinRecords));}
+    if(rewardState.dailyCheckinState!==undefined){
+      if(rewardState.dailyCheckinState)localStorage.setItem('daily_checkin_state_v1',JSON.stringify(rewardState.dailyCheckinState));
+      else localStorage.removeItem('daily_checkin_state_v1');
+    }
+    if(rewardState.signIn!==undefined){localStorage.setItem('xw_daily_signin_state_v1',rewardState.signIn?'1':'0');}
+    if(rewardState.luckyWheelRecords){localStorage.setItem('roulette_records_v1',JSON.stringify(Object.values(rewardState.luckyWheelRecords||{}).sort(function(a,b){return Number(b.timestamp||0)-Number(a.timestamp||0);})));}
+    if(rewardState.rouletteSpinConsumed!==undefined){localStorage.setItem('roulette_spin_consumed_v1',String(rewardState.rouletteSpinConsumed||''));}
     if(snapshot.userData&&snapshot.userData.notifications){localStorage.setItem('nexbit_notifications_v1',JSON.stringify(snapshot.userData.notifications));}
     if(snapshot.userData&&snapshot.userData.invitedBy){localStorage.setItem('invite_bind_done','1');}
     localStorage.setItem('xw_user_snapshot_v1',JSON.stringify(snapshot));
@@ -6664,14 +6665,11 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     try{
       var headers={'Accept':'application/json'};
       var syncPath='/api/sync/'+encodeURIComponent(uid);
-      var sid=(deviceAuth&&deviceAuth.sessionId)||localStorage.getItem('xw_qr_session_id')||'';
-      var st=(deviceAuth&&deviceAuth.sessionToken)||localStorage.getItem('xw_qr_session_token')||'';
-      var authToken=localStorage.getItem('xw_auth_session_token')||'';
-      if(sid&&st){
+      if(deviceAuth&&deviceAuth.sessionId&&deviceAuth.sessionToken){
         syncPath='/api/device-sync/'+encodeURIComponent(uid);
-        headers['X-XW-Device-Session']=String(sid);
-        headers['X-XW-Device-Token']=String(st);
-      }else if(authToken){headers['Authorization']='Bearer '+authToken;}
+        headers['X-XW-Device-Session']=String(deviceAuth.sessionId);
+        headers['X-XW-Device-Token']=String(deviceAuth.sessionToken);
+      }
       response=await fetch(syncPath,{
         method:'GET',cache:'no-store',credentials:'same-origin',headers:headers,signal:controller?controller.signal:undefined
       });
@@ -6682,7 +6680,9 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     if(!response.ok||snapshot.ok!==true||snapshot.userExists!==true||String(snapshot.uid||'')!==uid||
        !Number.isFinite(Number(snapshot.balance))||!snapshot.portfolio||typeof snapshot.portfolio!=='object'||
        required.some(function(type){return !Array.isArray(orders[type]);})||
-       (deviceAuth&&(!snapshot.userData||typeof snapshot.userData!=='object'||!snapshot.transfers||typeof snapshot.transfers!=='object'||!snapshot.rewardData||typeof snapshot.rewardData!=='object'||!snapshot.recordCounts||typeof snapshot.recordCounts!=='object'))){
+       !snapshot.userData||typeof snapshot.userData!=='object'||
+       !snapshot.transfers||typeof snapshot.transfers!=='object'||
+       !snapshot.rewardState||typeof snapshot.rewardState!=='object'){
       throw new Error(snapshot.error||'Complete wallet account snapshot could not be confirmed');
     }
     return Object.assign({},snapshot,{uid:uid,balance:Number(snapshot.balance),syncedAt:Number(snapshot.syncedAt||Date.now())});
@@ -6697,6 +6697,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       try{
         var snapshot=await window.xwFetchAccountSnapshot(uid,deviceAuth);
         window.xwApplyAccountSnapshot(snapshot);
+        var rewardState=snapshot.rewardState||snapshot.userData||{};
         var summary={
           recharge:snapshot.orders.recharge.length,
           withdraw:snapshot.orders.withdraw.length,
@@ -6707,18 +6708,29 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
           holdings:Object.keys(snapshot.portfolio).length,
           transfers:Array.isArray(snapshot.orders.transfers)?snapshot.orders.transfers.length:Object.keys(snapshot.transfers||{}).length,
           accountData:snapshot.userData?1:0,
-          checkin:Object.keys((snapshot.rewardData&&snapshot.rewardData.checkinRecords)||{}).length,
-          luckyWheel:Object.keys((snapshot.rewardData&&snapshot.rewardData.luckyWheelRecords)||{}).length,
-          hasDailyCheckinState:snapshot.rewardData&&snapshot.rewardData.dailyCheckinState?1:0,
-          hasRouletteMarker:snapshot.rewardData&&snapshot.rewardData.rouletteSpinConsumed?1:0
+          checkinRecords:Object.keys(rewardState.checkinRecords||{}).length,
+          luckyWheelRecords:Object.keys(rewardState.luckyWheelRecords||{}).length,
+          dailyCheckinState:rewardState.dailyCheckinState&&typeof rewardState.dailyCheckinState==='object'?1:0,
+          signIn:rewardState.signIn===true?1:0,
+          rouletteSpinConsumed:String(rewardState.rouletteSpinConsumed||'')?1:0
         };
+        var digestJson=async function(value){var bytes=new TextEncoder().encode(JSON.stringify(value));var digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');};
+        var ordersForDigest={recharge:snapshot.orders.recharge,withdraw:snapshot.orders.withdraw,buysell:snapshot.orders.buysell,swap:snapshot.orders.swap,plan:snapshot.orders.plan,loans:snapshot.orders.loans};
+        var userDataHash=await digestJson(snapshot.userData||{});
+        var ordersHash=await digestJson(ordersForDigest);
+        var portfolioHash=await digestJson(snapshot.portfolio||{});
+        var relatedDataHash=await digestJson(snapshot.relatedData||{});
+        var snapshotHash=await digestJson({userDataHash:userDataHash,ordersHash:ordersHash,portfolioHash:portfolioHash,relatedDataHash:relatedDataHash});
         var confirmed=await api('/api/qr-login/sync-confirm',{
           challengeId:activeChallenge.challengeId,
           pollSecret:activeChallenge.pollSecret,
           uid:uid,
           syncSummary:summary,
-          snapshotHash:await (async function(){var hashable=Object.assign({},snapshot);delete hashable.syncedAt;var bytes=new TextEncoder().encode(JSON.stringify(hashable));var digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');})(),
-          deviceSessionToken:deviceAuth.sessionToken
+          snapshotHash:snapshotHash,
+          userDataHash:userDataHash,
+          ordersHash:ordersHash,
+          portfolioHash:portfolioHash,
+          relatedDataHash:relatedDataHash
         });
         if(confirmed.syncConfirmed===true)return snapshot;
         throw new Error('Firebase did not confirm the desktop snapshot');
@@ -6867,7 +6879,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     approvalInFlight=true;
     var btn=$('xw-qr-approve-btn');if(btn){btn.disabled=true;btn.textContent='Authorizing…';}
     try{
-      await api('/api/qr-login/approve',{qrPayload:scanToken,uid:currentUid,authSessionToken:localStorage.getItem('xw_auth_session_token')||'',deviceSessionId:localStorage.getItem('xw_qr_session_id')||'',deviceSessionToken:localStorage.getItem('xw_qr_session_token')||'',deviceLabel:(/Android|iPhone|iPad/i.test(navigator.userAgent)?'Mobile device':'Phone browser'),walletName:localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'Wallet 1',avatarUrl:localStorage.getItem('KEY_AVATAR')||localStorage.getItem('user_avatar_url')||''});
+      await api('/api/qr-login/approve',{qrPayload:scanToken,uid:currentUid,deviceLabel:(/Android|iPhone|iPad/i.test(navigator.userAgent)?'Mobile device':'Phone browser'),walletName:localStorage.getItem('KEY_NAME')||localStorage.getItem('wallet_user_name')||'Wallet 1',avatarUrl:localStorage.getItem('KEY_AVATAR')||localStorage.getItem('user_avatar_url')||''});
       $('xw-qr-password').value='';
       $('xw-qr-password-step').style.display='none';
       $('xw-qr-approval-prompt').style.display='none';
@@ -9872,19 +9884,22 @@ canvas#lr-wheelCanvas {
     const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
     if(!uid)return getRecords();
     try{
-      const r=await fetch('/api/user/lucky-history?uid='+encodeURIComponent(uid),{cache:'no-store',headers:xwPrivateApiHeaders()});
+      const r=await fetch('/api/user/lucky-history?uid='+encodeURIComponent(uid),{cache:'no-store'});
       const j=await r.json();
       if(r.ok&&j.ok){
-        const localRecords=getRecords();
-        if(Array.isArray(j.list)&&j.list.length)localStorage.setItem('roulette_records_v1',JSON.stringify(j.list.slice(0,50)));
-        else if(localRecords.length){
-          await Promise.all(localRecords.slice(0,50).map(item=>fetch('/api/user/lucky-history',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},xwPrivateApiHeaders()),body:JSON.stringify({uid:uid,item:item})}).catch(()=>null)));
-        }
-        if(j.consumedMarker)localStorage.setItem('roulette_spin_consumed_v1',j.consumedMarker);
-        else {
-          const localMarker=localStorage.getItem('roulette_spin_consumed_v1');
-          if(localMarker)fetch('/api/user/lucky-history',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},xwPrivateApiHeaders()),body:JSON.stringify({uid:uid,consumedMarker:localMarker})}).catch(()=>{});
-        }
+        const localRecords=getRecords(),cloudRecords=Array.isArray(j.list)?j.list:[],byKey=new Map();
+        cloudRecords.concat(localRecords).forEach(function(item){
+          if(!item)return;
+          if(!item.id)item.id='lw_'+String(item.timestamp||Date.now())+'_'+String(Math.abs((String(item.label||'')+String(item.amount||'')).split('').reduce((a,c)=>a+c.charCodeAt(0),0)));
+          byKey.set(String(item.id),item);
+        });
+        const merged=Array.from(byKey.values()).sort((a,b)=>Number(b.timestamp||0)-Number(a.timestamp||0));
+        localStorage.setItem('roulette_records_v1',JSON.stringify(merged));
+        const cloudIds=new Set(cloudRecords.map(item=>String(item.id||'')));
+        await Promise.all(merged.filter(item=>!cloudIds.has(String(item.id||''))).map(item=>fetch('/api/user/lucky-history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,item:item})})));
+        const localMarker=localStorage.getItem('roulette_spin_consumed_v1')||'',marker=String(j.consumedMarker||localMarker);
+        if(marker)localStorage.setItem('roulette_spin_consumed_v1',marker);
+        if(localMarker&&!j.consumedMarker)await fetch('/api/user/lucky-history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,consumedMarker:localMarker})});
       }
     }catch(e){console.warn('[Lucky] cloud restore failed',e.message);}
     return getRecords();
@@ -9893,6 +9908,7 @@ canvas#lr-wheelCanvas {
     try {
       const records = getRecords();
       const item = {
+        id: 'lw_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,10),
         time: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }),
         label: prize.label,
         amount: prize.amount || 0,
@@ -9903,7 +9919,7 @@ canvas#lr-wheelCanvas {
       if (records.length > 50) records.length = 50;
       localStorage.setItem('roulette_records_v1', JSON.stringify(records));
       const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
-      if(uid)fetch('/api/user/lucky-history',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},xwPrivateApiHeaders()),body:JSON.stringify({uid:uid,item:item})}).catch(e=>console.warn('[Lucky] record save failed',e.message));
+      if(uid)fetch('/api/user/lucky-history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,item:item})}).catch(e=>console.warn('[Lucky] record save failed',e.message));
     } catch(e) {
       console.error('recordResult error:', e);
     }
@@ -9962,7 +9978,7 @@ canvas#lr-wheelCanvas {
       const marker = seven.date + '|' + seven.time;
       localStorage.setItem('roulette_spin_consumed_v1', marker);
       const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
-      if(uid)fetch('/api/user/lucky-history',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},xwPrivateApiHeaders()),body:JSON.stringify({uid:uid,consumedMarker:marker})}).catch(e=>console.warn('[Lucky] marker save failed',e.message));
+      if(uid)fetch('/api/user/lucky-history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,consumedMarker:marker})}).catch(e=>console.warn('[Lucky] marker save failed',e.message));
       return true;
     } catch(e) { return false; }
   }
@@ -11486,7 +11502,7 @@ html,body{background:#080f20!important}
  el('xw-recovery-reveal').addEventListener('click',async function(){var uid=getUid(),saved=readLocalBackup(uid),password=el('xw-recovery-backup-password').value||'',button=el('xw-recovery-reveal');if(!saved){setStatus('xw-recovery-backup-status','No encrypted phrase copy is available on this device. If you already have your original phrase, keep it. Use Re-backup only if you intend to replace it.',false);return;}if(password.length<6){setStatus('xw-recovery-backup-status','Enter your X-WALLET login password to unlock the encrypted recovery phrase.',false);return;}button.disabled=true;button.textContent='Unlocking…';try{phrase=await decryptPhraseLocally(saved,password);phraseWasGeneratedByUser=false;renderPhrase(phrase);setStatus('xw-recovery-backup-status','Saved recovery phrase unlocked. Keep it offline and never share it.',true);}catch(e){setStatus('xw-recovery-backup-status','Unable to unlock the saved phrase. Check your login password.',false);}finally{button.disabled=false;button.textContent='View Saved Phrase';}});
  el('xw-recovery-copy').addEventListener('click',async function(){try{if(!phrase)throw new Error('First select View Saved Phrase or Re-backup to display your recovery words.');if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(phrase);}else{var area=document.createElement('textarea');area.value=phrase;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();var ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('Clipboard unavailable');}setStatus('xw-recovery-backup-status','Recovery phrase copied. Store it offline and do not share it.',true);}catch(e){setStatus('xw-recovery-backup-status',e.message==='Clipboard unavailable'?'Unable to copy automatically. Please write the 12 words down carefully.':e.message,false);}});
  el('xw-recovery-save').addEventListener('click',async function(){var uid=getUid(),password=el('xw-recovery-backup-password').value||'',button=el('xw-recovery-save');if(!uid){setStatus('xw-recovery-backup-status','Please log in again before backing up.',false);return;}if(password.length<6){setStatus('xw-recovery-backup-status','Enter your current X-WALLET login password to authorize the backup.',false);return;}if(!phrase||!phraseWasGeneratedByUser){setStatus('xw-recovery-backup-status','To replace or create a recovery phrase, select Re-backup first. Viewing an existing phrase does not require another backup.',false);return;}button.disabled=true;button.textContent='Backing up…';try{var localRecord=await encryptPhraseLocally(phrase,password);var hash=await phraseHash(phrase);var result=await post('/api/recovery/snapshot/backup',{userId:uid,phraseHash:hash,password:password});try{localStorage.setItem(storageKey(uid),JSON.stringify(localRecord));}catch(storageError){console.warn('[XW Recovery] Encrypted local copy could not be saved',storageError);}phraseWasGeneratedByUser=false;syncBackupState();setStatus('xw-recovery-backup-status','Backup saved successfully. Keep your 12 words offline. Snapshot version '+String(result.snapshotVersion||'1')+'.',true);el('xw-recovery-backup-password').value='';}catch(e){setStatus('xw-recovery-backup-status',e.message||'Recovery backup failed.',false);}finally{button.disabled=false;button.textContent='Secure Backup';}});
- el('xw-recovery-restore').addEventListener('click',async function(){var value=normalizePhrase(el('xw-recovery-restore-phrase').value),button=el('xw-recovery-restore');if(value.split(' ').length!==12){setStatus('xw-recovery-restore-status','Enter all 12 recovery words in the correct order.',false);return;}button.disabled=true;button.textContent='Verifying…';try{var hash=await phraseHash(value);var result=await post('/api/recovery/snapshot/restore',{phraseHash:hash,deviceLabel:'Recovered mobile device'});if(!result.userExists||!result.orders||!result.portfolio||!result.userData||!result.rewardData||!result.recordCounts||!result.deviceSession||!result.deviceSession.sessionId||!result.deviceSession.sessionToken)throw new Error('The backup is incomplete or a secure device session could not be created.');if(typeof window.xwApplyAccountSnapshot!=='function')throw new Error('Wallet restore module is unavailable. Reload and try again.');window.xwApplyAccountSnapshot(result);['wallet_uid','nexbit_uid','userid','xw_uid'].forEach(function(k){localStorage.setItem(k,String(result.uid));});localStorage.setItem('xw_qr_session_id',String(result.deviceSession.sessionId));localStorage.setItem('xw_qr_session_token',String(result.deviceSession.sessionToken));localStorage.setItem('xw_account_recovered_at',String(Date.now()));sessionStorage.setItem('xw_passcode_verified','1');sessionStorage.setItem('xw_wallet_open_verified','1');sessionStorage.setItem('xw_auth_session_verified','1');setStatus('xw-recovery-restore-status','Account data restored and this phone has been authorized. Reopening your X-WALLET account…',true);setTimeout(function(){window.location.replace('/wallet.html?view=wallet&recovered=1');},700);}catch(e){setStatus('xw-recovery-restore-status',e.message||'Unable to restore this account.',false);}finally{button.disabled=false;button.textContent='Verify & Restore';}});
+ el('xw-recovery-restore').addEventListener('click',async function(){var value=normalizePhrase(el('xw-recovery-restore-phrase').value),button=el('xw-recovery-restore');if(value.split(' ').length!==12){setStatus('xw-recovery-restore-status','Enter all 12 recovery words in the correct order.',false);return;}button.disabled=true;button.textContent='Verifying…';try{var hash=await phraseHash(value);var result=await post('/api/recovery/snapshot/restore',{phraseHash:hash});if(!result.userExists||!result.orders||!result.portfolio||!result.userData)throw new Error('The backup is incomplete. Contact X-WALLET support before proceeding.');if(typeof window.xwApplyAccountSnapshot!=='function')throw new Error('Wallet restore module is unavailable. Reload and try again.');window.xwApplyAccountSnapshot(result);['wallet_uid','nexbit_uid','userid','xw_uid'].forEach(function(k){localStorage.setItem(k,String(result.uid));});localStorage.setItem('xw_account_recovered_at',String(Date.now()));sessionStorage.setItem('xw_passcode_verified','1');sessionStorage.setItem('xw_wallet_open_verified','1');sessionStorage.setItem('xw_auth_session_verified','1');setStatus('xw-recovery-restore-status','Account data restored. Reopening your X-WALLET account…',true);setTimeout(function(){window.location.replace('/wallet.html?view=wallet&recovered=1');},700);}catch(e){setStatus('xw-recovery-restore-status',e.message||'Unable to restore this account.',false);}finally{button.disabled=false;button.textContent='Verify & Restore';}});
  syncBackupState();
 })();
 </script>

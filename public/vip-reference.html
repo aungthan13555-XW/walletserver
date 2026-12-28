@@ -2583,8 +2583,40 @@ function loadCheckinState() {
     return { currentDay: 1, lastCheckinDate: null, lastCheckinTime: null, totalEarned: 0, checkedDays: [], checkinHistory: [] };
 }
 
-function saveCheckinState(state) {
+async function saveCheckinState(state) {
     localStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
+    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+    if (!uid) return true;
+    try {
+        const response = await fetch(CHECKIN_BACKEND + '/api/user/daily-state', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({uid:uid,state:state}) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) throw new Error(data.error || 'daily-state-save-failed');
+        return true;
+    } catch (e) { console.warn('[Check-in] cloud save failed:', e.message); return false; }
+}
+async function syncDailyStateFromCloud() {
+    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+    if (!uid) return loadCheckinState();
+    try {
+        const response = await fetch(CHECKIN_BACKEND + '/api/user/daily-state?uid=' + encodeURIComponent(uid), { cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok || !data.ok || !data.state) return loadCheckinState();
+        const local = loadCheckinState(), cloud = data.state;
+        const localIsNewer = Number(local.lastCheckinTime || 0) > Number(cloud.lastCheckinTime || 0);
+        const merged = Object.assign({}, localIsNewer ? local : cloud);
+        const byKey = new Map();
+        [...(Array.isArray(cloud.checkinHistory) ? cloud.checkinHistory : []), ...(Array.isArray(local.checkinHistory) ? local.checkinHistory : [])].forEach(function(row) {
+            if (!row) return;
+            byKey.set([row.date || '', row.time || '', row.count || '', row.amount || ''].join('|'), row);
+        });
+        merged.checkinHistory = Array.from(byKey.values()).sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || ''))).slice(0,50);
+        if (localIsNewer) await saveCheckinState(merged);
+        else localStorage.setItem(CHECKIN_KEY, JSON.stringify(merged));
+        return merged;
+    } catch (e) {
+        console.warn('[Check-in] cloud restore failed:', e.message);
+        return loadCheckinState();
+    }
 }
 
 function resetIfWeekComplete(state) {
@@ -2673,21 +2705,17 @@ function renderCheckinDays(state) {
     }
 }
 
-function openDailyCheckin() {
+async function openDailyCheckin() {
     const panel = document.getElementById('daily-checkin-panel');
     if (!panel) return;
-    
-    let state = loadCheckinState();
-    state = resetIfWeekComplete(state);
-    saveCheckinState(state);
-    
     panel.style.display = 'flex';
+    let state = await syncDailyStateFromCloud();
+    state = resetIfWeekComplete(state);
+    await saveCheckinState(state);
     renderCheckinDays(state);
     renderCheckinHistory(state);
     document.getElementById('checkin-msg').innerText = '';
     document.getElementById('checkin-msg').className = 'checkin-msg';
-    
-    // Apply language
     if (typeof window.applyLanguage === 'function') window.applyLanguage();
 }
 
@@ -2811,8 +2839,9 @@ async function doDailyCheckin() {
             state.checkedDays = [];
         }
         
-        saveCheckinState(state);
+        const stateSaved = await saveCheckinState(state);
         renderCheckinDays(state);
+        if (!stateSaved) console.warn('[Check-in] daily state sync needs retry.');
         
         msgEl.innerText = '✅ Check-in successful! $' + reward.toFixed(2) + ' added to your balance.';
         
@@ -7735,17 +7764,46 @@ canvas#lr-wheelCanvas {
       return raw ? JSON.parse(raw) : [];
     } catch(e) { return []; }
   }
+  async function xwLoadLuckyHistory() {
+    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+    if (!uid) return getRecords();
+    try {
+      const response = await fetch('/api/user/lucky-history?uid=' + encodeURIComponent(uid), { cache: 'no-store' });
+      const data = await response.json();
+      if (response.ok && data.ok) {
+        const local = getRecords(), cloud = Array.isArray(data.list) ? data.list : [], merged = new Map();
+        cloud.concat(local).forEach(function(item) {
+          if (!item) return;
+          const key = String(item.id || [item.timestamp || '', item.time || '', item.label || '', item.amount || ''].join('|'));
+          merged.set(key, item);
+        });
+        const records = Array.from(merged.values()).sort((a,b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+        localStorage.setItem('roulette_records_v1', JSON.stringify(records));
+        const cloudIds = new Set(cloud.map(item => String(item.id || '')));
+        await Promise.all(records.filter(item => !cloudIds.has(String(item.id || ''))).map(item =>
+          fetch('/api/user/lucky-history', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({uid:uid,item:item}) })
+        ));
+        if (data.consumedMarker) localStorage.setItem('roulette_spin_consumed_v1', String(data.consumedMarker));
+      }
+    } catch(e) { console.warn('[Lucky] cloud sync failed:', e.message); }
+    return getRecords();
+  }
   function recordResult(prize) {
     try {
       const records = getRecords();
       const item = {
+        id: 'lw_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,10),
         time: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }),
         label: prize.label,
-        amount: prize.amount || 0
+        amount: prize.amount || 0,
+        type: prize.type || '',
+        timestamp: Date.now()
       };
       records.unshift(item);
       if (records.length > 50) records.length = 50;
       localStorage.setItem('roulette_records_v1', JSON.stringify(records));
+      const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+      if (uid) fetch('/api/user/lucky-history', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({uid:uid,item:item}) }).catch(e => console.warn('[Lucky] record save failed:', e.message));
     } catch(e) {
       console.error('recordResult error:', e);
     }
@@ -7766,7 +7824,8 @@ canvas#lr-wheelCanvas {
     recordList.innerHTML = html;
   }
 
-  recordBtn.addEventListener('click', function() {
+  recordBtn.addEventListener('click', async function() {
+    await xwLoadLuckyHistory();
     renderRecords();
     recordModal.classList.add('show');
   });
@@ -7776,6 +7835,37 @@ canvas#lr-wheelCanvas {
   checkinClose.addEventListener('click', function() { checkinModal.classList.remove('show'); });
   checkinOk.addEventListener('click', function() { checkinModal.classList.remove('show'); });
 
+
+  // Poll Firebase reward state so another signed-in device sees changes promptly.
+  async function xwRefreshRewardState() {
+    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+    if (!uid || document.hidden) return;
+    try {
+      const [dailyResponse, luckyResponse] = await Promise.all([
+        fetch('/api/user/daily-state?uid=' + encodeURIComponent(uid), { cache: 'no-store' }),
+        fetch('/api/user/lucky-history?uid=' + encodeURIComponent(uid), { cache: 'no-store' })
+      ]);
+      const [daily, lucky] = await Promise.all([dailyResponse.json(), luckyResponse.json()]);
+      if (dailyResponse.ok && daily.ok && daily.state) {
+        const local = loadCheckinState(), cloud = daily.state;
+        if (Number(cloud.lastCheckinTime || 0) >= Number(local.lastCheckinTime || 0)) localStorage.setItem(CHECKIN_KEY, JSON.stringify(cloud));
+      }
+      if (luckyResponse.ok && lucky.ok) {
+        const local = getRecords(), cloud = Array.isArray(lucky.list) ? lucky.list : [], map = new Map();
+        cloud.concat(local).forEach(function(item) {
+          if (!item) return;
+          const key = String(item.id || [item.timestamp || '', item.time || '', item.label || '', item.amount || ''].join('|'));
+          map.set(key, item);
+        });
+        localStorage.setItem('roulette_records_v1', JSON.stringify(Array.from(map.values()).sort((a,b)=>Number(b.timestamp||0)-Number(a.timestamp||0))));
+        if (lucky.consumedMarker) localStorage.setItem('roulette_spin_consumed_v1', String(lucky.consumedMarker));
+      }
+      if (typeof updateStartBtnState === 'function') updateStartBtnState();
+    } catch (e) { console.warn('[Reward sync] refresh failed:', e.message); }
+  }
+  setInterval(xwRefreshRewardState, 15000);
+  window.addEventListener('focus', xwRefreshRewardState);
+  document.addEventListener('visibilitychange', xwRefreshRewardState);
 
   // ==== 7-day consecutive check-in eligibility ====
   function isSpinEligible() {
@@ -7800,7 +7890,10 @@ canvas#lr-wheelCanvas {
       if (!state || !Array.isArray(state.checkinHistory)) return false;
       const seven = state.checkinHistory.find(function(h) { return h && h.count === 7; });
       if (!seven) return false;
-      localStorage.setItem('roulette_spin_consumed_v1', seven.date + '|' + seven.time);
+      const marker = seven.date + '|' + seven.time;
+      localStorage.setItem('roulette_spin_consumed_v1', marker);
+      const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+      if (uid) fetch('/api/user/lucky-history', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({uid:uid,consumedMarker:marker}) }).catch(e => console.warn('[Lucky] marker save failed:', e.message));
       return true;
     } catch(e) { return false; }
   }
