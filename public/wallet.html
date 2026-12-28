@@ -273,6 +273,17 @@ function closeMainMenuOnOutside() {
 </style><script>
 (function(){
   const frame=document.getElementById('xw-app-frame');
+  // A fresh visit from the public Home page must always re-check the wallet passcode.
+  // The auth=required marker is added only by the public Open X-Wallet entry link.
+  // Keep the verified flag for the lifetime of the current wallet visit so internal
+  // Wallet/Order/Trade/Swap/etc. navigation never asks for the passcode again.
+  const walletEntryParams=new URLSearchParams(location.search);
+  if(walletEntryParams.get('auth')==='required'){
+    try{
+      sessionStorage.removeItem('xw_passcode_verified');
+      sessionStorage.removeItem('xw_wallet_open_verified');
+    }catch(e){}
+  }
   const menu=document.getElementById('xw-more-menu');
   const routes={wallet:'/pages/dashboard.html',dashboard:'/pages/dashboard.html',market:'/pages/market.html',deposit:'/pages/deposit.html',trade:'/pages/trade.html',plan:'/pages/plan.html',swap:'/pages/swap.html',loan:'/pages/loan.html',withdraw:'/pages/withdraw.html',order:'/pages/order.html',faq:'/pages/faq.html', 'ai-bot':'/pages/ai-bot.html'};
   function prepareFrame(){
