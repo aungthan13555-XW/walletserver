@@ -53,6 +53,25 @@ function safeEqualHex(a, b) {
 function safeUid(uid) {
   return typeof uid === 'string' && uid.length >= 2 && uid.length <= 512 && !/[.#$\[\]]/.test(uid) && !uid.includes('{{') && !uid.includes('}}');
 }
+function verifyAuthSession(token, uid) {
+  try {
+    const secret=String(process.env.AUTH_SESSION_SECRET||'');
+    if(secret.length<32)return false;
+    const parts=String(token||'').split('.');
+    if(parts.length!==2)return false;
+    const expected=crypto.createHmac('sha256',secret).update(parts[0]).digest('base64url');
+    const a=Buffer.from(expected),b=Buffer.from(parts[1]);
+    if(a.length!==b.length||!a.length||!crypto.timingSafeEqual(a,b))return false;
+    const payload=JSON.parse(Buffer.from(parts[0],'base64url').toString('utf8'));
+    return String(payload.uid||'')===String(uid||'')&&Number(payload.exp)>Math.floor(Date.now()/1000);
+  } catch(_) { return false; }
+}
+async function verifyDeviceSession(uid, sessionId, sessionToken) {
+  if(!/^[a-f0-9]{32}$/i.test(String(sessionId||''))||!/^[a-f0-9]{64}$/i.test(String(sessionToken||'')))return false;
+  const snap=await db.ref(`users/${uid}/deviceSessions/${sessionId}`).once('value');
+  const session=snap.val()||{};
+  return session.status==='active'&&safeEqualHex(hash(sessionToken),session.tokenHash);
+}
 async function verifyPassword(user, password) {
   // The wallet's current login password is stored at settings.loginPassword.
   // Use this single source of truth for QR approval and device management;
@@ -142,13 +161,16 @@ router.post('/create', async (_req, res) => {
 router.post('/approve', async (req, res) => {
   if (!requireDb(res)) return;
   try {
-    const { qrPayload, uid, deviceLabel, walletName, avatarUrl } = req.body || {};
+    const { qrPayload, uid, deviceLabel, walletName, avatarUrl, authSessionToken, deviceSessionId, deviceSessionToken } = req.body || {};
     const match = /^xwqr:([a-f0-9]{32}):([a-f0-9]{64})$/i.exec(String(qrPayload || ''));
     // Possession of the short-lived, one-time QR secret from the already-open
     // wallet scanner is the approval. No second button or password is needed.
     if (!match || !safeUid(String(uid || ''))) {
       return res.status(400).json({ ok: false, error: 'invalid-approval-request' });
     }
+    const authenticated=verifyAuthSession(authSessionToken,uid)||
+      await verifyDeviceSession(String(uid),deviceSessionId,deviceSessionToken);
+    if(!authenticated)return res.status(401).json({ok:false,error:'wallet-session-required'});
     const challengeId = match[1];
     const scanSecret = match[2];
     const uidTag = hash(String(uid)).slice(0, 10);
@@ -435,7 +457,7 @@ router.post('/poll', async (req, res) => {
 router.post('/sync-confirm', async (req, res) => {
   if (!requireDb(res)) return;
   try {
-    const { challengeId, pollSecret, uid, syncSummary, snapshotHash } = req.body || {};
+    const { challengeId, pollSecret, uid, syncSummary, snapshotHash, deviceSessionToken } = req.body || {};
     if (!/^[a-f0-9]{32}$/i.test(String(challengeId || '')) ||
         !/^[a-f0-9]{64}$/i.test(String(pollSecret || '')) ||
         !/^[a-f0-9]{64}$/i.test(String(snapshotHash || '')) ||
@@ -458,13 +480,41 @@ router.post('/sync-confirm', async (req, res) => {
     if (session.status !== 'active' || session.tokenHash !== challenge.sessionTokenHash) {
       return res.status(409).json({ ok:false, error:'qr-device-session-not-active' });
     }
+    // Re-read the authoritative snapshot from the Crypto backend using the
+    // just-approved device credential. Never trust the browser's hash alone.
+    const backendBase=String(process.env.BACKEND_API_URL||'').trim().replace(/\/$/,'');
+    if(!backendBase)return res.status(503).json({ok:false,error:'backend-snapshot-verification-not-configured'});
+    // The desktop presents its session token over HTTPS; only its hash is stored in Firebase.
+    const derivedToken=String(deviceSessionToken||'');
+    if(!derivedToken || hash(derivedToken)!==String(challenge.sessionTokenHash||'')) {
+      return res.status(409).json({ok:false,error:'qr-device-session-proof-unavailable'});
+    }
+    const backendResponse=await fetch(backendBase+'/api/device-sync/'+encodeURIComponent(uid),{
+      method:'GET',headers:{'Accept':'application/json','X-XW-Device-Session':String(challenge.sessionId),'X-XW-Device-Token':derivedToken},
+      cache:'no-store'
+    });
+    if(!backendResponse.ok)return res.status(503).json({ok:false,error:'authoritative-snapshot-read-failed'});
+    const authoritativeSnapshot=await backendResponse.json();
+    const hashableSnapshot={...authoritativeSnapshot};delete hashableSnapshot.syncedAt;
+    const authoritativeHash=hash(JSON.stringify(hashableSnapshot));
+    if(!safeEqualHex(authoritativeHash,String(snapshotHash).toLowerCase())) {
+      return res.status(409).json({ok:false,error:'desktop-snapshot-does-not-match-firebase'});
+    }
     const safeSummary = {};
-    ['recharge','withdraw','buysell','swap','plan','loans','holdings','transfers','accountData'].forEach(key => {
+    ['recharge','withdraw','buysell','swap','plan','loans','holdings','transfers','accountData','checkin','luckyWheel','hasDailyCheckinState','hasRouletteMarker'].forEach(key => {
       const value = syncSummary && syncSummary[key];
       if (Number.isFinite(Number(value))) safeSummary[key] = Math.max(0, Math.min(1000000, Number(value)));
     });
-    if (Number(safeSummary.accountData || 0) < 1 || !Number.isFinite(Number(safeSummary.transfers))) {
-      return res.status(409).json({ ok:false, error:'complete-account-snapshot-required' });
+    const counts=authoritativeSnapshot.recordCounts||{};
+    const expected={
+      recharge:Number(counts.recharge||0),withdraw:Number(counts.withdraw||0),buysell:Number(counts.buysell||0),
+      swap:Number(counts.swap||0),plan:Number(counts.plan||0),loans:Number(counts.loans||0),
+      holdings:Object.keys(authoritativeSnapshot.portfolio||{}).length,transfers:Number(counts.transfers||0),
+      accountData:authoritativeSnapshot.userData?1:0,checkin:Number(counts.checkin||0),luckyWheel:Number(counts.luckyWheel||0),
+      hasDailyCheckinState:Number(counts.hasDailyCheckinState||0),hasRouletteMarker:Number(counts.hasRouletteMarker||0)
+    };
+    if(Object.keys(expected).some(key=>Number(safeSummary[key])!==expected[key])) {
+      return res.status(409).json({ok:false,error:'account-snapshot-record-count-mismatch',expected});
     }
     const confirmedAt = Date.now();
     await ref.transaction(current => {
