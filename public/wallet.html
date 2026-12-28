@@ -125,8 +125,10 @@
     </div>
 
     <div id="splash-buttons" style="display:none; flex-direction:column; align-items:center; gap:8px; margin-top:30px;">
+      <div class="xw-splash-primary">
         <button id="btn-create-wallet" onclick="startCreateWallet()" style="width:200px; padding:12px 0; color:#fff; background:linear-gradient(135deg, #1a73e8, #4da6ff); box-shadow:0 0 20px rgba(33,139,255,0.5); border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">Create new wallet</button>
         <button id="btn-login-wallet" onclick="startLoginWallet()" style="width:200px; min-height:52px; padding:12px 0; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.2; background:transparent; color:#218bff; border:1px solid #218bff; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">Login Wallet</button>
+      </div>
         <div class="xw-splash-or"><span></span><b>OR</b><span></span></div>
         <div class="xw-splash-alt">
           <button type="button" onclick="xwOpenEmailLogin()" aria-label="Email Login"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="m4 6 8 6 8-6"/></svg><span>Email</span></button>
@@ -7374,6 +7376,71 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
   };
 })();
 </script>
+
+
+<style id="xw-splash-button-layout-restored">
+/* Startup layout: two wallet actions, OR separator, then three alternative sign-in actions. */
+#splash-screen #splash-buttons {
+  position:fixed!important; left:50%!important; right:auto!important; top:auto!important;
+  bottom:13.5%!important; transform:translateX(-50%)!important;
+  display:none; flex-direction:column!important; align-items:stretch!important;
+  justify-content:flex-start!important; gap:9px!important;
+  width:min(92vw,440px)!important; max-width:92vw!important; margin:0!important;
+  padding:0!important; box-sizing:border-box!important; z-index:10000002!important;
+}
+#splash-screen #splash-buttons .xw-splash-primary {
+  display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:10px!important; width:100%!important; min-width:0!important;
+}
+#splash-screen #splash-buttons #btn-create-wallet,
+#splash-screen #splash-buttons #btn-login-wallet {
+  display:flex!important; align-items:center!important; justify-content:center!important;
+  width:100%!important; min-width:0!important; height:48px!important; min-height:48px!important;
+  padding:0 6px!important; box-sizing:border-box!important; white-space:nowrap!important;
+  font-size:clamp(12px,3.2vw,14px)!important; line-height:1.1!important; border-radius:12px!important;
+}
+#splash-screen #splash-buttons .xw-splash-or {
+  display:flex!important; align-items:center!important; justify-content:center!important;
+  width:100%!important; margin:0!important; gap:12px!important;
+  color:#8996a8!important; font-size:12px!important; letter-spacing:1.5px!important;
+}
+#splash-screen #splash-buttons .xw-splash-or span {
+  display:block!important; height:1px!important; flex:1 1 auto!important;
+  background:rgba(148,163,184,.28)!important;
+}
+#splash-screen #splash-buttons .xw-splash-or b { color:#8996a8!important; font-weight:600!important; }
+#splash-screen #splash-buttons .xw-splash-alt {
+  display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-items:stretch!important; justify-content:center!important;
+  gap:8px!important; width:100%!important; min-width:0!important;
+}
+#splash-screen #splash-buttons .xw-splash-alt button {
+  display:flex!important; align-items:center!important; justify-content:center!important;
+  gap:5px!important; width:100%!important; min-width:0!important;
+  height:48px!important; min-height:48px!important; padding:0 5px!important;
+  box-sizing:border-box!important; white-space:nowrap!important; overflow:hidden!important;
+  border:1px solid rgba(65,151,226,.58)!important; border-radius:12px!important;
+  background:linear-gradient(145deg,rgba(20,51,88,.96),rgba(9,24,48,.98))!important;
+  color:#eaf4ff!important; font-size:clamp(10px,2.9vw,13px)!important; font-weight:750!important;
+}
+#splash-screen #splash-buttons .xw-splash-alt button span {
+  display:inline-block!important; min-width:0!important; overflow:hidden!important;
+  text-overflow:clip!important; white-space:nowrap!important;
+}
+#splash-screen #splash-buttons .xw-splash-alt svg {
+  width:17px!important; height:17px!important; flex:0 0 17px!important;
+}
+#splash-screen #splash-buttons .xw-splash-alt button:nth-child(2) { gap:4px!important; }
+#splash-screen #splash-buttons .xw-splash-alt .xw-more-dots { flex:0 0 auto!important; letter-spacing:0!important; }
+@media(max-width:380px) {
+  #splash-screen #splash-buttons { width:94vw!important; gap:7px!important; }
+  #splash-screen #splash-buttons .xw-splash-primary { gap:7px!important; }
+  #splash-screen #splash-buttons #btn-create-wallet,
+  #splash-screen #splash-buttons #btn-login-wallet { font-size:clamp(11px,3.1vw,12px)!important; }
+  #splash-screen #splash-buttons .xw-splash-alt { gap:5px!important; }
+  #splash-screen #splash-buttons .xw-splash-alt button { padding:0 3px!important; }
+}
+</style>
 
 </body>
 </html>
