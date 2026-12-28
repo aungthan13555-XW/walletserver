@@ -1,7 +1,9 @@
 /* X-WALLET PWA service worker: cache only public app metadata and icons. */
 'use strict';
-const XW_PWA_CACHE = 'xwallet-pwa-static-v3-official-logo-v3';
+const XW_PWA_CACHE = 'xwallet-pwa-static-v4-brand-favicon';
 const XW_PWA_ASSETS = [
+  '/favicon-96.png',
+  '/assets/xwallet-mark.png',
   '/manifest.webmanifest',
   '/assets/pwa-icon-192.png',
   '/assets/pwa-icon-512.png',
@@ -39,6 +41,6 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (!XW_PWA_ASSETS.includes(url.pathname)) return;
   event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request))
+    caches.match(request, { ignoreSearch: true }).then((cached) => cached || fetch(request))
   );
 });
