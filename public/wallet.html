@@ -7958,6 +7958,65 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 })();
 </script>
 
+
+
+<style id="xw-desktop-daily-checkin-full-width-fix">
+/* Desktop only: expand Daily Check-in content to fill its existing account panel.
+   Mobile rules and check-in logic remain untouched. */
+@media (min-width: 851px) {
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] {
+    position: relative !important;
+    inset: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    min-height: 100% !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] .checkin-nav {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 64px !important;
+    padding: 14px 26px !important;
+    box-sizing: border-box !important;
+    flex: 0 0 auto !important;
+  }
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] .checkin-body {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    padding: 24px 32px 30px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    align-self: stretch !important;
+  }
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] .checkin-days-row,
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] .checkin-total-row,
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] .checkin-btn,
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] .checkin-history-container,
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] .checkin-history-table {
+    width: 100% !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+  }
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] .checkin-days-row {
+    gap: 12px !important;
+  }
+  #xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"] .checkin-day-box {
+    min-width: 0 !important;
+  }
+}
+</style>
+
 </body>
 </html>
 
