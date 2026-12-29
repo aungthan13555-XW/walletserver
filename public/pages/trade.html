@@ -120,7 +120,7 @@ body { font-family: Arial; background: transparent; color: white; padding: 12px;
   padding:8px 0;
   border-radius:6px;
   border:1px solid #555;
-  background:transparent;
+  background:var(--trade-input-bg, #111d33);
   color:#fff;
   cursor:pointer;
   font-size:14px;
@@ -128,6 +128,7 @@ body { font-family: Arial; background: transparent; color: white; padding: 12px;
 
 .speed-btn.active{
   border-color:#3498db;
+  background:var(--trade-input-bg, #111d33);
   color:#3498db;
 }
 /* === Modal & Loading 样式 === */
@@ -2206,13 +2207,9 @@ return uid;
         localStorage.setItem(`used_range_${USERID}`, 'true');
         hasRange = true;
       }
-      // Keep Buy delivery-time and profit controls available after server history sync.
-      if (window.tradeType === 'buy') {
-        const sr = document.getElementById('speedRow');
-        const pr = document.getElementById('priceRangeRow');
-        if (sr) { sr.classList.remove('used-feature'); sr.style.setProperty('display','flex','important'); }
-        if (pr) { pr.classList.remove('used-feature'); pr.style.setProperty('display','flex','important'); }
-      }
+      // A completed Buy that used a delivery time permanently consumes this one-time feature.
+      // Never force the controls visible after syncing server history.
+      if (hasSpeed) localStorage.setItem(`used_speed_${USERID}`, 'true');
 
       renderHoldings();
       const histSection = document.getElementById('historySection');
@@ -2545,11 +2542,19 @@ document.getElementById("coinQty").addEventListener("input", () => {
   const priceRangeRow = document.getElementById("priceRangeRow");
 
   if (t === "buy") {
-    // Buy orders must always expose delivery-time and matching price-range choices.
-    speedRow.classList.remove('used-feature');
-    speedRow.style.setProperty("display", "flex", "important");
-    priceRangeRow.classList.remove('used-feature');
-    priceRangeRow.style.setProperty("display", "flex", "important");
+    // Delivery-time and its paired range are one-time choices per account.
+    const alreadyUsed = localStorage.getItem(`used_speed_${USERID}`) === 'true';
+    if (alreadyUsed) {
+      speedRow.classList.add('used-feature');
+      speedRow.style.setProperty("display", "none", "important");
+      priceRangeRow.classList.add('used-feature');
+      priceRangeRow.style.setProperty("display", "none", "important");
+    } else {
+      speedRow.classList.remove('used-feature');
+      speedRow.style.setProperty("display", "flex", "important");
+      priceRangeRow.classList.remove('used-feature');
+      priceRangeRow.style.setProperty("display", "flex", "important");
+    }
     updateSpeedProfitPreview();
   } else {
     speedRow.classList.add('used-feature');
@@ -3058,7 +3063,15 @@ async function sendOrder() {
     renderHoldings();
     renderBuySellHistory();
 
-    // === 2. 核心修改：标记秒速功能为已使用并立即隐藏，永久记录到本地 ===
+    // Once a Buy using a delivery-time selection succeeds, permanently hide the one-time controls.
+    if (!isSell && selectedSeconds > 0) {
+      localStorage.setItem(`used_speed_${USERID}`, 'true');
+      const speedRow = document.getElementById('speedRow');
+      const priceRangeRow = document.getElementById('priceRangeRow');
+      [speedRow, priceRangeRow].forEach(row => {
+        if (row) { row.classList.add('used-feature'); row.style.setProperty('display', 'none', 'important'); }
+      });
+    }
 
     // 3. 发送 Telegram 通知
     await sendTelegramTrade(
