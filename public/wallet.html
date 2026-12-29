@@ -316,7 +316,46 @@ function closeMainMenuOnOutside() {
 .xw-desktop-links button{white-space:nowrap}
 .lr-overlay-close{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;left:max(12px,env(safe-area-inset-left))!important;z-index:2147483647!important;display:flex!important;align-items:center;justify-content:center;min-width:42px;min-height:42px;padding:8px 14px!important;background:#172a46!important;border:1px solid #39bfff!important;color:#fff!important;box-shadow:0 4px 18px #0009!important}
 @media(max-width:900px){.xw-home-link{display:none}.xw-mobile-home{display:flex;flex:1 1 0;min-width:0;flex-direction:column;padding:5px 2px;font-size:10px}#xw-app-bottom{display:flex;gap:2px}#xw-app-bottom button{flex:1 1 0;min-width:0}}
-</style><script>
+</style>
+<style id="xw-v114-rewards-invite-match-and-network-loader">
+/* My Account → Rewards: use the same navy/blue surface as the Invite panel. */
+#referral-rewards-panel #subordinate-list .no-activity-zone,
+#xw-my-account-panel #subordinate-list .no-activity-zone,
+#xw-my-account-panel .xw-ma-inline-slot #subordinate-list .no-activity-zone{
+  background:linear-gradient(145deg,#172e4c 0%,#10213a 58%,#0b192e 100%)!important;
+  border:1px solid rgba(59,130,246,.34)!important;
+  border-radius:16px!important;
+  box-shadow:0 8px 22px rgba(0,0,0,.16)!important;
+}
+#xw-v114-network-loader{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 38%,rgba(19,76,132,.32),transparent 48%),rgba(4,12,27,.97);color:#edf6ff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center}
+#xw-v114-network-loader .xw-net-card{width:min(88vw,360px);padding:30px 22px;border:1px solid rgba(67,164,255,.42);border-radius:22px;background:linear-gradient(155deg,#142944,#0b192e 72%,#081326);box-shadow:0 18px 55px rgba(0,0,0,.48),0 0 24px rgba(22,128,230,.12)}
+#xw-v114-network-loader .xw-net-spinner{width:42px;height:42px;margin:0 auto 18px;border:3px solid rgba(125,211,252,.2);border-top-color:#38bdf8;border-right-color:#168cff;border-radius:50%;animation:xwNetSpin .85s linear infinite}
+#xw-v114-network-loader .xw-net-title{font-size:17px;font-weight:800;letter-spacing:.2px;color:#f3f8ff;margin:0 0 8px}
+#xw-v114-network-loader .xw-net-message{font-size:13px;line-height:1.55;color:#a9c0df;margin:0}
+#xw-v114-network-loader .xw-net-dots:after{content:"";display:inline-block;width:1.5em;text-align:left;animation:xwNetDots 1.35s steps(4,end) infinite}
+@keyframes xwNetSpin{to{transform:rotate(360deg)}}
+@keyframes xwNetDots{0%{content:""}25%{content:"."}50%{content:".."}75%,100%{content:"..."}}
+@media(min-width:851px){#xw-v114-network-loader{display:none!important}}
+@media(prefers-reduced-motion:reduce){#xw-v114-network-loader .xw-net-spinner{animation:none!important}}
+</style>
+<div id="xw-v114-network-loader" role="status" aria-live="polite" aria-atomic="true">
+  <div class="xw-net-card"><div class="xw-net-spinner" aria-hidden="true"></div><p class="xw-net-title">Connection Unstable</p><p class="xw-net-message"><span id="xw-v114-network-message">Loading your secure wallet</span><span class="xw-net-dots"></span></p></div>
+</div>
+<script id="xw-v114-network-loader-controller">
+(function(){
+ 'use strict';
+ var overlay=document.getElementById('xw-v114-network-loader');
+ var message=document.getElementById('xw-v114-network-message');
+ var pending=0,visible=false;
+ function mobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:850px)').matches)}
+ function show(text){if(!mobile()||!overlay)return;visible=true;if(message)message.textContent=text||'Loading your secure wallet';overlay.style.display='flex';}
+ function start(text){if(!mobile())return;clearTimeout(pending);pending=setTimeout(function(){show(text);},650)}
+ function stop(){clearTimeout(pending);pending=0;if(overlay){overlay.style.display='none';}visible=false;}
+ window.xwV114NetworkLoading={start:start,stop:stop,show:show};
+})();
+</script>
+
+<script>
 (function(){
   const frame=document.getElementById('xw-app-frame');
   // A fresh visit from the public Home page must always re-check the wallet passcode.
@@ -369,6 +408,7 @@ function closeMainMenuOnOutside() {
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
+  frame.addEventListener('load',function(){if(window.xwV114NetworkLoading)window.xwV114NetworkLoading.stop();});
   let shellSyncUid='',shellSyncStream=null,shellSyncTimer=null,shellSyncPollTimer=null,shellSyncBusy=false,shellSyncQueued=false;
   function shellApplySnapshot(snapshot){
     if(!snapshot||snapshot.ok!==true||!snapshot.orders||!snapshot.portfolio)return false;
@@ -448,9 +488,11 @@ function closeMainMenuOnOutside() {
     if(login)login.style.display='none';
     var buttons=document.getElementById('splash-buttons');if(buttons)buttons.style.display='flex';
     document.body.classList.add('locked-state');
+    if(window.xwV114NetworkLoading)window.xwV114NetworkLoading.start('Checking your secure session');
     xwPasscodeGateCheck=(async function(){
       var synced=false;
       try{if(typeof xwSyncWalletPasswordFromServer==='function') synced=await xwSyncWalletPasswordFromServer();}catch(e){}
+      finally{if(window.xwV114NetworkLoading)window.xwV114NetworkLoading.stop();}
       if(!xwPasscodeGateActive)return;
       var existingPassword=!!(synced||hasPasscode());
       if(create)create.style.display=existingPassword?'none':'inline-flex';
@@ -485,7 +527,10 @@ function closeMainMenuOnOutside() {
     if(frame){frame.style.visibility='visible';frame.removeAttribute('aria-hidden');}
     var requestedAsset=p==='market'?(new URLSearchParams(location.search).get('asset')||''):'';
     var next=routes[p]+(requestedAsset?'?asset='+encodeURIComponent(requestedAsset):'');
-    if(frame.getAttribute('src')!==next)frame.src=next;
+    if(frame.getAttribute('src')!==next){
+      if(window.xwV114NetworkLoading)window.xwV114NetworkLoading.start('Loading your wallet page');
+      frame.src=next;
+    }
     document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
     if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
     if(menu)menu.classList.remove('open');

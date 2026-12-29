@@ -2103,41 +2103,20 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     if (err) console.error('[Welcome Bonus] prepare failed:', err);
   }
 
-  async function loadBonus() {
+  function loadBonus() {
     if (bonusLoading || claiming) return;
     bonusLoading = true;
-    bonusServerReady = false;
-    var uid = getBonusUid();
-    if (!uid) {
-      showBonusLoadError('Unable to verify bonus status. Please sign in again.');
-      bonusLoading = false;
-      return;
-    }
     try {
-      var response = await fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
-        method: 'GET', cache: 'no-store', credentials: 'same-origin',
-        headers: { 'Accept': 'application/json' }
-      });
-      var data = await response.json();
-      if (!response.ok || data.ok !== true) throw new Error(data.error || ('bonus-status-' + response.status));
-      if (data.claimed === true) {
-        var claimedAmount = Number(data.amount) || 0;
-        var claimedTime = data.time ? fmtNY(new Date(Number(data.time))) : '';
-        state = { pending: null, claimed: true, amount: claimedAmount, time: claimedTime };
-        save();
-        saveClaimLock(uid, claimedAmount, claimedTime);
-      } else {
-        var pendingAmount = Number(data.amount);
-        if (!(pendingAmount > 0) || !Number.isFinite(pendingAmount)) throw new Error('invalid-server-bonus-amount');
-        state = { pending: pendingAmount, claimed: false, amount: 0, time: '' };
+      if (!state.claimed && (!(Number(state.pending) > 0) || !Number.isFinite(Number(state.pending)))) {
+        state.pending = Math.round((10 + Math.random() * 15.0001) * 100) / 100;
         save();
       }
       bonusServerReady = true;
-      showBonusState(state.claimed ? state.amount : state.pending);
+      var amount = state.claimed ? Number(state.amount) : Number(state.pending);
+      if (!Number.isFinite(amount) || amount < 0) throw new Error('invalid-local-bonus-amount');
+      showBonusState(amount);
     } catch (err) {
-      // Never show a locally generated offer or enable claiming when the
-      // persistent server status cannot be verified.
-      showBonusLoadError('Unable to verify bonus status. Please try again.', err);
+      showBonusLoadError('Unable to load bonus. Please try again.', err);
     } finally {
       bonusLoading = false;
     }
@@ -3662,7 +3641,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
   <div id="internalReceivePanel" style="display:none;text-align:center">
    <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Scan to receive an internal transfer</div>
    <div style="position:relative;background:#fff;border-radius:14px;padding:10px;width:220px;height:220px;max-width:100%;box-sizing:border-box;margin:0 auto 12px;display:flex;align-items:center;justify-content:center"><img id="internalReceiveQr" alt="Receive QR Code" style="width:100%;height:100%;object-fit:contain;display:none"><div id="internalQrLoading" style="color:#26364d;font-size:12px">Generating QR code…</div><span id="internalQrLogoPlate" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:32px;height:32px;padding:3px;border:2px solid #fff;border-radius:10px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.28);align-items:center;justify-content:center"><img id="internalQrCoinLogo" alt="Asset logo" style="display:block;width:100%;height:100%;object-fit:contain"></span></div>
-   <div style="margin:12px auto 8px;max-width:340px;text-align:center;color:#dceaff;font-size:13px;font-weight:700">Set Amount</div><div id="xwReceiveAmountOptions" style="display:flex;gap:8px;justify-content:center;margin:0 auto 12px;max-width:340px"><button type="button" data-amount="10" class="xw-recv-amount">$10</button><button type="button" data-amount="50" class="xw-recv-amount">$50</button><button type="button" data-amount="100" class="xw-recv-amount">$100</button></div><div style="max-width:340px;margin:0 auto 12px"><input id="xwReceiveCustomAmount" type="number" inputmode="decimal" min="0.00000001" max="1000000000" step="any" placeholder="Enter any amount" aria-label="Custom receive amount" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #28769a;border-radius:10px;background:#0b1930;color:#f1f7ff;text-align:center;font-size:15px"></div>
+   <div style="margin:12px auto 8px;max-width:340px;text-align:center;color:#dceaff;font-size:13px;font-weight:700">Set Amount</div><div id="xwReceiveAmountOptions" style="display:flex;gap:8px;justify-content:center;margin:0 auto 12px;max-width:340px"><button type="button" data-amount="10" class="xw-recv-amount">$10</button><button type="button" data-amount="50" class="xw-recv-amount">$50</button><button type="button" data-amount="100" class="xw-recv-amount">$100</button></div><div style="max-width:340px;margin:0 auto 12px"><input id="xwReceiveCustomAmount" type="number" inputmode="decimal" min="0.00000001" max="1000000000" step="any" placeholder="Enter any amount" aria-label="Custom receive amount" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #28769a;border-radius:10px;background:#0b1930;color:#f1f7ff;text-align:center;font-size:15px"></div><button type="button" id="xwConfirmReceiveAmount" style="display:block;width:100%;max-width:340px;margin:0 auto 10px;padding:12px 16px;border:0;border-radius:12px;background:linear-gradient(110deg,#08b8e8,#2878ed);color:#fff;font-size:14px;font-weight:800;cursor:pointer">Confirm Amount</button><div id="xwReceiveAmountStatus" role="status" aria-live="polite" style="min-height:18px;margin:-2px auto 8px;text-align:center;color:#8fdcff;font-size:12px"></div>
    <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Your X-WALLET UID</div><div id="internalMyUid" style="word-break:break-all;padding:14px;background:#081225;border-radius:9px"></div>
    <div style="display:flex;gap:9px;margin-top:12px"><button id="xwSaveReceiveQr" type="button" class="close-btn" style="flex:1">Save QR Code</button><button id="xwShareReceiveLink" type="button" class="close-btn" style="flex:1">Share Link</button></div>
    <button onclick="copyInternalUid()" class="close-btn" style="width:100%;margin-top:14px">COPY UID</button>
@@ -3897,10 +3876,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    const cached=qrCache.uid===uid?(qrCache.amounts[selectedAmount]||qrCache.amounts.default||qrCache.data):'';
    if(cached){img.src=cached;img.style.display='block';$('internalQrLoading').style.display='none';restoreCenterLogo()}
    else if(typeof oldShow==='function'){await oldShow();if(img&&img.src){qrCache.uid=uid;qrCache.data=img.src;restoreCenterLogo()}}
-   const wrap=$('xwReceiveAmountOptions'), custom=$('xwReceiveCustomAmount');
-   async function chooseAmount(value, button, keepCustom){const n=Number(value);if(!Number.isFinite(n)||n<=0||n>1000000000)return;selectedAmount=String(Number(n.toFixed(8)));if(custom&&!keepCustom)custom.value='';if(wrap)wrap.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===button));await refreshReceiveQr(uid,selectedAmount)}
+   const wrap=$('xwReceiveAmountOptions'), custom=$('xwReceiveCustomAmount'), confirmAmount=$('xwConfirmReceiveAmount'), amountStatus=$('xwReceiveAmountStatus');
+   async function chooseAmount(value, button, keepCustom){const n=Number(value);if(!Number.isFinite(n)||n<=0||n>1000000000){if(amountStatus)amountStatus.textContent='Enter a valid amount greater than zero.';return false;}selectedAmount=String(Number(n.toFixed(8)));if(custom&&!keepCustom)custom.value='';if(wrap)wrap.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===button));const ok=await refreshReceiveQr(uid,selectedAmount);if(amountStatus)amountStatus.textContent=ok?'Amount confirmed: $'+selectedAmount:'Unable to confirm amount. Please try again.';return ok;}
    if(wrap)wrap.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.amount===selectedAmount);b.onclick=()=>chooseAmount(b.dataset.amount,b)});
-   if(custom){custom.onchange=()=>{if(custom.value.trim())chooseAmount(custom.value.trim(),null,true)};custom.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();chooseAmount(custom.value.trim(),null,true)}}}
+   if(custom){custom.oninput=()=>{if(amountStatus)amountStatus.textContent='Tap Confirm Amount to apply this value.';if(wrap)wrap.querySelectorAll('button').forEach(x=>x.classList.remove('active'));};custom.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(confirmAmount)confirmAmount.click();}}}
+   if(confirmAmount)confirmAmount.onclick=()=>{const value=custom?custom.value.trim():'';if(!value){if(amountStatus)amountStatus.textContent='Enter an amount first.';return;}chooseAmount(value,null,true);};
    const save=$('xwSaveReceiveQr'),share=$('xwShareReceiveLink');
    if(save)save.onclick=()=>{const im=$('internalReceiveQr');if(!im||!im.src||im.style.display==='none')return;const a=document.createElement('a');a.href=im.src;a.download='xwallet-receive-qr.png';a.click()};
    if(share)share.onclick=async()=>{const u=uidNowSafe(),url=location.origin+'/wallet.html?view=wallet&receive_uid='+encodeURIComponent(u)+'&amount='+encodeURIComponent(selectedAmount);try{if(navigator.share)await navigator.share({title:'X-WALLET Receive',text:'Receive '+selectedAmount+' USDT',url});else if(navigator.clipboard)await navigator.clipboard.writeText(url)}catch(e){}};
