@@ -2308,6 +2308,9 @@ function startCountdown() {
             countdownInterval = null;
             if (title) title.innerText = 'Enter Passcode';
             if (err) err.style.display = 'none';
+            // Restore the existing Forgot Password entry after the lockout expires.
+            // The prior countdown hid this control but did not make it visible again.
+            if (forgetBtn) forgetBtn.style.display = 'block';
             // wrongCount already reset to 0 when lock started
         } else {
             const totalSecs = Math.ceil(remainsMs / 1000);
