@@ -11517,7 +11517,45 @@ html,body{background:#080f20!important}
  el('xw-recovery-reveal').addEventListener('click',async function(){var uid=getUid(),saved=readLocalBackup(uid),password=el('xw-recovery-backup-password').value||'',button=el('xw-recovery-reveal');if(!saved){setStatus('xw-recovery-backup-status','No encrypted phrase copy is available on this device. If you already have your original phrase, keep it. Use Re-backup only if you intend to replace it.',false);return;}if(password.length<6){setStatus('xw-recovery-backup-status','Enter your X-WALLET login password to unlock the encrypted recovery phrase.',false);return;}button.disabled=true;button.textContent='Unlocking…';try{phrase=await decryptPhraseLocally(saved,password);phraseWasGeneratedByUser=false;renderPhrase(phrase);setStatus('xw-recovery-backup-status','Saved recovery phrase unlocked. Keep it offline and never share it.',true);}catch(e){setStatus('xw-recovery-backup-status','Unable to unlock the saved phrase. Check your login password.',false);}finally{button.disabled=false;button.textContent='View Saved Phrase';}});
  el('xw-recovery-copy').addEventListener('click',async function(){try{if(!phrase)throw new Error('First select View Saved Phrase or Re-backup to display your recovery words.');if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(phrase);}else{var area=document.createElement('textarea');area.value=phrase;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();var ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('Clipboard unavailable');}setStatus('xw-recovery-backup-status','Recovery phrase copied. Store it offline and do not share it.',true);}catch(e){setStatus('xw-recovery-backup-status',e.message==='Clipboard unavailable'?'Unable to copy automatically. Please write the 12 words down carefully.':e.message,false);}});
  el('xw-recovery-save').addEventListener('click',async function(){var uid=getUid(),password=el('xw-recovery-backup-password').value||'',button=el('xw-recovery-save');if(!uid){setStatus('xw-recovery-backup-status','Please log in again before backing up.',false);return;}if(password.length<6){setStatus('xw-recovery-backup-status','Enter your current X-WALLET login password to authorize the backup.',false);return;}if(!phrase||!phraseWasGeneratedByUser){setStatus('xw-recovery-backup-status','To replace or create a recovery phrase, select Re-backup first. Viewing an existing phrase does not require another backup.',false);return;}button.disabled=true;button.textContent='Backing up…';try{var localRecord=await encryptPhraseLocally(phrase,password);var hash=await phraseHash(phrase);var result=await post('/api/recovery/snapshot/backup',{userId:uid,phraseHash:hash,password:password});try{localStorage.setItem(storageKey(uid),JSON.stringify(localRecord));}catch(storageError){console.warn('[XW Recovery] Encrypted local copy could not be saved',storageError);}phraseWasGeneratedByUser=false;syncBackupState();setStatus('xw-recovery-backup-status','Backup saved successfully. Keep your 12 words offline. Snapshot version '+String(result.snapshotVersion||'1')+'.',true);el('xw-recovery-backup-password').value='';}catch(e){setStatus('xw-recovery-backup-status',e.message||'Recovery backup failed.',false);}finally{button.disabled=false;button.textContent='Secure Backup';}});
- el('xw-recovery-restore').addEventListener('click',async function(){var value=normalizePhrase(el('xw-recovery-restore-phrase').value),button=el('xw-recovery-restore');if(value.split(' ').length!==12){setStatus('xw-recovery-restore-status','Enter all 12 recovery words in the correct order.',false);return;}button.disabled=true;button.textContent='Verifying…';try{var hash=await phraseHash(value);var result=await post('/api/recovery/snapshot/restore',{phraseHash:hash});if(!result.userExists||!result.orders||!result.portfolio||!result.userData)throw new Error('The backup is incomplete. Contact X-WALLET support before proceeding.');if(typeof window.xwApplyAccountSnapshot!=='function')throw new Error('Wallet restore module is unavailable. Reload and try again.');window.xwApplyAccountSnapshot(result);['wallet_uid','nexbit_uid','userid','xw_uid'].forEach(function(k){localStorage.setItem(k,String(result.uid));});localStorage.setItem('xw_account_recovered_at',String(Date.now()));sessionStorage.setItem('xw_passcode_verified','1');sessionStorage.setItem('xw_wallet_open_verified','1');sessionStorage.setItem('xw_auth_session_verified','1');setStatus('xw-recovery-restore-status','Account data restored. Reopening your X-WALLET account…',true);setTimeout(function(){window.location.replace('/wallet.html?view=wallet&recovered=1');},700);}catch(e){setStatus('xw-recovery-restore-status',e.message||'Unable to restore this account.',false);}finally{button.disabled=false;button.textContent='Verify & Restore';}});
+ el('xw-recovery-restore').addEventListener('click',async function(){
+  var value=normalizePhrase(el('xw-recovery-restore-phrase').value),button=el('xw-recovery-restore');
+  if(value.split(' ').length!==12){setStatus('xw-recovery-restore-status','Enter all 12 recovery words in the correct order.',false);return;}
+  button.disabled=true;button.textContent='Verifying…';
+  try{
+   var hash=await phraseHash(value);
+   var result=await post('/api/recovery/snapshot/restore',{phraseHash:hash,deviceLabel:'Mobile recovery device'});
+   var required=['recharge','withdraw','buysell','swap','plan','loans'];
+   if(!result.userExists||!result.uid||!result.orders||required.some(function(k){return !Array.isArray(result.orders[k]);})||
+      !Array.isArray(result.orders.transfers)||!result.portfolio||typeof result.portfolio!=='object'||
+      !result.userData||typeof result.userData!=='object'||!result.transfers||typeof result.transfers!=='object'||
+      !result.rewardState||typeof result.rewardState!=='object'||!Number.isFinite(Number(result.balance)))
+      throw new Error('The recovered account snapshot is incomplete. No local account was replaced.');
+   var auth=result.deviceSession||{};
+   if(!/^[a-f0-9]{32}$/i.test(String(auth.sessionId||''))||!/^[a-f0-9]{64}$/i.test(String(auth.sessionToken||'')))
+      throw new Error('The server did not establish a secure device session. Please retry.');
+   // Verify the newly-issued session against the authenticated live Firebase snapshot
+   // before switching this browser to the recovered UID.
+   var verifyResponse=await fetch('/api/device-sync/'+encodeURIComponent(String(result.uid)),{
+    method:'GET',cache:'no-store',credentials:'same-origin',headers:{'Accept':'application/json',
+     'X-XW-Device-Session':String(auth.sessionId),'X-XW-Device-Token':String(auth.sessionToken)}
+   });
+   var verified=await verifyResponse.json().catch(function(){return {};});
+   if(!verifyResponse.ok||verified.ok!==true||verified.userExists!==true||String(verified.uid)!==String(result.uid)||
+      !verified.orders||required.some(function(k){return !Array.isArray(verified.orders[k]);})||
+      !Array.isArray(verified.orders.transfers)||!verified.portfolio||!verified.userData||!verified.transfers||!verified.rewardState)
+      throw new Error(verified.error||'The new device session could not verify the complete Firebase account. Please retry.');
+   if(typeof window.xwApplyAccountSnapshot!=='function')throw new Error('Wallet restore module is unavailable. Reload and try again.');
+   window.xwApplyAccountSnapshot(verified);
+   ['wallet_uid','nexbit_uid','userid','xw_uid'].forEach(function(k){localStorage.setItem(k,String(verified.uid));});
+   localStorage.setItem('xw_qr_session_id',String(auth.sessionId));
+   localStorage.setItem('xw_qr_session_token',String(auth.sessionToken));
+   localStorage.setItem('xw_account_recovered_at',String(Date.now()));
+   sessionStorage.setItem('xw_passcode_verified','1');sessionStorage.setItem('xw_wallet_open_verified','1');sessionStorage.setItem('xw_auth_session_verified','1');
+   setStatus('xw-recovery-restore-status','Recovery verified. Your original account and live Firebase data are now connected on this device…',true);
+   setTimeout(function(){window.location.replace('/wallet.html?view=wallet&recovered=1');},700);
+  }catch(e){setStatus('xw-recovery-restore-status',e.message||'Unable to restore this account.',false);}
+  finally{button.disabled=false;button.textContent='Verify & Restore';}
+ });
  syncBackupState();
 })();
 </script>
