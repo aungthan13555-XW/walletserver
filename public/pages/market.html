@@ -1060,7 +1060,7 @@ function connectToEndpoint(url) {
     if (cgInterval) clearInterval(cgInterval);
     cgInterval = setInterval(fetchCoinGecko, 60000); // market caps only, every 60s
 
-    // Connection status is intentionally silent; live market data continues normally.
+    showToast(`Connected to ${endpointName} real-time feed`);
   };
 
   ws.onmessage = (event) => {
@@ -1645,9 +1645,4 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
-
-<style id="xw-v114-global-theme">
-:root[data-xw-theme="light"]{color-scheme:light!important}html[data-xw-theme="light"] body{background:#f4f7fb!important;color:#17243a!important}html[data-xw-theme="light"] .modal-content,html[data-xw-theme="light"] .panel,html[data-xw-theme="light"] .card,html[data-xw-theme="light"] .menu-box,html[data-xw-theme="light"] .trade-form-container,html[data-xw-theme="light"] #chart-section{background:#fff!important;color:#17243a!important;border-color:#d5dfec!important}html[data-xw-theme="classic"]{--xw-accent:#00b8d9;color-scheme:dark!important}html[data-xw-theme="dark"]{color-scheme:dark!important}@media(prefers-color-scheme:light){html[data-xw-theme="system"]{color-scheme:light!important}html[data-xw-theme="system"] body{background:#f4f7fb!important;color:#17243a!important}}@media(prefers-color-scheme:dark){html[data-xw-theme="system"]{color-scheme:dark!important}}
-</style>
-<script id="xw-v114-theme-bridge">(function(){function apply(v){v=v||localStorage.getItem('xw_theme_mode')||'dark';document.documentElement.dataset.xwTheme=v;document.body.dataset.xwTheme=v}apply();window.addEventListener('storage',e=>{if(e.key==='xw_theme_mode')apply(e.newValue)});window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='XW_PREFERENCES'){localStorage.setItem('xw_theme_mode',e.data.theme||'dark');apply(e.data.theme)}});window.parent!==window&&window.parent.postMessage({type:'XW_PREFERENCES_READY'},location.origin)})();</script>
 </body></html>

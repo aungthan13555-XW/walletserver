@@ -910,11 +910,7 @@ app.get('/api/internal-transfer/qr', async (req, res) => {
   try {
     const uid = String(req.query.uid || '').trim();
     if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid-uid' });
-    res.set('Cache-Control', 'private, max-age=300, stale-while-revalidate=60');
-    const amountRaw = req.query.amount;
-    const amount = amountRaw === undefined || amountRaw === '' ? null : Number(amountRaw);
-    if (amount !== null && (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000)) return res.status(400).json({ ok:false, error:'invalid-amount' });
-    const payload = JSON.stringify({ type:'xwallet-transfer', uid, ...(amount !== null ? { amount:Number(amount.toFixed(8)) } : {}) });
+    const payload = JSON.stringify({ type:'xwallet-transfer', uid });
     const qrDataUrl = await qrcode.toDataURL(payload, { errorCorrectionLevel:'M', margin:2, width:320, color:{ dark:'#071226', light:'#FFFFFF' } });
     return res.json({ ok:true, uid, qrDataUrl });
   } catch (e) {
@@ -1593,32 +1589,6 @@ app.get('/api/orders/swap', async (req, res) => {
 
 // 普通用户订单接口（只读，按 userId 过滤返回该用户五类订单：recharge/withdraw/buysell/loans/swap，无需 admin 鉴权）
 // 支持 query userId 或请求头 X-User-Id（与前端充值/提款提交通道一致）
-/* ---------------------------------------------------------
-   AI assistant conversation history (Firebase-persistent per UID)
---------------------------------------------------------- */
-app.get('/api/ai/history/:uid', async (req, res) => {
-  try {
-    const uid=String(req.params.uid||'').trim();
-    if(!isSafeUid(uid))return res.status(400).json({ok:false,error:'invalid uid'});
-    if(!db)return res.status(503).json({ok:false,error:'no-db'});
-    const snap=await db.ref(`users/${uid}/aiChatHistory`).once('value');
-    const raw=snap.exists()?snap.val():[];
-    const messages=Array.isArray(raw)?raw.filter(x=>x&&['user','bot'].includes(x.type)&&typeof x.text==='string').slice(-500):[];
-    return res.json({ok:true,messages});
-  } catch(e) { console.error('GET /api/ai/history error',e); return res.status(500).json({ok:false,error:'history-read-failed'}); }
-});
-app.post('/api/ai/history/:uid', async (req, res) => {
-  try {
-    const uid=String(req.params.uid||'').trim();
-    if(!isSafeUid(uid))return res.status(400).json({ok:false,error:'invalid uid'});
-    if(!db)return res.status(503).json({ok:false,error:'no-db'});
-    const input=Array.isArray(req.body.messages)?req.body.messages:[];
-    const messages=input.slice(-500).filter(x=>x&&['user','bot'].includes(x.type)&&typeof x.text==='string').map(x=>({type:x.type,text:String(x.text).slice(0,12000),at:Number(x.at)||now()}));
-    await db.ref(`users/${uid}/aiChatHistory`).set(messages);
-    return res.json({ok:true,count:messages.length});
-  } catch(e) { console.error('POST /api/ai/history error',e); return res.status(500).json({ok:false,error:'history-save-failed'}); }
-});
-
 app.get('/api/user/orders', async (req, res) => {
   try {
     if (!db) return res.status(500).json({ ok: false, error: 'Database not connected' });
@@ -1652,26 +1622,8 @@ app.get('/api/user/orders', async (req, res) => {
       return tb - ta;
     });
 
-    const [transferSnap, userSnap, bonusSnap, referralSnap, planCommissionSnap] = await Promise.all([
-      db.ref(`users/${uid}/internalTransfers`).once('value'),
-      db.ref(`users/${uid}`).once('value'),
-      db.ref('orders/bonus').once('value'),
-      db.ref(`commission_logs/${uid}`).once('value'),
-      db.ref('commissionLogs').once('value')
-    ]);
+    const transferSnap = await db.ref(`users/${uid}/internalTransfers`).once('value');
     const transfers = transferSnap.exists() ? Object.entries(transferSnap.val() || {}).map(([key,row])=>({ ...row, orderId:row.orderId||row.transferId||key })).sort((a,b)=>Number(b.timestamp||0)-Number(a.timestamp||0)) : [];
-    const userData = userSnap.exists() ? (userSnap.val() || {}) : {};
-    const checkins = Object.entries(userData.checkinRecords || {}).map(([id,row])=>({ ...(row||{}), id, timestamp:Number((row||{}).timestamp||0), source:'daily_checkin' })).sort((a,b)=>b.timestamp-a.timestamp);
-    const bonusRaw = bonusSnap.exists() ? bonusSnap.val() : {};
-    const bonusRows = Array.isArray(bonusRaw) ? bonusRaw.map((row,index)=>[String(index),row]) : Object.entries(bonusRaw || {});
-    const roulette = bonusRows.filter(([,row])=>row && String(row.uid||row.userId||row.user||'')===uid && /lucky_wheel|roulette/i.test(String(row.type||row.source||''))).map(([id,row])=>({ ...row, id, timestamp:Number(row.timestamp||row.time||row.createdAt||0), source:'lucky_roulette' })).sort((a,b)=>b.timestamp-a.timestamp);
-    const referralRaw = referralSnap.exists() ? referralSnap.val() : {};
-    const referrals = Object.entries(referralRaw || {}).map(([id,row])=>({ ...(row||{}), id, timestamp:Number((row||{}).createdAt||(row||{}).timestamp||0), source:'referral_commission' }));
-    const planCommissionRaw = planCommissionSnap.exists() ? planCommissionSnap.val() : {};
-    Object.entries(planCommissionRaw || {}).forEach(([id,row])=>{
-      if(row && String(row.inviterUid||row.userId||'')===uid) referrals.push({ ...row, id, timestamp:Number(row.createdAt||row.timestamp||0), source:'plan_referral_commission' });
-    });
-    referrals.sort((a,b)=>b.timestamp-a.timestamp);
     return res.json({
       ok: true,
       recharge: sortDesc(toList(rechargeSnap)),
@@ -1680,10 +1632,7 @@ app.get('/api/user/orders', async (req, res) => {
       loans:    sortDesc(toList(loansSnap)),
       swap:     sortDesc(toList(swapSnap)),
       plan:     sortDesc(toList(planSnap)),
-      transfers,
-      checkins,
-      roulette,
-      referrals
+      transfers
     });
   } catch (e) {
     console.error('/api/user/orders error', e);

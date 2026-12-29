@@ -1,6 +1,6 @@
 /* X-WALLET PWA service worker: cache only public app metadata and icons. */
 'use strict';
-const XW_PWA_CACHE = 'xwallet-pwa-static-v5-auto-update';
+const XW_PWA_CACHE = 'xwallet-pwa-static-v4-brand-favicon';
 const XW_PWA_ASSETS = [
   '/favicon-96.png',
   '/assets/xwallet-mark.png',
@@ -19,12 +19,7 @@ const XW_PWA_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(XW_PWA_CACHE)
-      .then((cache) => Promise.all(XW_PWA_ASSETS.map((asset) =>
-        cache.add(asset).catch((error) => {
-          // A missing optional guide image must not block the entire app update.
-          console.warn('[X-WALLET PWA] Optional asset cache skipped:', asset, error);
-        })
-      )))
+      .then((cache) => cache.addAll(XW_PWA_ASSETS))
       .then(() => self.skipWaiting())
   );
 });

@@ -136,52 +136,6 @@
 <meta name="twitter:image" content="https://xwalletmarket.com/assets/xwallet-mark.png">
 
 <link rel="canonical" href="https://xwalletmarket.com/wallet.html">
-
-<style id="xw-v114-authorized-ui-fixes">
-#referral-rewards-panel #subordinate-list.xw-referral-empty-plain{background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;padding:0!important;margin:0!important}
-#referral-rewards-panel #subordinate-list .no-activity-zone{background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important}
-#commission-wallet-panel{align-items:flex-start!important;overflow-y:auto!important;padding:calc(14px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important}
-#commission-wallet-panel>.referral-main-box{max-height:none!important;height:auto!important;min-height:0!important;margin:auto!important;overflow:visible!important;display:flex!important;flex-direction:column!important}
-#commission-wallet-panel .scrollable-body-container{max-height:none!important;height:auto!important;overflow:visible!important;padding-bottom:12px!important}
-#commission-wallet-panel .referral-main-box{padding-bottom:24px!important}
-.xw-pref-modal{position:fixed;inset:0;z-index:1000005;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.78)}
-.xw-pref-card{width:100%;max-width:420px;max-height:82dvh;overflow:auto;background:#10213b;border:1px solid #29466e;border-radius:18px;padding:20px;color:#eaf3ff;box-sizing:border-box}
-.xw-pref-card h3{margin:0 0 16px;font-size:18px}.xw-pref-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.xw-pref-option{padding:12px 8px;border:1px solid #31577e;border-radius:11px;background:#172d4a;color:#eaf3ff;font-weight:600}.xw-pref-option.active{border-color:#258cff;background:#174477}.xw-pref-close{width:100%;margin-top:14px;padding:12px;border:1px solid #31577e;border-radius:10px;background:transparent;color:#eaf3ff}
-:root[data-xw-theme="light"]{color-scheme:light} body[data-xw-theme="light"]{background:#f4f7fb!important;color:#152238!important} body[data-xw-theme="light"] #settings-panel .edit-content-container,body[data-xw-theme="light"] .full-view{background:#f4f7fb!important;color:#152238!important}
-:root[data-xw-theme="classic"]{color-scheme:dark} body[data-xw-theme="classic"]{--xw-accent:#00b8d9}
-
-<style id="xw-v114-theme-contrast-repair">
-html[data-xw-theme="light"] body,html[data-xw-theme="light"] body *:not(svg):not(path):not(img):not(i),
-html[data-xw-theme="system"] body,html[data-xw-theme="system"] body *:not(svg):not(path):not(img):not(i){color:#17243a!important}
-@media(prefers-color-scheme:dark){html[data-xw-theme="system"] body,html[data-xw-theme="system"] body *:not(svg):not(path):not(img):not(i){color:#edf5ff!important}}
-html[data-xw-theme="light"] body .xw-theme-dark-surface,html[data-xw-theme="system"] body .xw-theme-dark-surface{background:#fff!important;border-color:#d5dfec!important}
-</style>
-</style>
-
-<style id="xw-settings-nav-arrow-fix">
-#settings-panel .menu-item > .settings-nav-arrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 26px;
-    width: 26px;
-    height: 26px;
-    margin-left: 12px;
-    color: #38bdf8;
-    opacity: 1;
-}
-#settings-panel .menu-item > .settings-nav-arrow svg {
-    display: block;
-    width: 22px;
-    height: 22px;
-    overflow: visible;
-}
-#settings-panel .menu-item > .settings-nav-arrow svg rect,
-#settings-panel .menu-item > .settings-nav-arrow svg path {
-    vector-effect: non-scaling-stroke;
-}
-</style>
-
 </head>
 <body class="xw-app-body">
 
@@ -341,46 +295,7 @@ function closeMainMenuOnOutside() {
 .xw-desktop-links button{white-space:nowrap}
 .lr-overlay-close{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;left:max(12px,env(safe-area-inset-left))!important;z-index:2147483647!important;display:flex!important;align-items:center;justify-content:center;min-width:42px;min-height:42px;padding:8px 14px!important;background:#172a46!important;border:1px solid #39bfff!important;color:#fff!important;box-shadow:0 4px 18px #0009!important}
 @media(max-width:900px){.xw-home-link{display:none}.xw-mobile-home{display:flex;flex:1 1 0;min-width:0;flex-direction:column;padding:5px 2px;font-size:10px}#xw-app-bottom{display:flex;gap:2px}#xw-app-bottom button{flex:1 1 0;min-width:0}}
-</style>
-<style id="xw-v114-rewards-invite-match-and-network-loader">
-/* My Account → Rewards: use the same navy/blue surface as the Invite panel. */
-#referral-rewards-panel #subordinate-list .no-activity-zone,
-#xw-my-account-panel #subordinate-list .no-activity-zone,
-#xw-my-account-panel .xw-ma-inline-slot #subordinate-list .no-activity-zone{
-  background:linear-gradient(145deg,#172e4c 0%,#10213a 58%,#0b192e 100%)!important;
-  border:1px solid rgba(59,130,246,.34)!important;
-  border-radius:16px!important;
-  box-shadow:0 8px 22px rgba(0,0,0,.16)!important;
-}
-#xw-v114-network-loader{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 38%,rgba(19,76,132,.32),transparent 48%),rgba(4,12,27,.97);color:#edf6ff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center}
-#xw-v114-network-loader .xw-net-card{width:min(88vw,360px);padding:30px 22px;border:1px solid rgba(67,164,255,.42);border-radius:22px;background:linear-gradient(155deg,#142944,#0b192e 72%,#081326);box-shadow:0 18px 55px rgba(0,0,0,.48),0 0 24px rgba(22,128,230,.12)}
-#xw-v114-network-loader .xw-net-spinner{width:42px;height:42px;margin:0 auto 18px;border:3px solid rgba(125,211,252,.2);border-top-color:#38bdf8;border-right-color:#168cff;border-radius:50%;animation:xwNetSpin .85s linear infinite}
-#xw-v114-network-loader .xw-net-title{font-size:17px;font-weight:800;letter-spacing:.2px;color:#f3f8ff;margin:0 0 8px}
-#xw-v114-network-loader .xw-net-message{font-size:13px;line-height:1.55;color:#a9c0df;margin:0}
-#xw-v114-network-loader .xw-net-dots:after{content:"";display:inline-block;width:1.5em;text-align:left;animation:xwNetDots 1.35s steps(4,end) infinite}
-@keyframes xwNetSpin{to{transform:rotate(360deg)}}
-@keyframes xwNetDots{0%{content:""}25%{content:"."}50%{content:".."}75%,100%{content:"..."}}
-@media(min-width:851px){#xw-v114-network-loader{display:none!important}}
-@media(prefers-reduced-motion:reduce){#xw-v114-network-loader .xw-net-spinner{animation:none!important}}
-</style>
-<div id="xw-v114-network-loader" role="status" aria-live="polite" aria-atomic="true">
-  <div class="xw-net-card"><div class="xw-net-spinner" aria-hidden="true"></div><p class="xw-net-title">Connection Unstable</p><p class="xw-net-message"><span id="xw-v114-network-message">Loading your secure wallet</span><span class="xw-net-dots"></span></p></div>
-</div>
-<script id="xw-v114-network-loader-controller">
-(function(){
- 'use strict';
- var overlay=document.getElementById('xw-v114-network-loader');
- var message=document.getElementById('xw-v114-network-message');
- var pending=0,visible=false;
- function mobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:850px)').matches)}
- function show(text){if(!mobile()||!overlay)return;visible=true;if(message)message.textContent=text||'Loading your secure wallet';overlay.style.display='flex';}
- function start(text){if(!mobile())return;clearTimeout(pending);pending=setTimeout(function(){show(text);},650)}
- function stop(){clearTimeout(pending);pending=0;if(overlay){overlay.style.display='none';}visible=false;}
- window.xwV114NetworkLoading={start:start,stop:stop,show:show};
-})();
-</script>
-
-<script>
+</style><script>
 (function(){
   const frame=document.getElementById('xw-app-frame');
   // A fresh visit from the public Home page must always re-check the wallet passcode.
@@ -408,32 +323,28 @@ function closeMainMenuOnOutside() {
       st.textContent=isAI
         ? 'html,body{width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;background:#080f20!important}body{max-width:100%!important;margin:0!important;padding:0!important;position:relative!important}#ai-bot-chat{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}#ai-bot-chat .chat-header{flex:0 0 66px!important;min-height:66px!important}#ai-bot-chat .chat-body{flex:1 1 0!important;min-height:0!important;height:0!important;overflow-y:auto!important}#ai-bot-chat .chat-footer{display:block!important;position:relative!important;flex:0 0 auto!important;flex-shrink:0!important;width:100%!important;min-height:72px!important;z-index:20!important}#ai-bot-chat .chat-input-row{display:flex!important;width:100%!important;min-width:0!important;align-items:center!important}#ai-bot-chat .chat-input-row input{min-width:0!important;width:0!important;flex:1 1 0!important}img,video,canvas,svg{max-width:100%}'
         : 'html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}body{max-width:100%!important}img,video,canvas,svg{max-width:100%}';
-      if((localStorage.getItem('xw_theme_mode')||'dark')==='light'){st.textContent+='html,body{background:#f4f7fb!important;color:#17243a!important}body,#xw-app-shell{background:#f4f7fb!important;color:#17243a!important}.menu-box,.card,.panel,.modal-content,.trade-form-container,#chart-section{background:#fff!important;color:#17243a!important;border-color:#d5dfec!important}';}
-      else if((localStorage.getItem('xw_theme_mode')||'dark')==='classic'){st.textContent+=':root{--xw-accent:#00b8d9!important}';}
-      else if((localStorage.getItem('xw_theme_mode')||'dark')==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches){st.textContent+='html,body{background:#f4f7fb!important;color:#17243a!important}body{background:#f4f7fb!important;color:#17243a!important}';}
       if(!d.defaultView.__xwAccountSyncMessageBound){
         d.defaultView.__xwAccountSyncMessageBound=true;
         d.defaultView.addEventListener('message',function(event){
           if(event.origin!==location.origin||!event.data||event.data.type!=='xw-account-sync-refresh')return;
-          var skipUntil=0;try{skipUntil=Number(sessionStorage.getItem('xw_skip_account_sync_reload_until'))||0}catch(e){}
-          if(skipUntil>Date.now()){
-            try{d.defaultView.dispatchEvent(new CustomEvent('xw-account-snapshot-updated',{detail:{uid:event.data.uid}}));if(typeof d.defaultView.pullBalance==='function')d.defaultView.pullBalance()}catch(e){}
+          var target=d.activeElement;
+          var dirty=!!(target&&/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)&&
+            ((target.type==='file'&&target.files&&target.files.length>0)||
+             (target.value&&target.value!==target.defaultValue)));
+          if(dirty){
+            if(!d.__xwSyncReloadPending){
+              d.__xwSyncReloadPending=true;
+              target.addEventListener('blur',function(){setTimeout(function(){try{d.defaultView.location.reload();}catch(e){}},350);},{once:true});
+            }
             return;
           }
-          // Account sync must update the existing page in place. Reloading the
-          // mobile Wallet iframe caused repeated forced refreshes and lost UI state.
-          try{
-            d.defaultView.dispatchEvent(new CustomEvent('xw-account-snapshot-updated',{detail:{uid:event.data.uid,at:event.data.at||Date.now()}}));
-            if(typeof d.defaultView.pullBalance==='function')d.defaultView.pullBalance();
-            if(typeof d.defaultView.refreshWalletSnapshot==='function')d.defaultView.refreshWalletSnapshot();
-          }catch(syncErr){}
-          return;
+          clearTimeout(d.__xwSyncReloadTimer);
+          d.__xwSyncReloadTimer=setTimeout(function(){try{d.defaultView.location.reload();}catch(e){}},350);
         });
       }
     }catch(e){}
   }
   frame.addEventListener('load',prepareFrame);
-  frame.addEventListener('load',function(){if(window.xwV114NetworkLoading)window.xwV114NetworkLoading.stop();});
   let shellSyncUid='',shellSyncStream=null,shellSyncTimer=null,shellSyncPollTimer=null,shellSyncBusy=false,shellSyncQueued=false;
   function shellApplySnapshot(snapshot){
     if(!snapshot||snapshot.ok!==true||!snapshot.orders||!snapshot.portfolio)return false;
@@ -455,12 +366,7 @@ function closeMainMenuOnOutside() {
         setTimeout(()=>refreshShellSnapshot(uid),500);
         return;
       }
-      // QR-paired desktops must keep using their server-issued device session
-      // for every later refresh, not fall back to the weaker UID-only snapshot API.
-      const qrSessionId=localStorage.getItem('xw_qr_session_id')||'';
-      const qrSessionToken=localStorage.getItem('xw_qr_session_token')||'';
-      const deviceAuth=(qrSessionId&&qrSessionToken)?{sessionId:qrSessionId,sessionToken:qrSessionToken}:null;
-      const snapshot=await window.xwFetchAccountSnapshot(uid,deviceAuth);
+      const snapshot=await window.xwFetchAccountSnapshot(uid);
       if(snapshot&&snapshot.ok===true&&String(snapshot.uid||'')===String(uid)&&snapshot.userExists===true){
         shellApplySnapshot(snapshot);
         if(shellSyncTimer)clearTimeout(shellSyncTimer);
@@ -518,11 +424,9 @@ function closeMainMenuOnOutside() {
     if(login)login.style.display='none';
     var buttons=document.getElementById('splash-buttons');if(buttons)buttons.style.display='flex';
     document.body.classList.add('locked-state');
-    if(window.xwV114NetworkLoading)window.xwV114NetworkLoading.start('Checking your secure session');
     xwPasscodeGateCheck=(async function(){
       var synced=false;
       try{if(typeof xwSyncWalletPasswordFromServer==='function') synced=await xwSyncWalletPasswordFromServer();}catch(e){}
-      finally{if(window.xwV114NetworkLoading)window.xwV114NetworkLoading.stop();}
       if(!xwPasscodeGateActive)return;
       var existingPassword=!!(synced||hasPasscode());
       if(create)create.style.display=existingPassword?'none':'inline-flex';
@@ -557,10 +461,7 @@ function closeMainMenuOnOutside() {
     if(frame){frame.style.visibility='visible';frame.removeAttribute('aria-hidden');}
     var requestedAsset=p==='market'?(new URLSearchParams(location.search).get('asset')||''):'';
     var next=routes[p]+(requestedAsset?'?asset='+encodeURIComponent(requestedAsset):'');
-    if(frame.getAttribute('src')!==next){
-      if(window.xwV114NetworkLoading)window.xwV114NetworkLoading.start('Loading your wallet page');
-      frame.src=next;
-    }
+    if(frame.getAttribute('src')!==next)frame.src=next;
     document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
     if(writeHistory)history.pushState({view:p},'','/wallet.html?view='+p);
     if(menu)menu.classList.remove('open');
@@ -739,12 +640,12 @@ function closeMainMenuOnOutside() {
         <div class="edit-nav"><span class="nav-icon" onclick="closeSettings()">←</span><span class="nav-title" data-i18n="settings.title">Settings</span><span></span></div>
         <div class="section-label"><span data-i18n="settings.security">Security</span></div>
         <div class="menu-box">
-            <div class="menu-item" onclick="startChangePasscodeFlow()"><div><div class="menu-text-main" data-i18n="settings.changePasscode">Change Passcode</div><div class="menu-text-sub" data-i18n="settings.protected">You're protected</div></div><span class="settings-nav-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.5L14.5 12 9 17.5M5.5 12h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-            <div class="menu-item" onclick="openAutoLock()"><div><div class="menu-text-main" data-i18n="settings.autoAppLock">Auto App Lock</div><div id="lock-status-label" class="menu-text-info">Immediately</div></div><span class="settings-nav-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.5L14.5 12 9 17.5M5.5 12h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            <div class="menu-item" onclick="startChangePasscodeFlow()"><div><div class="menu-text-main" data-i18n="settings.changePasscode">Change Passcode</div><div class="menu-text-sub" data-i18n="settings.protected">You're protected</div></div><span>▶</span></div>
+            <div class="menu-item" onclick="openAutoLock()"><div><div class="menu-text-main" data-i18n="settings.autoAppLock">Auto App Lock</div><div id="lock-status-label" class="menu-text-info">Immediately</div></div><span>▶</span></div>
         </div>
         <div class="section-label" style="margin-top:10px;"><span data-i18n="settings.preferences">Preferences</span></div>
         <div class="menu-box">
-            <div class="menu-item" onclick="openLanguagePanel();"><div><div class="menu-text-main" data-i18n="settings.language">Language</div><div id="lang-status-label" class="menu-text-info">English</div></div><span class="settings-nav-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.5L14.5 12 9 17.5M5.5 12h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            <div class="menu-item" onclick="openLanguagePanel();"><div><div class="menu-text-main" data-i18n="settings.language">Language</div><div id="lang-status-label" class="menu-text-info">English</div></div><span>▶</span></div>
         </div>
     </div>
 </div>
@@ -920,7 +821,7 @@ function closeMainMenuOnOutside() {
     Subordinate Network (0)
 </div>
 
-<div id="subordinate-list" class="xw-referral-empty-plain">
+<div id="subordinate-list">
 
     <div class="no-activity-zone">
 
@@ -2308,9 +2209,6 @@ function startCountdown() {
             countdownInterval = null;
             if (title) title.innerText = 'Enter Passcode';
             if (err) err.style.display = 'none';
-            // Restore the existing Forgot Password entry after the lockout expires.
-            // The prior countdown hid this control but did not make it visible again.
-            if (forgetBtn) forgetBtn.style.display = 'block';
             // wrongCount already reset to 0 when lock started
         } else {
             const totalSecs = Math.ceil(remainsMs / 1000);
@@ -3228,11 +3126,7 @@ async function xwRestoreDailyState() {
                 if(!row)return;history.set([row.date||'',row.time||'',row.count||'',row.amount||''].join('|'),row);
             });
             chosen.checkinHistory=Array.from(history.values()).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||''))).slice(0,50);
-            // Persist the merged state even when the cloud timestamp is newer: the
-            // local device may contain historical rows missing from the server copy.
-            const saveResponse = await fetch('/api/user/daily-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,state:chosen})});
-            const saveResult = await saveResponse.json().catch(() => ({}));
-            if (!saveResponse.ok || !saveResult.ok) throw new Error(saveResult.error || 'daily-state-merge-save-failed');
+            if (localTime > remoteTime) await fetch('/api/user/daily-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,state:chosen})});
             localStorage.setItem(CHECKIN_KEY,JSON.stringify(chosen));
             return chosen;
         }
@@ -3378,114 +3272,100 @@ function renderCheckinHistory(state) {
     container.innerHTML = html;
 }
 
-async function creditBalanceAPI(uid, amount, day, timeUs) {
-    try {
-        const body = { amount: amount, reason: 'daily_checkin' };
-        if (day) { body.day = day; body.time_us = timeUs || ''; }
-        const res = await fetch(CHECKIN_BACKEND + '/wallet/' + uid + '/credit', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-        const data = await res.json();
-        return data.ok;
-    } catch(e) {
-        console.error('Credit balance failed:', e);
-        return false;
+async function creditBalanceAPI(uid, amount, day, timeUs, checkinId) {
+    const body = { amount: amount, reason: 'daily_checkin', day: day, time_us: timeUs || '', checkinId: checkinId };
+    const res = await fetch(CHECKIN_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        cache: 'no-store'
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+        const error = new Error(data.error || 'checkin-credit-failed');
+        error.status = res.status;
+        error.data = data;
+        throw error;
     }
+    return data;
 }
 
 async function doDailyCheckin() {
-    // Immediately disable button to prevent race-condition double-clicks
     const btn = document.getElementById('checkin-action-btn');
-    if (btn) { btn.disabled = true; btn.innerText = 'Processing...'; }
-    
     const msgEl = document.getElementById('checkin-msg');
-    msgEl.className = 'checkin-msg';
-    msgEl.innerText = '';
-    
+    if (btn && btn.dataset.busy === '1') return;
+    if (btn) { btn.dataset.busy = '1'; btn.disabled = true; btn.innerText = 'Processing...'; }
+    if (msgEl) { msgEl.className = 'checkin-msg'; msgEl.innerText = ''; }
+
     let state = loadCheckinState();
-    state = resetIfWeekComplete(state);
-    
-    const checkResult = canCheckin(state);
-    if (!checkResult.can) {
-        msgEl.className = 'checkin-msg error';
-        msgEl.innerText = checkResult.reason;
-        // Restore button state via re-render
-        renderCheckinDays(state);
-        if (btn) { btn.disabled = true; btn.innerText = checkResult.reason || 'Already checked in'; }
-        return;
-    }
-    
-    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid');
-    if (!uid) {
-        msgEl.className = 'checkin-msg error';
-        msgEl.innerText = 'Wallet not initialized. Please try again.';
-        // Restore button
-        renderCheckinDays(state);
-        return;
-    }
-    
-    const today = getNYDate();
-    const reward = DAY_REWARDS[state.currentDay] || 0;
-    
-    // 签到参数：天数 + 美国时间，在 credit API 调用前取值
-    const checkinDay = state.currentDay;
-    const nowUsTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-    
-    // Credit balance via API
-    try { sessionStorage.setItem('xw_skip_account_sync_reload_until', String(Date.now()+20000)); } catch(e) {}
-    const credited = await creditBalanceAPI(uid, reward, checkinDay, nowUsTime);
-    
-    if (credited) {
-        // Mark day as checked
-        if (!state.checkedDays) state.checkedDays = [];
-        state.checkedDays.push(state.currentDay);
-        state.totalEarned = (state.totalEarned || 0) + reward;
-        state.lastCheckinDate = today;
-        state.lastCheckinTime = Date.now();
-        
-        // Record check-in history (NY timezone, English labels)
-        if (!state.checkinHistory) state.checkinHistory = [];
-        const nyNow = new Date();
-        const nyDateStr = nyNow.toLocaleDateString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
-        const nyTimeStr = nyNow.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-        state.checkinHistory.unshift({
-            date: nyDateStr,
-            time: nyTimeStr,
-            amount: reward,
-            count: state.currentDay
-        });
-        // Keep only latest 50 records
-        if (state.checkinHistory.length > 50) state.checkinHistory = state.checkinHistory.slice(0, 50);
-        
-        // Advance to next day
-        state.currentDay++;
-        if (state.currentDay > 7) {
-            state.currentDay = 1;
-            state.checkedDays = [];
+    try {
+        state = resetIfWeekComplete(state);
+        const checkResult = canCheckin(state);
+        if (!checkResult.can) {
+            if (msgEl) { msgEl.className = 'checkin-msg error'; msgEl.innerText = checkResult.reason; }
+            renderCheckinDays(state);
+            return;
         }
-        
-        // Persist locally and paint both check-in tiles and history immediately; cloud sync follows.
-        try { localStorage.setItem(CHECKIN_KEY, JSON.stringify(state)); } catch(e) {}
-        renderCheckinDays(state);
-        renderCheckinHistory(state);
-        const stateSaved = await saveCheckinState(state);
-        if (!stateSaved) console.warn('[Daily] check-in ledger was credited but daily state sync needs retry.');
-        
-        msgEl.innerText = '✅ Check-in successful! $' + reward.toFixed(2) + ' added to your balance.';
-        
-        // Trigger balance refresh on the main UI
-        if (typeof window.pullBalance === 'function') {
-            setTimeout(() => window.pullBalance(), 500);
+
+        const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+        if (!uid) throw new Error('Wallet not initialized. Please try again.');
+
+        const today = getNYDate();
+        const reward = DAY_REWARDS[state.currentDay] || 0;
+        const checkinDay = state.currentDay;
+        const nowUsTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
+        // Stable for retries on the same NY date; backend transaction prevents double credit.
+        const checkinId = 'daily_' + String(today).replace(/[^0-9]/g, '') + '_' + checkinDay;
+        const result = await creditBalanceAPI(uid, reward, checkinDay, nowUsTime, checkinId);
+
+        if (result.state && typeof result.state === 'object') {
+            state = result.state;
+        } else {
+            state.totalEarned = (Number(state.totalEarned) || 0) + reward;
+            state.lastCheckinDate = today;
+            state.lastCheckinTime = Date.now();
+            state.currentDay = checkinDay >= 7 ? 1 : checkinDay + 1;
         }
-        // Also dispatch custom event for wallet widget
-        window.dispatchEvent(new CustomEvent('nexbit-balance-change', { detail: { amount: reward } }));
-    } else {
-        msgEl.className = 'checkin-msg error';
-        msgEl.innerText = 'Failed to credit balance. Please try again later.';
-        // Restore button state
+        localStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
         renderCheckinDays(state);
+        if (typeof renderCheckinHistory === 'function') renderCheckinHistory(state);
+        if (msgEl) msgEl.innerText = result.alreadyProcessed
+            ? '✅ Check-in already credited. Your balance is up to date.'
+            : '✅ Check-in successful! $' + reward.toFixed(2) + ' added to your balance.';
+
+        if (typeof window.pullBalance === 'function') setTimeout(() => window.pullBalance(), 500);
+        window.dispatchEvent(new CustomEvent('nexbit-balance-change', { detail: { amount: result.alreadyProcessed ? 0 : reward } }));
+    } catch (e) {
+        console.error('[Daily Check-in] failed:', e);
+        if (e && e.status === 409 && e.data && e.data.state) {
+            state = e.data.state;
+            localStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
+            renderCheckinDays(state);
+            if (typeof renderCheckinHistory === 'function') renderCheckinHistory(state);
+            if (msgEl) { msgEl.className = 'checkin-msg error'; msgEl.innerText = 'You have already checked in. Your saved status has been refreshed.'; }
+        } else {
+            if (msgEl) {
+                msgEl.className = 'checkin-msg error';
+                msgEl.innerText = e && e.message === 'firebase-unavailable'
+                    ? 'Service temporarily unavailable. Your check-in was not confirmed. Please try again.'
+                    : 'Failed to credit balance. Please try again later.';
+            }
+            // Refresh authoritative cloud state if available; never invent a local success.
+            try {
+                const remote = typeof xwRestoreDailyState === 'function'
+                    ? await xwRestoreDailyState()
+                    : (typeof syncDailyStateFromCloud === 'function' ? await syncDailyStateFromCloud() : null);
+                if (remote) state = remote;
+            } catch (_) {}
+            renderCheckinDays(state);
+            if (typeof renderCheckinHistory === 'function') renderCheckinHistory(state);
+        }
+    } finally {
+        if (btn) {
+            btn.dataset.busy = '0';
+            // If render did not reset it, restore a usable button state.
+            if (btn.innerText === 'Processing...') renderCheckinDays(state);
+        }
     }
 }
 
@@ -7806,155 +7686,9 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 (() => {
   if (!('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/service-worker.js', { scope: '/', updateViaCache: 'none' })
-      .then((registration) => {
-        // Check the deployed worker on every app launch instead of waiting for
-        // the browser's periodic background update interval.
-        registration.update().catch((error) => console.warn('[X-WALLET PWA] Update check failed:', error));
-      })
+    navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
       .catch((error) => console.warn('[X-WALLET PWA] Service worker registration failed:', error));
   });
-  let reloadedForWorker = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    // On mobile, do not force-refresh the active Wallet view when a new
-    // service worker takes control. The update is picked up on the next
-    // normal navigation/reopen, avoiding repeated PWA page resets.
-    const mobileWallet = window.matchMedia && window.matchMedia('(max-width:850px)').matches;
-    if (mobileWallet || reloadedForWorker) return;
-    reloadedForWorker = true;
-    window.location.reload();
-  });
-})();
-</script>
-
-
-<script id="xw-v114-authorized-preferences">
-(function(){
- const CURRENCIES=['USD','AED','AFN','ALL','AMD','ANG','AOA','ARS','AUD','AWG','AZN','BAM','BBD','BDT','BGN','BHD','BIF','BMD','BND','BOB','BRL','BSD','BTN','BWP','BYN','BZD','CAD','CDF','CHF','CLP','CNY','COP','CRC','CUP','CVE','CZK','DJF','DKK','DOP','DZD','EGP','ERN','ETB','EUR','FJD','FKP','GBP','GEL','GHS','GIP','GMD','GNF','GTQ','GYD','HKD','HNL','HTG','HUF','IDR','ILS','INR','IQD','IRR','ISK','JMD','JOD','JPY','KES','KGS','KHR','KMF','KPW','KRW','KWD','KYD','KZT','LAK','LBP','LKR','LRD','LSL','LYD','MAD','MDL','MGA','MKD','MMK','MNT','MOP','MRU','MUR','MVR','MWK','MXN','MYR','MZN','NAD','NGN','NIO','NOK','NPR','NZD','OMR','PAB','PEN','PGK','PHP','PKR','PLN','PYG','QAR','RON','RSD','RUB','RWF','SAR','SBD','SCR','SDG','SEK','SGD','SHP','SLE','SOS','SRD','SSP','STN','SVC','SYP','SZL','THB','TJS','TMT','TND','TOP','TRY','TTD','TWD','TZS','UAH','UGX','USD','UYU','UZS','VES','VND','VUV','WST','XAF','XCD','XOF','XPF','YER','ZAR','ZMW','ZWG'];
- const get=k=>localStorage.getItem(k)||'';
- function addRow(box,id,title,sub,fn){if(document.getElementById(id))return;const el=document.createElement('div');el.className='menu-item';el.id=id;el.innerHTML='<div><div class="menu-text-main"></div><div class="menu-text-info"></div></div>' + '<span class="settings-nav-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">' + '<rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>' + '<path d="M9 6.5L14.5 12 9 17.5M5.5 12h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' + '</svg></span>';el.querySelector('.menu-text-main').textContent=title;el.querySelector('.menu-text-info').textContent=sub;el.addEventListener('click',fn);box.appendChild(el)}
- function modal(id,title,items,current,onPick){let m=document.getElementById(id);if(!m){m=document.createElement('div');m.id=id;m.className='xw-pref-modal';m.innerHTML='<div class="xw-pref-card"><h3></h3><div class="xw-pref-grid"></div><button class="xw-pref-close" type="button">Close</button></div>';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)m.style.display='none'});m.querySelector('.xw-pref-close').onclick=()=>m.style.display='none'}m.querySelector('h3').textContent=title;const grid=m.querySelector('.xw-pref-grid');grid.innerHTML='';items.forEach(it=>{const b=document.createElement('button');b.className='xw-pref-option'+(it.value===current?' active':'');b.type='button';b.textContent=it.label;b.onclick=()=>{onPick(it.value);m.style.display='none';};grid.appendChild(b)});m.style.display='flex'}
- function setTheme(v){localStorage.setItem('xw_theme_mode',v);document.documentElement.dataset.xwTheme=v;document.body.dataset.xwTheme=v;window.dispatchEvent(new CustomEvent('xw-theme-change',{detail:{mode:v}}));syncFrames()}
- function setCandle(v){localStorage.setItem('xw_candle_palette',v);window.dispatchEvent(new CustomEvent('xw-candle-palette-change',{detail:{mode:v}}));syncFrames()}
- function setCurrency(v){localStorage.setItem('xw_display_currency',v);window.dispatchEvent(new CustomEvent('xw-currency-change',{detail:{currency:v}}));syncFrames();const row=document.getElementById('xw-currency-pref');if(row)row.querySelector('.menu-text-info').textContent=v}
- function syncFrames(){document.querySelectorAll('iframe').forEach(f=>{try{const theme=get('xw_theme_mode')||'dark';const d=f.contentDocument;if(d&&d.head){let st=d.getElementById('xw-theme-host-override');if(!st){st=d.createElement('style');st.id='xw-theme-host-override';d.head.appendChild(st)}st.textContent=(theme==='light'||(theme==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches))?'html,body{background:#f4f7fb!important;color:#17243a!important}body,body *:not(svg):not(path):not(img):not(i){color:#17243a!important}.menu-box,.card,.panel,.modal-content,.trade-form-container,#chart-section{background:#fff!important;color:#17243a!important;border-color:#d5dfec!important}':(theme==='classic'?':root{--xw-accent:#00b8d9!important}':'')}f.contentWindow.postMessage({type:'XW_PREFERENCES',theme:theme,currency:get('xw_display_currency')||'USD',candle:get('xw_candle_palette')||'standard'},location.origin)}catch(e){}})}
- function applyTheme(){const t=get('xw_theme_mode')||'dark';document.documentElement.dataset.xwTheme=t;document.body.dataset.xwTheme=t}
- function inject(){const boxes=document.querySelectorAll('#settings-panel .menu-box');const box=boxes[boxes.length-1];if(!box)return;addRow(box,'xw-currency-pref','Display Currency',get('xw_display_currency')||'USD',()=>modal('xw-currency-modal','Display Currency',CURRENCIES.map(v=>({value:v,label:v})),get('xw_display_currency')||'USD',setCurrency));addRow(box,'xw-candle-pref','Candlestick Color Mode',get('xw_candle_palette')||'standard',()=>modal('xw-candle-modal','Candlestick Color Mode',[{value:'standard',label:'Standard'},{value:'trend',label:'Trend'},{value:'colorblind',label:'Color-blind'}],get('xw_candle_palette')||'standard',v=>{setCandle(v);document.querySelector('#xw-candle-pref .menu-text-info').textContent=v}));addRow(box,'xw-theme-pref','Theme Color',get('xw_theme_mode')||'dark',()=>modal('xw-theme-modal','Theme Color',[{value:'light',label:'Light'},{value:'dark',label:'Dark'},{value:'classic',label:'Classic'},{value:'system',label:'Follow System'}],get('xw_theme_mode')||'dark',v=>{setTheme(v);document.querySelector('#xw-theme-pref .menu-text-info').textContent=v}));}
- window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='XW_PREFERENCES_READY')return;syncFrames()});
- window.addEventListener('xw-theme-change',syncFrames);window.addEventListener('xw-currency-change',syncFrames);window.addEventListener('xw-candle-palette-change',syncFrames);
- applyTheme();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inject);else inject();setTimeout(inject,900);setTimeout(syncFrames,1500);
-})();
-</script>
-<style id="xw-v114-global-theme">
-:root[data-xw-theme="light"]{color-scheme:light!important}html[data-xw-theme="light"] body{background:#f4f7fb!important;color:#17243a!important}html[data-xw-theme="light"] .modal-content,html[data-xw-theme="light"] .panel,html[data-xw-theme="light"] .card,html[data-xw-theme="light"] .menu-box,html[data-xw-theme="light"] .trade-form-container,html[data-xw-theme="light"] #chart-section{background:#fff!important;color:#17243a!important;border-color:#d5dfec!important}html[data-xw-theme="classic"]{--xw-accent:#00b8d9;color-scheme:dark!important}html[data-xw-theme="dark"]{color-scheme:dark!important}@media(prefers-color-scheme:light){html[data-xw-theme="system"]{color-scheme:light!important}html[data-xw-theme="system"] body{background:#f4f7fb!important;color:#17243a!important}}@media(prefers-color-scheme:dark){html[data-xw-theme="system"]{color-scheme:dark!important}}
-</style>
-<script id="xw-v114-theme-bridge">(function(){function apply(v){v=v||localStorage.getItem('xw_theme_mode')||'dark';document.documentElement.dataset.xwTheme=v;document.body.dataset.xwTheme=v}apply();window.addEventListener('storage',e=>{if(e.key==='xw_theme_mode')apply(e.newValue)});window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='XW_PREFERENCES'){localStorage.setItem('xw_theme_mode',e.data.theme||'dark');apply(e.data.theme)}});window.parent!==window&&window.parent.postMessage({type:'XW_PREFERENCES_READY'},location.origin)})();</script>
-
-<style id="xw-v114-security-professional-chevron-fix">
-/* Use a refined exchange-style chevron instead of text/emoji-like triangle markers. */
-#settings-panel .menu-box>.menu-item>span{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 22px!important;width:22px!important;height:22px!important;min-width:22px!important;border:1px solid rgba(92,169,232,.42)!important;border-radius:7px!important;background:linear-gradient(145deg,rgba(34,75,116,.78),rgba(13,35,61,.96))!important;color:transparent!important;font-size:0!important;line-height:0!important;position:relative!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 2px 7px rgba(0,0,0,.16)!important;}
-#settings-panel .menu-box>.menu-item>span::after{content:"";display:block;width:7px;height:7px;border-top:2px solid #bfe6ff;border-right:2px solid #bfe6ff;transform:rotate(45deg);margin-left:-3px;}
-#settings-panel .menu-box>.menu-item{cursor:pointer!important;}
-#settings-panel .menu-box>.menu-item:focus-visible{outline:2px solid rgba(57,174,255,.85)!important;outline-offset:2px!important;}
-#settings-panel .menu-box>.menu-item:hover>span{border-color:rgba(75,190,255,.78)!important;background:linear-gradient(145deg,#1c4c78,#102b4a)!important;}
-#xw-recovery-rebackup-confirm .xw-recovery-confirm-mark{width:54px!important;height:54px!important;padding:0!important;overflow:hidden!important;display:grid!important;place-items:center!important;border:1px solid rgba(120,194,255,.55)!important;background:linear-gradient(145deg,#102747,#0a1930)!important;}
-#xw-recovery-rebackup-confirm .xw-recovery-confirm-mark img{display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;border-radius:11px!important;}
-</style>
-
-
-<!-- XW V114 targeted desktop/account/QR sync repair; mobile layout intentionally untouched. -->
-<style id="xw-v114-targeted-desktop-repair">
-/* Keep the Settings navigation control wholly inside its own blue outline. */
-#settings-panel .menu-item{box-sizing:border-box!important;min-width:0!important;}
-#settings-panel .menu-item>div:first-child{min-width:0!important;flex:1 1 auto!important;}
-#settings-panel .menu-item>.settings-nav-arrow{box-sizing:border-box!important;display:inline-flex!important;flex:0 0 30px!important;width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;margin:0 2px 0 12px!important;padding:3px!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;}
-#settings-panel .menu-item>.settings-nav-arrow svg{display:block!important;flex:0 0 22px!important;width:22px!important;height:22px!important;max-width:22px!important;max-height:22px!important;overflow:hidden!important;}
-#settings-panel .menu-item>.settings-nav-arrow svg rect,#settings-panel .menu-item>.settings-nav-arrow svg path{vector-effect:non-scaling-stroke!important;}
-/* Desktop header keeps the QR/VIP controls but removes the redundant avatar. */
-@media(min-width:851px){
-  #custom-header-user .header-avatar-circle{display:none!important;visibility:hidden!important;width:0!important;min-width:0!important;height:0!important;min-height:0!important;margin:0!important;}
-  #custom-header-user .header-trigger{cursor:pointer!important;}
-}
-/* The roulette close control is positioned by script against the wheel bounds. */
-#lr-overlay{position:fixed!important;}
-#lr-overlay .lr-overlay-close{position:absolute!important;top:0!important;left:0!important;right:auto!important;z-index:2147483647!important;}
-</style>
-<script id="xw-v114-targeted-desktop-repair-script">
-(function(){
-  'use strict';
-  // Desktop header opens the same My Account panel used by the mobile account tab.
-  // The QR button retains its own click handler and is deliberately excluded.
-  document.addEventListener('click',function(ev){
-    var trigger=ev.target&&ev.target.closest?ev.target.closest('#custom-header-user .header-trigger'):null;
-    if(!trigger|| (ev.target.closest&&ev.target.closest('#xw-qr-login-trigger')))return;
-    if(window.matchMedia&&window.matchMedia('(min-width: 851px)').matches){
-      ev.preventDefault();
-      ev.stopPropagation();
-      if(typeof window.openMyAccount==='function')window.openMyAccount();
-    }
-  },true);
-
-  // Anchor the roulette close button to the visible wheel, not the viewport corner.
-  var overlay=document.getElementById('lr-overlay');
-  var closeButton=document.getElementById('lr-overlay-close');
-  var wheel=document.getElementById('lr-wheelContainer');
-  function placeRouletteClose(){
-    if(!overlay||!closeButton||!wheel)return;
-    if(!overlay.classList.contains('show'))return;
-    var overlayRect=overlay.getBoundingClientRect();
-    var wheelRect=wheel.getBoundingClientRect();
-    if(!wheelRect.width||!wheelRect.height)return;
-    var buttonWidth=closeButton.offsetWidth||42;
-    var buttonHeight=closeButton.offsetHeight||42;
-    var left=wheelRect.right-overlayRect.left-buttonWidth-8;
-    var top=wheelRect.top-overlayRect.top+8;
-    left=Math.max(8,Math.min(left,overlayRect.width-buttonWidth-8));
-    top=Math.max(8,Math.min(top,overlayRect.height-buttonHeight-8));
-    closeButton.style.position='absolute';
-    closeButton.style.left=Math.round(left)+'px';
-    closeButton.style.right='auto';
-    closeButton.style.top=Math.round(top)+'px';
-  }
-  if(overlay&&closeButton&&wheel){
-    var observer=new MutationObserver(function(records){
-      for(var i=0;i<records.length;i++)if(records[i].attributeName==='class'){requestAnimationFrame(placeRouletteClose);break;}
-    });
-    observer.observe(overlay,{attributes:true,attributeFilter:['class']});
-    window.addEventListener('resize',function(){requestAnimationFrame(placeRouletteClose);},{passive:true});
-    window.addEventListener('orientationchange',function(){setTimeout(placeRouletteClose,120);},{passive:true});
-    if(window.ResizeObserver){var resizeObserver=new ResizeObserver(function(){requestAnimationFrame(placeRouletteClose);});resizeObserver.observe(wheel);}
-    setTimeout(placeRouletteClose,0);
-  }
-
-  // Make the existing forgotten-passcode panel action reliable on the app lock screen.
-  // This restores the existing balance-verification flow; it does not bypass it.
-  window.showForgetPanel=function(){
-    var panel=document.getElementById('forget-pass-view');
-    var input=document.getElementById('reset-balance-input');
-    var error=document.getElementById('reset-error-hint');
-    if(!panel)return false;
-    if(error)error.style.display='none';
-    if(input)input.value='';
-    panel.style.display='flex';
-    panel.style.visibility='visible';
-    panel.setAttribute('aria-hidden','false');
-    panel.style.zIndex='2147483000';
-    if(input)setTimeout(function(){try{input.focus();}catch(e){}},50);
-    return true;
-  };
-  window.hideForgetPanel=function(){
-    var panel=document.getElementById('forget-pass-view');
-    var error=document.getElementById('reset-error-hint');
-    if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}
-    if(error)error.style.display='none';
-  };
-  document.addEventListener('click',function(ev){
-    var button=ev.target&&ev.target.closest?ev.target.closest('.forget-btn-trigger'):null;
-    if(!button)return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    window.showForgetPanel();
-  },true);
 })();
 </script>
 
@@ -11697,14 +11431,6 @@ html,body{background:#080f20!important}
   <div class="xw-auth-actions"><button type="button" onclick="xwCloseAuthModal('xw-recovery-backup-modal')">Cancel</button><button type="button" class="primary xw-recovery-primary" id="xw-recovery-save">Secure Backup</button></div>
  </div>
 </div>
-<div class="xw-auth-overlay" id="xw-recovery-rebackup-confirm" aria-hidden="true">
- <div class="xw-auth-card xw-recovery-confirm-card" role="dialog" aria-modal="true" aria-labelledby="xw-recovery-confirm-title">
-  <div class="xw-recovery-confirm-mark" aria-hidden="true"><img src="data:image/png;base64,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" alt="" width="42" height="42"></div>
-  <h2 id="xw-recovery-confirm-title">Replace Recovery Phrase?</h2>
-  <p id="xw-recovery-confirm-message">Your current recovery phrase remains active until the new Secure Backup succeeds. Keep the current phrase safe until then.</p>
-  <div class="xw-auth-actions"><button type="button" id="xw-recovery-confirm-cancel">Cancel</button><button type="button" class="primary" id="xw-recovery-confirm-accept">Continue</button></div>
- </div>
-</div>
 <div class="xw-auth-overlay" id="xw-recovery-restore-modal" aria-hidden="true">
  <div class="xw-auth-card" style="max-width:520px;width:calc(100% - 28px)">
   <h2>Restore X-WALLET Account</h2>
@@ -11734,79 +11460,6 @@ html,body{background:#080f20!important}
 #xw-my-account-panel .xw-recovery-row-state{display:inline-flex;margin:6px 0 0 5px;padding:3px 8px;border-radius:999px;background:rgba(20,153,111,.14);border:1px solid rgba(67,220,169,.35);color:#72e6bd;font-size:10px;font-weight:750;white-space:nowrap}
 @media(max-width:420px){#xw-recovery-backup-modal .xw-recovery-actions-row{grid-template-columns:1fr}}
 </style>
-<style id="xw-requested-wallet-ui-fixes">
-/* Recovery confirmation uses the same X-WALLET navy/blue visual language as the app. */
-#xw-recovery-rebackup-confirm{background:rgba(1,8,22,.82)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;padding:20px!important}
-#xw-recovery-rebackup-confirm .xw-recovery-confirm-card{max-width:430px!important;width:100%!important;padding:26px 22px 20px!important;border-radius:22px!important;background:radial-gradient(ellipse at 50% 0%,rgba(25,126,255,.22),transparent 55%),linear-gradient(155deg,#17365d 0%,#102747 48%,#08172d 100%)!important;border:1px solid rgba(73,166,255,.62)!important;box-shadow:0 24px 70px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.08)!important;color:#edf6ff!important}
-#xw-recovery-rebackup-confirm .xw-recovery-confirm-mark{width:42px;height:42px;display:grid;place-items:center;margin:0 0 13px;border-radius:13px;background:linear-gradient(145deg,#167eea,#08b6d5);color:#fff;font-size:22px;box-shadow:0 8px 22px rgba(0,130,255,.28)}
-#xw-recovery-rebackup-confirm h2{color:#f4f9ff!important;font-size:20px!important;margin:0 0 10px!important}
-#xw-recovery-rebackup-confirm p{color:#c0d4f2!important;font-size:14px!important;line-height:1.6!important;margin:0!important}
-#xw-recovery-rebackup-confirm .xw-auth-actions{gap:11px!important;margin-top:22px!important}
-#xw-recovery-rebackup-confirm .xw-auth-actions button{min-height:47px!important;border-radius:12px!important;background:linear-gradient(145deg,#17385f,#102746)!important;border:1px solid rgba(113,164,220,.38)!important;color:#e6f1ff!important;font-weight:750!important}
-#xw-recovery-rebackup-confirm .xw-auth-actions button.primary{background:linear-gradient(105deg,#087ee8,#08b8d6)!important;border:1px solid rgba(91,211,255,.48)!important;color:#fff!important;box-shadow:0 7px 18px rgba(0,125,235,.25)!important}
-/* The legacy check-in panel is content only: it must never appear as a standalone overlay. */
-#daily-checkin-panel:not([data-xw-ma-inline="checkin"]){display:none!important;visibility:hidden!important;pointer-events:none!important}
-#xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"]{display:block!important;visibility:visible!important;pointer-events:auto!important}
-/* Rewards cards inside My Account match the navy/blue Invite panel, not gray legacy cards. */
-#xw-my-account-panel .xw-ma-inline-slot .referral-main-box,
-#xw-my-account-panel .xw-ma-inline-slot .unclaimed-card,
-#xw-my-account-panel .xw-ma-inline-slot .activity-icon-container,
-#xw-my-account-panel .xw-ma-inline-slot .no-activity-zone,
-#xw-my-account-panel .xw-ma-inline-slot .empty-network-area,
-#xw-my-account-panel .xw-ma-inline-slot .copy-field-wrapper,
-#xw-my-account-panel .xw-ma-inline-slot .claimable-core-area,
-#xw-my-account-panel .xw-ma-inline-slot .rule-card-box{
- background:linear-gradient(145deg,#172e4c 0%,#10213a 58%,#0b192e 100%)!important;
- border:1px solid rgba(59,130,246,.34)!important;color:#edf6ff!important;
-}
-#xw-my-account-panel .xw-ma-inline-slot .unclaimed-lbl,
-#xw-my-account-panel .xw-ma-inline-slot .sub-network-lbl,
-#xw-my-account-panel .xw-ma-inline-slot .no-activity-desc,
-#xw-my-account-panel .xw-ma-inline-slot .field-lbl-sm{color:#a9c0e5!important}
-#xw-my-account-panel .xw-ma-inline-slot .folder-icon-svg{fill:#77baff!important}
-/* Existing startup artwork remains unchanged; gently float it as one composed image. */
-#splash-screen>div:first-child>img{animation:xwStartupArtworkFloat 6.8s ease-in-out infinite;will-change:transform}
-#splash-screen>div:first-child::before,#splash-screen>div:first-child::after{content:"";position:absolute;z-index:2;pointer-events:none;width:7px;height:7px;border-radius:50%;background:#36baff;box-shadow:0 0 14px rgba(54,186,255,.8);opacity:.72;animation:xwStartupDotFloat 5.6s ease-in-out infinite}
-#splash-screen>div:first-child::before{left:12%;top:42%}
-#splash-screen>div:first-child::after{right:11%;top:58%;width:5px;height:5px;animation-delay:-2.4s}
-@keyframes xwStartupArtworkFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
-@keyframes xwStartupDotFloat{0%,100%{transform:translate3d(0,0,0);opacity:.35}50%{transform:translate3d(0,-13px,0);opacity:.9}}
-@media(prefers-reduced-motion:reduce){#splash-screen>div:first-child>img,#splash-screen>div:first-child::before,#splash-screen>div:first-child::after{animation:none!important}}
-</style>
-<script id="xw-recovery-confirm-and-checkin-route-fix">
-(function(){
- 'use strict';
- var dialog=document.getElementById('xw-recovery-rebackup-confirm');
- var pending=null;
- window.xwShowRecoveryRebackupConfirm=function(message){
-  if(!dialog)return Promise.resolve(window.confirm(message));
-  var msg=document.getElementById('xw-recovery-confirm-message');if(msg)msg.textContent=message||'Continue with this recovery phrase change?';
-  dialog.style.display='flex';dialog.setAttribute('aria-hidden','false');
-  return new Promise(function(resolve){pending=resolve;});
- };
- function settle(value){if(!pending)return;var done=pending;pending=null;dialog.style.display='none';dialog.setAttribute('aria-hidden','true');done(!!value);}
- var cancel=document.getElementById('xw-recovery-confirm-cancel'),accept=document.getElementById('xw-recovery-confirm-accept');
- if(cancel)cancel.addEventListener('click',function(){settle(false)});
- if(accept)accept.addEventListener('click',function(){settle(true)});
- if(dialog)dialog.addEventListener('click',function(e){if(e.target===dialog)settle(false)});
- document.addEventListener('keydown',function(e){if(e.key==='Escape'&&dialog&&dialog.style.display==='flex')settle(false)});
- // Preserve the original check-in renderer, but route every external opener into My Account.
- var renderCheckin=window.openDailyCheckin;
- window.openDailyCheckin=async function(){
-  var panel=document.getElementById('daily-checkin-panel');
-  if(panel&&panel.getAttribute('data-xw-ma-inline')==='checkin'){
-   if(typeof renderCheckin==='function')return renderCheckin.apply(this,arguments);
-   return;
-  }
-  if(typeof window.xwOpenMyAccountInlinePage==='function'){
-   var ok=window.xwOpenMyAccountInlinePage('checkin');
-   if(ok)return ok;
-  }
-  if(typeof window.openMyAccount==='function')window.openMyAccount();
-  setTimeout(function(){if(typeof window.xwOpenMyAccountInlinePage==='function')window.xwOpenMyAccountInlinePage('checkin');},100);
- };
-})();
-</script>
 <script id="xw-account-recovery-client">
 (function(){
  'use strict';
@@ -11835,49 +11488,11 @@ html,body{background:#080f20!important}
  window.xwRefreshRecoveryBackupState=syncBackupState;
  window.xwOpenRecoveryBackup=function(){if(!getUid()){alert('Please log in to your X-WALLET account first.');return;}var saved=syncBackupState();if(!phrase)renderPhrase('');el('xw-recovery-backup-password').value='';setStatus('xw-recovery-backup-status',saved?'Your encrypted recovery copy is saved on this device. Enter your login password and select “View Saved Phrase” to reveal it.':'No encrypted recovery phrase is stored on this device. If you already backed up a phrase previously, keep using that phrase. Select “Re-backup” only if you intentionally want to replace it.',!!saved);show('xw-recovery-backup-modal');};
  window.xwOpenRecoveryRestore=function(){el('xw-recovery-restore-phrase').value='';setStatus('xw-recovery-restore-status','',false);show('xw-recovery-restore-modal');};
- el('xw-recovery-rebackup').addEventListener('click',async function(){var saved=readLocalBackup(getUid());if(!(await window.xwShowRecoveryRebackupConfirm(saved||phrase?'Create a new recovery phrase? Your current server recovery phrase will remain active until you complete Secure Backup. Keep the current phrase safe until the new backup succeeds.':'Create your first recovery phrase now?')))return;try{phrase=randomWords();phraseWasGeneratedByUser=true;renderPhrase(phrase);setStatus('xw-recovery-backup-status','New recovery phrase created. Write it down, then enter your login password and select Secure Backup.',true);el('xw-recovery-save').style.display='';}catch(e){setStatus('xw-recovery-backup-status',e.message||'Secure phrase generation failed.',false);}});
+ el('xw-recovery-rebackup').addEventListener('click',function(){var saved=readLocalBackup(getUid());if(!window.confirm(saved||phrase?'Create a new recovery phrase? Your current server recovery phrase will remain active until you complete Secure Backup. Keep the current phrase safe until the new backup succeeds.':'Create your first recovery phrase now?'))return;try{phrase=randomWords();phraseWasGeneratedByUser=true;renderPhrase(phrase);setStatus('xw-recovery-backup-status','New recovery phrase created. Write it down, then enter your login password and select Secure Backup.',true);el('xw-recovery-save').style.display='';}catch(e){setStatus('xw-recovery-backup-status',e.message||'Secure phrase generation failed.',false);}});
  el('xw-recovery-reveal').addEventListener('click',async function(){var uid=getUid(),saved=readLocalBackup(uid),password=el('xw-recovery-backup-password').value||'',button=el('xw-recovery-reveal');if(!saved){setStatus('xw-recovery-backup-status','No encrypted phrase copy is available on this device. If you already have your original phrase, keep it. Use Re-backup only if you intend to replace it.',false);return;}if(password.length<6){setStatus('xw-recovery-backup-status','Enter your X-WALLET login password to unlock the encrypted recovery phrase.',false);return;}button.disabled=true;button.textContent='Unlocking…';try{phrase=await decryptPhraseLocally(saved,password);phraseWasGeneratedByUser=false;renderPhrase(phrase);setStatus('xw-recovery-backup-status','Saved recovery phrase unlocked. Keep it offline and never share it.',true);}catch(e){setStatus('xw-recovery-backup-status','Unable to unlock the saved phrase. Check your login password.',false);}finally{button.disabled=false;button.textContent='View Saved Phrase';}});
  el('xw-recovery-copy').addEventListener('click',async function(){try{if(!phrase)throw new Error('First select View Saved Phrase or Re-backup to display your recovery words.');if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(phrase);}else{var area=document.createElement('textarea');area.value=phrase;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();var ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('Clipboard unavailable');}setStatus('xw-recovery-backup-status','Recovery phrase copied. Store it offline and do not share it.',true);}catch(e){setStatus('xw-recovery-backup-status',e.message==='Clipboard unavailable'?'Unable to copy automatically. Please write the 12 words down carefully.':e.message,false);}});
  el('xw-recovery-save').addEventListener('click',async function(){var uid=getUid(),password=el('xw-recovery-backup-password').value||'',button=el('xw-recovery-save');if(!uid){setStatus('xw-recovery-backup-status','Please log in again before backing up.',false);return;}if(password.length<6){setStatus('xw-recovery-backup-status','Enter your current X-WALLET login password to authorize the backup.',false);return;}if(!phrase||!phraseWasGeneratedByUser){setStatus('xw-recovery-backup-status','To replace or create a recovery phrase, select Re-backup first. Viewing an existing phrase does not require another backup.',false);return;}button.disabled=true;button.textContent='Backing up…';try{var localRecord=await encryptPhraseLocally(phrase,password);var hash=await phraseHash(phrase);var result=await post('/api/recovery/snapshot/backup',{userId:uid,phraseHash:hash,password:password});try{localStorage.setItem(storageKey(uid),JSON.stringify(localRecord));}catch(storageError){console.warn('[XW Recovery] Encrypted local copy could not be saved',storageError);}phraseWasGeneratedByUser=false;syncBackupState();setStatus('xw-recovery-backup-status','Backup saved successfully. Keep your 12 words offline. Snapshot version '+String(result.snapshotVersion||'1')+'.',true);el('xw-recovery-backup-password').value='';}catch(e){setStatus('xw-recovery-backup-status',e.message||'Recovery backup failed.',false);}finally{button.disabled=false;button.textContent='Secure Backup';}});
- el('xw-recovery-restore').addEventListener('click',async function(){
-  var value=normalizePhrase(el('xw-recovery-restore-phrase').value),button=el('xw-recovery-restore');
-  if(value.split(' ').length!==12){setStatus('xw-recovery-restore-status','Enter all 12 recovery words in the correct order.',false);return;}
-  button.disabled=true;button.textContent='Verifying…';
-  try{
-   var hash=await phraseHash(value);
-   var result=await post('/api/recovery/snapshot/restore',{phraseHash:hash,deviceLabel:'Mobile recovery device'});
-   var required=['recharge','withdraw','buysell','swap','plan','loans'];
-   if(!result.userExists||!result.uid||!result.orders||required.some(function(k){return !Array.isArray(result.orders[k]);})||
-      !Array.isArray(result.orders.transfers)||!result.portfolio||typeof result.portfolio!=='object'||
-      !result.userData||typeof result.userData!=='object'||!result.transfers||typeof result.transfers!=='object'||
-      !result.rewardState||typeof result.rewardState!=='object'||!Number.isFinite(Number(result.balance)))
-      throw new Error('The recovered account snapshot is incomplete. No local account was replaced.');
-   var auth=result.deviceSession||{};
-   if(!/^[a-f0-9]{32}$/i.test(String(auth.sessionId||''))||!/^[a-f0-9]{64}$/i.test(String(auth.sessionToken||'')))
-      throw new Error('The server did not establish a secure device session. Please retry.');
-   // Verify the newly-issued session against the authenticated live Firebase snapshot
-   // before switching this browser to the recovered UID.
-   var verifyResponse=await fetch('/api/device-sync/'+encodeURIComponent(String(result.uid)),{
-    method:'GET',cache:'no-store',credentials:'same-origin',headers:{'Accept':'application/json',
-     'X-XW-Device-Session':String(auth.sessionId),'X-XW-Device-Token':String(auth.sessionToken)}
-   });
-   var verified=await verifyResponse.json().catch(function(){return {};});
-   if(!verifyResponse.ok||verified.ok!==true||verified.userExists!==true||String(verified.uid)!==String(result.uid)||
-      !verified.orders||required.some(function(k){return !Array.isArray(verified.orders[k]);})||
-      !Array.isArray(verified.orders.transfers)||!verified.portfolio||!verified.userData||!verified.transfers||!verified.rewardState)
-      throw new Error(verified.error||'The new device session could not verify the complete Firebase account. Please retry.');
-   if(typeof window.xwApplyAccountSnapshot!=='function')throw new Error('Wallet restore module is unavailable. Reload and try again.');
-   window.xwApplyAccountSnapshot(verified);
-   ['wallet_uid','nexbit_uid','userid','xw_uid'].forEach(function(k){localStorage.setItem(k,String(verified.uid));});
-   localStorage.setItem('xw_qr_session_id',String(auth.sessionId));
-   localStorage.setItem('xw_qr_session_token',String(auth.sessionToken));
-   localStorage.setItem('xw_account_recovered_at',String(Date.now()));
-   sessionStorage.setItem('xw_passcode_verified','1');sessionStorage.setItem('xw_wallet_open_verified','1');sessionStorage.setItem('xw_auth_session_verified','1');
-   setStatus('xw-recovery-restore-status','Recovery verified. Your original account and live Firebase data are now connected on this device…',true);
-   setTimeout(function(){window.location.replace('/wallet.html?view=wallet&recovered=1');},700);
-  }catch(e){setStatus('xw-recovery-restore-status',e.message||'Unable to restore this account.',false);}
-  finally{button.disabled=false;button.textContent='Verify & Restore';}
- });
+ el('xw-recovery-restore').addEventListener('click',async function(){var value=normalizePhrase(el('xw-recovery-restore-phrase').value),button=el('xw-recovery-restore');if(value.split(' ').length!==12){setStatus('xw-recovery-restore-status','Enter all 12 recovery words in the correct order.',false);return;}button.disabled=true;button.textContent='Verifying…';try{var hash=await phraseHash(value);var result=await post('/api/recovery/snapshot/restore',{phraseHash:hash});if(!result.userExists||!result.orders||!result.portfolio||!result.userData)throw new Error('The backup is incomplete. Contact X-WALLET support before proceeding.');if(typeof window.xwApplyAccountSnapshot!=='function')throw new Error('Wallet restore module is unavailable. Reload and try again.');window.xwApplyAccountSnapshot(result);['wallet_uid','nexbit_uid','userid','xw_uid'].forEach(function(k){localStorage.setItem(k,String(result.uid));});localStorage.setItem('xw_account_recovered_at',String(Date.now()));sessionStorage.setItem('xw_passcode_verified','1');sessionStorage.setItem('xw_wallet_open_verified','1');sessionStorage.setItem('xw_auth_session_verified','1');setStatus('xw-recovery-restore-status','Account data restored. Reopening your X-WALLET account…',true);setTimeout(function(){window.location.replace('/wallet.html?view=wallet&recovered=1');},700);}catch(e){setStatus('xw-recovery-restore-status',e.message||'Unable to restore this account.',false);}finally{button.disabled=false;button.textContent='Verify & Restore';}});
  syncBackupState();
 })();
 </script>
@@ -12192,8 +11807,3 @@ html,body{background:#080f20!important}
   window.addEventListener('focus',restore);
 })();
 </script>
-<style id="xw-v114-authorized-wallet-ui-fixes">
-@media(min-width:851px){#xw-desktop-ai-launcher,#xw-desktop-ai-panel{display:none!important}}
-/* Remove the empty-state card only inside My Account → Rewards referral area. */
-#referral-rewards-panel #subordinate-list>.no-activity-zone,#referral-rewards-panel #commission-subordinate-list>.no-activity-zone{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
-</style>

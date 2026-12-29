@@ -2610,8 +2610,8 @@ async function syncDailyStateFromCloud() {
             byKey.set([row.date || '', row.time || '', row.count || '', row.amount || ''].join('|'), row);
         });
         merged.checkinHistory = Array.from(byKey.values()).sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || ''))).slice(0,50);
-        // Persist the merged state even when cloud is newer so local-only historical rows survive.
-        await saveCheckinState(merged);
+        if (localIsNewer) await saveCheckinState(merged);
+        else localStorage.setItem(CHECKIN_KEY, JSON.stringify(merged));
         return merged;
     } catch (e) {
         console.warn('[Check-in] cloud restore failed:', e.message);
@@ -2752,110 +2752,100 @@ function renderCheckinHistory(state) {
     container.innerHTML = html;
 }
 
-async function creditBalanceAPI(uid, amount, day, timeUs) {
-    try {
-        const body = { amount: amount, reason: 'daily_checkin' };
-        if (day) { body.day = day; body.time_us = timeUs || ''; }
-        const res = await fetch(CHECKIN_BACKEND + '/wallet/' + uid + '/credit', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-        const data = await res.json();
-        return data.ok;
-    } catch(e) {
-        console.error('Credit balance failed:', e);
-        return false;
+async function creditBalanceAPI(uid, amount, day, timeUs, checkinId) {
+    const body = { amount: amount, reason: 'daily_checkin', day: day, time_us: timeUs || '', checkinId: checkinId };
+    const res = await fetch(CHECKIN_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/credit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        cache: 'no-store'
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+        const error = new Error(data.error || 'checkin-credit-failed');
+        error.status = res.status;
+        error.data = data;
+        throw error;
     }
+    return data;
 }
 
 async function doDailyCheckin() {
-    // Immediately disable button to prevent race-condition double-clicks
     const btn = document.getElementById('checkin-action-btn');
-    if (btn) { btn.disabled = true; btn.innerText = 'Processing...'; }
-    
     const msgEl = document.getElementById('checkin-msg');
-    msgEl.className = 'checkin-msg';
-    msgEl.innerText = '';
-    
+    if (btn && btn.dataset.busy === '1') return;
+    if (btn) { btn.dataset.busy = '1'; btn.disabled = true; btn.innerText = 'Processing...'; }
+    if (msgEl) { msgEl.className = 'checkin-msg'; msgEl.innerText = ''; }
+
     let state = loadCheckinState();
-    state = resetIfWeekComplete(state);
-    
-    const checkResult = canCheckin(state);
-    if (!checkResult.can) {
-        msgEl.className = 'checkin-msg error';
-        msgEl.innerText = checkResult.reason;
-        // Restore button state via re-render
-        renderCheckinDays(state);
-        if (btn) { btn.disabled = true; btn.innerText = checkResult.reason || 'Already checked in'; }
-        return;
-    }
-    
-    const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid');
-    if (!uid) {
-        msgEl.className = 'checkin-msg error';
-        msgEl.innerText = 'Wallet not initialized. Please try again.';
-        // Restore button
-        renderCheckinDays(state);
-        return;
-    }
-    
-    const today = getNYDate();
-    const reward = DAY_REWARDS[state.currentDay] || 0;
-    
-    // 签到参数：天数 + 美国时间，在 credit API 调用前取值
-    const checkinDay = state.currentDay;
-    const nowUsTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-    
-    // Credit balance via API
-    const credited = await creditBalanceAPI(uid, reward, checkinDay, nowUsTime);
-    
-    if (credited) {
-        // Mark day as checked
-        if (!state.checkedDays) state.checkedDays = [];
-        state.checkedDays.push(state.currentDay);
-        state.totalEarned = (state.totalEarned || 0) + reward;
-        state.lastCheckinDate = today;
-        state.lastCheckinTime = Date.now();
-        
-        // Record check-in history (NY timezone, English labels)
-        if (!state.checkinHistory) state.checkinHistory = [];
-        const nyNow = new Date();
-        const nyDateStr = nyNow.toLocaleDateString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
-        const nyTimeStr = nyNow.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-        state.checkinHistory.unshift({
-            date: nyDateStr,
-            time: nyTimeStr,
-            amount: reward,
-            count: state.currentDay
-        });
-        // Keep only latest 50 records
-        if (state.checkinHistory.length > 50) state.checkinHistory = state.checkinHistory.slice(0, 50);
-        
-        // Advance to next day
-        state.currentDay++;
-        if (state.currentDay > 7) {
-            state.currentDay = 1;
-            state.checkedDays = [];
+    try {
+        state = resetIfWeekComplete(state);
+        const checkResult = canCheckin(state);
+        if (!checkResult.can) {
+            if (msgEl) { msgEl.className = 'checkin-msg error'; msgEl.innerText = checkResult.reason; }
+            renderCheckinDays(state);
+            return;
         }
-        
-        const stateSaved = await saveCheckinState(state);
-        renderCheckinDays(state);
-        if (!stateSaved) console.warn('[Check-in] daily state sync needs retry.');
-        
-        msgEl.innerText = '✅ Check-in successful! $' + reward.toFixed(2) + ' added to your balance.';
-        
-        // Trigger balance refresh on the main UI
-        if (typeof window.pullBalance === 'function') {
-            setTimeout(() => window.pullBalance(), 500);
+
+        const uid = localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid');
+        if (!uid) throw new Error('Wallet not initialized. Please try again.');
+
+        const today = getNYDate();
+        const reward = DAY_REWARDS[state.currentDay] || 0;
+        const checkinDay = state.currentDay;
+        const nowUsTime = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
+        // Stable for retries on the same NY date; backend transaction prevents double credit.
+        const checkinId = 'daily_' + String(today).replace(/[^0-9]/g, '') + '_' + checkinDay;
+        const result = await creditBalanceAPI(uid, reward, checkinDay, nowUsTime, checkinId);
+
+        if (result.state && typeof result.state === 'object') {
+            state = result.state;
+        } else {
+            state.totalEarned = (Number(state.totalEarned) || 0) + reward;
+            state.lastCheckinDate = today;
+            state.lastCheckinTime = Date.now();
+            state.currentDay = checkinDay >= 7 ? 1 : checkinDay + 1;
         }
-        // Also dispatch custom event for wallet widget
-        window.dispatchEvent(new CustomEvent('nexbit-balance-change', { detail: { amount: reward } }));
-    } else {
-        msgEl.className = 'checkin-msg error';
-        msgEl.innerText = 'Failed to credit balance. Please try again later.';
-        // Restore button state
+        localStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
         renderCheckinDays(state);
+        if (typeof renderCheckinHistory === 'function') renderCheckinHistory(state);
+        if (msgEl) msgEl.innerText = result.alreadyProcessed
+            ? '✅ Check-in already credited. Your balance is up to date.'
+            : '✅ Check-in successful! $' + reward.toFixed(2) + ' added to your balance.';
+
+        if (typeof window.pullBalance === 'function') setTimeout(() => window.pullBalance(), 500);
+        window.dispatchEvent(new CustomEvent('nexbit-balance-change', { detail: { amount: result.alreadyProcessed ? 0 : reward } }));
+    } catch (e) {
+        console.error('[Daily Check-in] failed:', e);
+        if (e && e.status === 409 && e.data && e.data.state) {
+            state = e.data.state;
+            localStorage.setItem(CHECKIN_KEY, JSON.stringify(state));
+            renderCheckinDays(state);
+            if (typeof renderCheckinHistory === 'function') renderCheckinHistory(state);
+            if (msgEl) { msgEl.className = 'checkin-msg error'; msgEl.innerText = 'You have already checked in. Your saved status has been refreshed.'; }
+        } else {
+            if (msgEl) {
+                msgEl.className = 'checkin-msg error';
+                msgEl.innerText = e && e.message === 'firebase-unavailable'
+                    ? 'Service temporarily unavailable. Your check-in was not confirmed. Please try again.'
+                    : 'Failed to credit balance. Please try again later.';
+            }
+            // Refresh authoritative cloud state if available; never invent a local success.
+            try {
+                const remote = typeof xwRestoreDailyState === 'function'
+                    ? await xwRestoreDailyState()
+                    : (typeof syncDailyStateFromCloud === 'function' ? await syncDailyStateFromCloud() : null);
+                if (remote) state = remote;
+            } catch (_) {}
+            renderCheckinDays(state);
+            if (typeof renderCheckinHistory === 'function') renderCheckinHistory(state);
+        }
+    } finally {
+        if (btn) {
+            btn.dataset.busy = '0';
+            // If render did not reset it, restore a usable button state.
+            if (btn.innerText === 'Processing...') renderCheckinDays(state);
+        }
     }
 }
 
