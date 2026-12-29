@@ -132,6 +132,11 @@ async function load(){
  // Local device records are only used as fallback for existing locally stored history.
  const localMap={recharge:'recharge_history',withdraw:'withdraw_history',swap:'convert_history',buysell:'buysell_history'};
  Object.keys(localMap).forEach(type=>{if(!allOrders.some(x=>x.type===type))add(type,safeArray(localMap[type]))});
+ if(!allOrders.some(x=>x.type==='checkin')){
+   let cloudCheckins=[];try{const raw=JSON.parse(localStorage.getItem('xw_checkin_records_v1')||'{}');cloudCheckins=Array.isArray(raw)?raw:Object.values(raw||{})}catch(e){}
+   if(!cloudCheckins.length)cloudCheckins=safeArray('checkin_history');
+   add('checkin',cloudCheckins);
+ }
  // Plan is intentionally read-only and device-local; no Plan data is written or changed.
  const plan=safeArray('plan_history');const planIds=new Set(allOrders.filter(x=>x.type==='plan').map(x=>String(first(x.data,['orderId','id'],'') )));
  plan.filter(o=>!planIds.has(String(first(o,['orderId','id'],'__local__')))).forEach(o=>allOrders.push({type:'plan',data:o}));

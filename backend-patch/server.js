@@ -1665,6 +1665,56 @@ app.get('/api/user/orders', async (req, res) => {
   }
 });
 
+/* ---------------------------------------------------------
+   AI Assistant conversation history (per-user Firebase persistence)
+--------------------------------------------------------- */
+app.get('/api/ai/conversation/:uid', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
+    const uid = String(req.params.uid || '').trim();
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    const snap = await db.ref(`users/${uid}/aiConversation/messages`).once('value');
+    const raw = snap.exists() ? snap.val() : [];
+    const messages = (Array.isArray(raw) ? raw : Object.values(raw || {}))
+      .filter(row => row && (row.role === 'user' || row.role === 'bot') && typeof row.text === 'string')
+      .slice(-500);
+    return res.json({ ok:true, messages });
+  } catch (e) {
+    console.error('GET /api/ai/conversation error', e);
+    return res.status(500).json({ ok:false, error:'ai-history-read-failed' });
+  }
+});
+
+app.post('/api/ai/conversation/:uid', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
+    const uid = String(req.params.uid || '').trim();
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    const role = String(req.body.role || '');
+    const text = String(req.body.text || '').trim();
+    if (!['user','bot'].includes(role) || !text || text.length > 4000) {
+      return res.status(400).json({ ok:false, error:'invalid-message' });
+    }
+    const row = {
+      id: String(req.body.id || `${Date.now()}` ).slice(0,80),
+      role,
+      text,
+      timestamp: Number(req.body.timestamp) > 0 ? Number(req.body.timestamp) : Date.now()
+    };
+    const ref = db.ref(`users/${uid}/aiConversation/messages`);
+    const tx = await ref.transaction(current => {
+      let list = Array.isArray(current) ? current.filter(Boolean) : Object.values(current || {}).filter(Boolean);
+      if (!list.some(item => item && String(item.id || '') === row.id)) list.push(row);
+      return list.slice(-500);
+    }, undefined, false);
+    if (!tx.committed) return res.status(503).json({ ok:false, error:'ai-history-save-not-committed' });
+    return res.json({ ok:true, saved:true, count:Array.isArray(tx.snapshot.val()) ? tx.snapshot.val().length : 0 });
+  } catch (e) {
+    console.error('POST /api/ai/conversation error', e);
+    return res.status(500).json({ ok:false, error:'ai-history-save-failed' });
+  }
+});
+
 // 同步币种持有接口
 app.post('/api/currency/sync', async (req, res) => {
   try {

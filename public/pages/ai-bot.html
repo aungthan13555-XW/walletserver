@@ -400,6 +400,16 @@ body{position:relative!important;margin:0!important;padding:0!important}
 #ai-bot-chat .chat-input-row input{display:block!important;min-width:0!important;width:0!important;flex:1 1 0!important;height:48px!important;box-sizing:border-box!important}
 #ai-bot-chat .chat-send-btn{flex:0 0 54px!important;height:48px!important}
 </style>
+
+<style id="xw-v114-round3-ai-history-layout">
+#ai-bot-chat .chat-question-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;padding:0 12px 12px!important;align-items:stretch!important}
+#ai-bot-chat .chat-question-list li{min-width:0!important;display:flex!important}
+#ai-bot-chat .chat-question-btn{width:100%!important;min-width:0!important;min-height:58px!important;height:100%!important;padding:8px 9px!important;gap:7px!important;font-size:12px!important;line-height:1.3!important;overflow-wrap:anywhere!important}
+#ai-bot-chat .chat-question-btn .q-icon{width:30px!important;height:30px!important;min-width:30px!important;flex:0 0 30px!important}
+#ai-bot-chat .chat-question-btn .q-icon img{width:30px!important;height:30px!important;object-fit:cover!important}
+#ai-bot-chat .chat-messages{padding-top:10px!important}
+@media(max-width:360px){#ai-bot-chat .chat-question-btn{font-size:11px!important;padding:7px!important;gap:5px!important}#ai-bot-chat .chat-question-btn .q-icon{width:25px!important;height:25px!important;min-width:25px!important;flex-basis:25px!important}}
+</style>
 </head><body><button aria-label="Open AI Chat" class="idle" id="ai-bot-trigger" title="AI Assistant">
 <svg viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -526,7 +536,35 @@ body{position:relative!important;margin:0!important;padding:0!important}
     chatBody.scrollTop = chatBody.scrollHeight;
   }
 
-  function addMessage(text, type) {
+  function getConversationUid(){
+    try{return String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim()}catch(e){return ''}
+  }
+  function localConversationKey(){return 'xw_ai_conversation_v1:'+ (getConversationUid()||'guest')}
+  function readLocalConversation(){try{var x=JSON.parse(localStorage.getItem(localConversationKey())||'[]');return Array.isArray(x)?x:[]}catch(e){return []}}
+  function writeLocalConversation(rows){try{localStorage.setItem(localConversationKey(),JSON.stringify(rows.slice(-500)))}catch(e){}}
+  var conversationSaveQueue=Promise.resolve();
+  function queueConversationRow(uid,row){
+    if(!uid||!row||!row.text)return;
+    conversationSaveQueue=conversationSaveQueue.then(function(){return fetch('/api/ai/conversation/'+encodeURIComponent(uid),{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},credentials:'same-origin',body:JSON.stringify({role:row.role,text:row.text,timestamp:row.timestamp,id:row.id})}).then(function(r){if(!r.ok)throw new Error('ai-history-save-'+r.status);return r.json()}).then(function(d){if(!d||d.ok!==true)throw new Error('ai-history-save-failed')})}).catch(function(err){console.warn('[XW AI] conversation server save pending; local copy retained',err.message)});
+  }
+  function persistConversationMessage(role,text){
+    var uid=getConversationUid(),row={role:role==='user'?'user':'bot',text:String(text||'').slice(0,4000),timestamp:Date.now(),id:String(Date.now())+'-'+Math.random().toString(36).slice(2,8)};
+    if(!row.text)return;
+    var local=readLocalConversation();local.push(row);writeLocalConversation(local);
+    queueConversationRow(uid,row);
+  }
+  async function loadConversation(){
+    var uid=getConversationUid(),remoteRows=[],remoteLoaded=false;
+    if(uid){try{var r=await fetch('/api/ai/conversation/'+encodeURIComponent(uid),{headers:{'Accept':'application/json'},credentials:'same-origin',cache:'no-store'});var d=await r.json();if(r.ok&&d&&d.ok&&Array.isArray(d.messages)){remoteRows=d.messages;remoteLoaded=true}}catch(e){console.warn('[XW AI] conversation history unavailable',e.message)}}
+    var localRows=readLocalConversation(),seen=new Set(),rows=[];
+    remoteRows.concat(localRows).forEach(function(row){if(!row||!row.text)return;var key=String(row.id||([row.role,row.timestamp,row.text].join('|')));if(seen.has(key))return;seen.add(key);rows.push(row)});
+    rows.sort(function(a,b){return Number(a.timestamp||0)-Number(b.timestamp||0)});
+    if(rows.length){msgDiv.replaceChildren();rows.slice(-500).forEach(function(row){if(row&&row.text)addMessage(row.text,row.role==='user'?'user':'bot',true)});writeLocalConversation(rows);scrollToBottom()}
+    // Re-upload local-only rows after a temporary outage; the server deduplicates by id.
+    if(uid&&remoteLoaded){var remoteIds=new Set(remoteRows.map(function(row){return String(row&&row.id||'')}));localRows.forEach(function(row){if(row&&row.text&&!remoteIds.has(String(row.id||'')))queueConversationRow(uid,row)})}
+  }
+
+  function addMessage(text, type, skipPersist) {
     const bubble = document.createElement('div');
     bubble.className = type === 'user' ? 'chat-msg-user' : 'chat-msg';
     if (type === 'bot' && /https?:\/\/\S+/.test(text)) {
@@ -536,14 +574,17 @@ body{position:relative!important;margin:0!important;padding:0!important}
     }
     msgDiv.appendChild(bubble);
     scrollToBottom();
+    if(!skipPersist)persistConversationMessage(type==='user'?'user':'bot',text);
   }
 
   function addLinkBubble(text, link) {
     const bubble = document.createElement('div');
     bubble.className = 'chat-msg';
-    bubble.innerHTML = text + ': <a href="' + link + '" target="_blank">' + link + '</a>';
+    bubble.textContent = text + ': ';
+    var anchor=document.createElement('a');anchor.href=link;anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.textContent=link;bubble.appendChild(anchor);
     msgDiv.appendChild(bubble);
     scrollToBottom();
+    persistConversationMessage('bot',text+': '+link);
   }
 
   function showTyping() {
@@ -632,6 +673,7 @@ body{position:relative!important;margin:0!important;padding:0!important}
   }
 
   chat.classList.add('open');
+  loadConversation();
   trigger.addEventListener('click', toggleChat);
   closeBtn.addEventListener('click', closeChat);
 

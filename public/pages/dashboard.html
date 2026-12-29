@@ -2103,22 +2103,38 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     if (err) console.error('[Welcome Bonus] prepare failed:', err);
   }
 
-  function loadBonus() {
+  async function loadBonus() {
     if (bonusLoading || claiming) return;
     bonusLoading = true;
+    bonusServerReady = false;
+    if (claimBtn) { claimBtn.disabled = true; claimBtn.classList.add('disabled'); claimBtn.textContent = 'Checking…'; }
     try {
-      if (!state.claimed && (!(Number(state.pending) > 0) || !Number.isFinite(Number(state.pending)))) {
-        state.pending = Math.round((10 + Math.random() * 15.0001) * 100) / 100;
-        save();
+      var uid = getBonusUid();
+      if (!uid) throw new Error('missing-wallet-uid');
+      var response = await fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
+        method: 'GET', headers: { 'Accept': 'application/json' }, credentials: 'same-origin', cache: 'no-store'
+      });
+      var data = await response.json().catch(function(){ return {}; });
+      if (!response.ok || data.ok !== true) throw new Error(data.error || ('bonus-load-' + response.status));
+      if (data.claimed === true) {
+        var confirmedAmount = Number(data.amount || 0);
+        var confirmedTime = data.time ? fmtNY(new Date(Number(data.time))) : fmtNY(new Date());
+        state = { pending: null, claimed: true, amount: confirmedAmount, time: confirmedTime };
+        saveClaimLock(uid, confirmedAmount, confirmedTime);
+      } else {
+        var pendingAmount = Number(data.amount || 0);
+        if (!(pendingAmount > 0) || !Number.isFinite(pendingAmount)) throw new Error('invalid-server-bonus-amount');
+        state = { pending: pendingAmount, claimed: false, amount: 0, time: '' };
       }
+      save();
       bonusServerReady = true;
-      var amount = state.claimed ? Number(state.amount) : Number(state.pending);
-      if (!Number.isFinite(amount) || amount < 0) throw new Error('invalid-local-bonus-amount');
-      showBonusState(amount);
+      showBonusState(state.claimed ? Number(state.amount) : Number(state.pending));
     } catch (err) {
-      showBonusLoadError('Unable to load bonus. Please try again.', err);
+      bonusServerReady = false;
+      showBonusLoadError('Unable to verify bonus status. Please try again.', err);
     } finally {
       bonusLoading = false;
+      if (!bonusServerReady && claimBtn) { claimBtn.disabled = false; claimBtn.classList.remove('disabled'); claimBtn.textContent = 'Try Again'; }
     }
   }
 
@@ -2256,6 +2272,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
           ? fmtNY(new Date(data.bonus.time))
           : fmtNY(new Date());
         state = { pending: null, claimed: true, amount: confirmedAmount, time: confirmedTime };
+        saveClaimLock(uid, confirmedAmount, confirmedTime);
         save();
         updateClaimBtn();
         renderRecord();
@@ -2269,6 +2286,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
           ? fmtNY(new Date(data.bonus.time))
           : fmtNY(new Date());
         state = { pending: null, claimed: true, amount: recordAmount, time: recordTime };
+        saveClaimLock(uid, recordAmount, recordTime);
         save();
         updateClaimBtn();
         renderRecord();
@@ -3867,6 +3885,15 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 :root[data-xw-theme="light"]{color-scheme:light!important}html[data-xw-theme="light"] body{background:#f4f7fb!important;color:#17243a!important}html[data-xw-theme="light"] .modal-content,html[data-xw-theme="light"] .panel,html[data-xw-theme="light"] .card,html[data-xw-theme="light"] .menu-box,html[data-xw-theme="light"] .trade-form-container,html[data-xw-theme="light"] #chart-section{background:#fff!important;color:#17243a!important;border-color:#d5dfec!important}html[data-xw-theme="classic"]{--xw-accent:#00b8d9;color-scheme:dark!important}html[data-xw-theme="dark"]{color-scheme:dark!important}@media(prefers-color-scheme:light){html[data-xw-theme="system"]{color-scheme:light!important}html[data-xw-theme="system"] body{background:#f4f7fb!important;color:#17243a!important}}@media(prefers-color-scheme:dark){html[data-xw-theme="system"]{color-scheme:dark!important}}
 </style>
 <script id="xw-v114-theme-bridge">(function(){function apply(v){v=v||localStorage.getItem('xw_theme_mode')||'dark';document.documentElement.dataset.xwTheme=v;document.body.dataset.xwTheme=v}apply();window.addEventListener('storage',e=>{if(e.key==='xw_theme_mode')apply(e.newValue)});window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='XW_PREFERENCES'){localStorage.setItem('xw_theme_mode',e.data.theme||'dark');apply(e.data.theme)}});window.parent!==window&&window.parent.postMessage({type:'XW_PREFERENCES_READY'},location.origin)})();</script>
+
+<style id="xw-v114-round3-promotion-light-contrast">
+html[data-xw-theme="light"] .xw-promotion-trigger,
+body[data-xw-theme="light"] .xw-promotion-trigger{background:linear-gradient(135deg,#e7f2ff,#d8eaff)!important;color:#10213b!important;border-color:#2389d8!important;box-shadow:0 4px 16px rgba(20,100,180,.12)!important}
+html[data-xw-theme="light"] .xw-promotion-trigger span,
+body[data-xw-theme="light"] .xw-promotion-trigger span{color:#145b91!important}
+html[data-xw-theme="light"] .xw-promotion-trigger:focus-visible,
+body[data-xw-theme="light"] .xw-promotion-trigger:focus-visible{outline:3px solid #168cff!important;outline-offset:2px!important}
+</style>
 </body></html>
 
 
