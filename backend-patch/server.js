@@ -1626,8 +1626,26 @@ app.get('/api/user/orders', async (req, res) => {
       return tb - ta;
     });
 
-    const transferSnap = await db.ref(`users/${uid}/internalTransfers`).once('value');
+    const [transferSnap, userSnap, bonusSnap, referralSnap, planCommissionSnap] = await Promise.all([
+      db.ref(`users/${uid}/internalTransfers`).once('value'),
+      db.ref(`users/${uid}`).once('value'),
+      db.ref('orders/bonus').once('value'),
+      db.ref(`commission_logs/${uid}`).once('value'),
+      db.ref('commissionLogs').once('value')
+    ]);
     const transfers = transferSnap.exists() ? Object.entries(transferSnap.val() || {}).map(([key,row])=>({ ...row, orderId:row.orderId||row.transferId||key })).sort((a,b)=>Number(b.timestamp||0)-Number(a.timestamp||0)) : [];
+    const userData = userSnap.exists() ? (userSnap.val() || {}) : {};
+    const checkins = Object.entries(userData.checkinRecords || {}).map(([id,row])=>({ ...(row||{}), id, timestamp:Number((row||{}).timestamp||0), source:'daily_checkin' })).sort((a,b)=>b.timestamp-a.timestamp);
+    const bonusRaw = bonusSnap.exists() ? bonusSnap.val() : {};
+    const bonusRows = Array.isArray(bonusRaw) ? bonusRaw.map((row,index)=>[String(index),row]) : Object.entries(bonusRaw || {});
+    const roulette = bonusRows.filter(([,row])=>row && String(row.uid||row.userId||row.user||'')===uid && /lucky_wheel|roulette/i.test(String(row.type||row.source||''))).map(([id,row])=>({ ...row, id, timestamp:Number(row.timestamp||row.time||row.createdAt||0), source:'lucky_roulette' })).sort((a,b)=>b.timestamp-a.timestamp);
+    const referralRaw = referralSnap.exists() ? referralSnap.val() : {};
+    const referrals = Object.entries(referralRaw || {}).map(([id,row])=>({ ...(row||{}), id, timestamp:Number((row||{}).createdAt||(row||{}).timestamp||0), source:'referral_commission' }));
+    const planCommissionRaw = planCommissionSnap.exists() ? planCommissionSnap.val() : {};
+    Object.entries(planCommissionRaw || {}).forEach(([id,row])=>{
+      if(row && String(row.inviterUid||row.userId||'')===uid) referrals.push({ ...row, id, timestamp:Number(row.createdAt||row.timestamp||0), source:'plan_referral_commission' });
+    });
+    referrals.sort((a,b)=>b.timestamp-a.timestamp);
     return res.json({
       ok: true,
       recharge: sortDesc(toList(rechargeSnap)),
@@ -1636,7 +1654,10 @@ app.get('/api/user/orders', async (req, res) => {
       loans:    sortDesc(toList(loansSnap)),
       swap:     sortDesc(toList(swapSnap)),
       plan:     sortDesc(toList(planSnap)),
-      transfers
+      transfers,
+      checkins,
+      roulette,
+      referrals
     });
   } catch (e) {
     console.error('/api/user/orders error', e);

@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>X-WALLET Order History</title>
 <style>
-:root{color-scheme:dark;--bg:#080f20;--panel:#111d33;--line:#263b5c;--muted:#91a3bd;--blue:#168cff;--cyan:#12c8e8;--green:#00d68f}
+:root{color-scheme:dark;--bg:#080f20;--panel:#111d33;--line:#263b5c;--muted:#91a3bd;--blue:#168cff;--cyan:#12c8e8;--green:#00d68f;--fg:#edf5ff;--card:#0e192b;--tab:#101d31}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:var(--bg);color:#edf5ff;font-family:Arial,Helvetica,sans-serif}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:Arial,Helvetica,sans-serif}
 body{padding:18px 16px 28px;overflow-x:hidden}
 .wrap{max-width:1000px;margin:0 auto}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
@@ -16,13 +16,13 @@ h1{font-size:23px;margin:0;font-weight:700}
 .refresh{border:1px solid #31547b;background:#152944;color:#eaf5ff;border-radius:10px;padding:10px 14px;font-weight:700}
 .summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:15px}
 .sum{background:linear-gradient(145deg,#14243b,#101a2c);border:1px solid var(--line);border-radius:13px;padding:13px}
-.sum b{display:block;font-size:19px;color:#fff;overflow-wrap:anywhere}
+.sum b{display:block;font-size:19px;color:var(--fg);overflow-wrap:anywhere}
 .sum span{font-size:11px;color:var(--muted)}
 .tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;margin-bottom:8px;scrollbar-width:thin}
-.tab{white-space:nowrap;border:1px solid #2b4261;border-radius:999px;background:#101d31;color:#c6d5e9;padding:9px 13px;font-size:12px;font-weight:700}
+.tab{white-space:nowrap;border:1px solid #2b4261;border-radius:999px;background:var(--tab);color:var(--fg);padding:9px 13px;font-size:12px;font-weight:700}
 .tab.active{background:#123c67;border-color:#168cff;color:#fff}
 .list{display:grid;gap:9px}
-.card{border:1px solid #253752;background:#0e192b;border-radius:13px;padding:13px}
+.card{border:1px solid #253752;background:var(--card);border-radius:13px;padding:13px}
 .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .kind{font-weight:700;font-size:14px}
 .amount{font-size:15px;font-weight:700;text-align:right;overflow-wrap:anywhere}
@@ -52,6 +52,9 @@ h1{font-size:23px;margin:0;font-weight:700}
     <button class="tab" data-filter="plan">Plan</button>
     <button class="tab" data-filter="loans">Loan</button>
     <button class="tab" data-filter="transfers">Transfers</button>
+    <button class="tab" data-filter="checkin">Daily Check-in</button>
+    <button class="tab" data-filter="roulette">Lucky Roulette</button>
+    <button class="tab" data-filter="referral">Referral Rewards</button>
   </div>
   <div class="list" id="orders"><div class="empty">Loading orders…</div></div>
 </div>
@@ -77,15 +80,19 @@ function orderAmount(o,type){
  if(type==='buysell'){const side=String(first(o,['side','tradeType','type'],'Buy')).toUpperCase();return side+' '+num(first(o,['coinQty','quantity','amount','qty'],0))+' '+String(first(o,['coin','symbol'],'')).toUpperCase()}
  if(type==='swap')return num(first(o,['amount','coinAmount','quantity'],0))+' '+String(first(o,['coin','fromCoin','symbol'],'')).toUpperCase()+' → '+money(first(o,['usdtAmount','toAmount','value'],0))+' USDT';
  if(type==='plan')return money(first(o,['amount','principal','investAmount','quantity'],0))+' USDT';
+ if(type==='checkin'||type==='roulette'||type==='referral')return '$'+money(first(o,['amount','reward','commission','bonusAmount'],0));
  return money(first(o,['amount','amount_usdt','usdtAmount','value','total'],0))+' '+String(first(o,['currency','coin','symbol'],'USDT')).toUpperCase();
 }
-function title(type,o){if(type==='transfers')return (o.direction==='sent'?'Sent to ':'Received from ')+String(o.direction==='sent'?o.toUid:o.fromUid||'').slice(0,24);if(type==='buysell')return String(first(o,['side','tradeType','type'],'Buy')).toUpperCase()+' ORDER';if(type==='loans')return 'LOAN ORDER';if(type==='plan')return String(first(o,['planName','planTitle','planId'],'PLAN INVESTMENT')).toUpperCase();return ({recharge:'RECHARGE',withdraw:'WITHDRAW',swap:'SWAP'})[type]||type.toUpperCase()}
+function title(type,o){if(type==='transfers')return (o.direction==='sent'?'Sent to ':'Received from ')+String(o.direction==='sent'?o.toUid:o.fromUid||'').slice(0,24);if(type==='buysell')return String(first(o,['side','tradeType','type'],'Buy')).toUpperCase()+' ORDER';if(type==='loans')return 'LOAN ORDER';if(type==='plan')return String(first(o,['planName','planTitle','planId'],'PLAN INVESTMENT')).toUpperCase();return ({recharge:'RECHARGE',withdraw:'WITHDRAW',swap:'SWAP',checkin:'DAILY CHECK-IN',roulette:'LUCKY ROULETTE',referral:'REFERRAL REWARD'})[type]||type.toUpperCase()}
 function makeCard(item){
  const o=item.data||{},type=item.type;
  const id=first(o,['orderId','id','tradeId','transactionId'],'—');
  let details=[];
- if(type==='transfers'){details.push('Direction: '+(o.direction==='sent'?'Sent':'Received'));details.push('Asset: '+first(o,['coin'],'—'));details.push('Amount: '+num(first(o,['amount'],0)));details.push('Fee: '+num(first(o,['fee'],0)));details.push('Counterparty UID: '+first(o,[o.direction==='sent'?'toUid':'fromUid'],'—'));}
- if(type==='buysell'){details.push('Coin: '+first(o,['coin','symbol'],'—'));details.push('Quantity: '+num(first(o,['coinQty','quantity','qty','amount'],0)));details.push('Price: '+money(first(o,['price','executionPrice'],0)));}
+ if(type==='checkin'){details.push('Check-in day: #'+first(o,['day'],'—'));details.push('Reward: $'+money(first(o,['amount','reward'],0)));}
+ else if(type==='roulette'){details.push('Reward type: Lucky Roulette');details.push('Reward: $'+money(first(o,['amount','bonusAmount','reward'],0)));}
+ else if(type==='referral'){details.push('Invited user: '+first(o,['buyer','fromUid','inviteeUid'],'—'));details.push('Eligible amount: $'+money(first(o,['amount'],0)));details.push('Commission: $'+money(first(o,['commission','reward'],0)));}
+ else if(type==='transfers'){details.push('Direction: '+(o.direction==='sent'?'Sent':'Received'));details.push('Asset: '+first(o,['coin'],'—'));details.push('Amount: '+num(first(o,['amount'],0)));details.push('Fee: '+num(first(o,['fee'],0)));details.push('Counterparty UID: '+first(o,[o.direction==='sent'?'toUid':'fromUid'],'—'));}
+ else if(type==='buysell'){details.push('Coin: '+first(o,['coin','symbol'],'—'));details.push('Quantity: '+num(first(o,['coinQty','quantity','qty','amount'],0)));details.push('Price: '+money(first(o,['price','executionPrice'],0)));}
  else if(type==='swap'){details.push('From: '+first(o,['coin','fromCoin'],'—')+' '+num(first(o,['amount','quantity'],0)));details.push('To: '+first(o,['toCoin'],'USDT')+' '+num(first(o,['usdtAmount','toAmount'],0)));}
  else if(type==='plan'){const principal=Number(first(o,['amount','principal','investAmount'],0))||0;const rateMin=Number(first(o,['rateMin','dailyRateMin'],0))||0;const rateMax=Number(first(o,['rateMax','dailyRateMax'],rateMin))||rateMin;const explicitDaily=first(o,['dailyProfit','dailyEarnings','profitPerDay','earnings'],null);const daily=explicitDaily!==null?Number(explicitDaily)||0:principal*rateMin/100;details.push('Principal: '+money(principal)+' USDT');details.push('Daily profit: '+money(daily)+(rateMax>rateMin?' – '+money(principal*rateMax/100):'')+' USDT');details.push('Daily rate: '+(rateMin?rateMin.toFixed(2)+'%'+(rateMax>rateMin?' – '+rateMax.toFixed(2)+'%':''):'—'));details.push('Duration: '+first(o,['days','duration','term'],'—')+' days');}
  else if(type==='loans'){details.push('Loan amount: '+money(first(o,['amount','loanAmount','principal'],0)));details.push('Repayment: '+money(first(o,['repaymentAmount','totalRepayment','dueAmount'],0)));}
@@ -119,7 +126,7 @@ async function load(){
    fetch('/api/user/orders?userId='+encodeURIComponent(currentUid),{headers:{'X-User-Id':currentUid},cache:'no-store'}),
    fetch('/api/sync/'+encodeURIComponent(currentUid),{cache:'no-store'})
   ]);
-  if(r1.ok){const d=await r1.json();add('recharge',d.recharge);add('withdraw',d.withdraw);add('swap',d.swap);add('buysell',d.buysell);add('loans',d.loans)}
+  if(r1.ok){const d=await r1.json();add('recharge',d.recharge);add('withdraw',d.withdraw);add('swap',d.swap);add('buysell',d.buysell);add('loans',d.loans);add('checkin',d.checkins);add('roulette',d.roulette);add('referral',d.referrals)}
   if(r2.ok){const d=await r2.json();if(d&&d.ok&&d.orders){if(!allOrders.some(x=>x.type==='recharge'))add('recharge',d.orders.recharge);if(!allOrders.some(x=>x.type==='withdraw'))add('withdraw',d.orders.withdraw);if(!allOrders.some(x=>x.type==='swap'))add('swap',d.orders.swap);if(!allOrders.some(x=>x.type==='buysell'))add('buysell',d.orders.buysell);add('plan',d.orders.plan);add('transfers',d.orders.transfers)}}
  }catch(e){console.warn('[Order] API read error',e)}
  // Local device records are only used as fallback for existing locally stored history.
@@ -138,7 +145,9 @@ async function load(){
 }
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-filter]');if(!b)return;activeFilter=b.dataset.filter;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));render()});
 $('refresh').addEventListener('click',load);
-window.addEventListener('storage',e=>{if(['plan_history','recharge_history','withdraw_history','convert_history','buysell_history'].includes(e.key))load()});
+function applyOrderTheme(mode){const m=mode||localStorage.getItem('xw_theme_mode')||'dark';const light=m==='light'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.dataset.xwTheme=m;document.documentElement.style.setProperty('--bg',light?'#f4f7fb':'#080f20');document.documentElement.style.setProperty('--panel',light?'#ffffff':'#111d33');document.documentElement.style.setProperty('--line',light?'#d5dfec':'#263b5c');document.documentElement.style.setProperty('--muted',light?'#53657d':'#91a3bd');document.documentElement.style.setProperty('--fg',light?'#17243a':'#edf5ff');document.documentElement.style.setProperty('--card',light?'#ffffff':'#0e192b');document.documentElement.style.setProperty('--tab',light?'#e8eef6':'#101d31');document.querySelectorAll('.sum,.card,.tab,.refresh').forEach(el=>{if(light){el.style.color='#17243a';el.style.borderColor='#d5dfec'}else{el.style.color='';el.style.borderColor=''}})}
+applyOrderTheme();window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='XW_PREFERENCES')applyOrderTheme(e.data.theme)});window.addEventListener('storage',e=>{if(e.key==='xw_theme_mode')applyOrderTheme(e.newValue)});window.parent!==window&&window.parent.postMessage({type:'XW_PREFERENCES_READY'},location.origin);
+window.addEventListener('storage',e=>{if(['plan_history','recharge_history','withdraw_history','convert_history','buysell_history','checkin_history','roulette_history','referral_history'].includes(e.key))load()});
 load();
 setInterval(load,45000);
 })();

@@ -323,7 +323,12 @@ body{background:#080f20!important}
   .app-container>.container{padding-top:10px!important}
 }
 </style>
-</head><body><div class="app-container">
+<style id="xw-v114-deposit-bottom-gap-fix">
+html,body{height:auto!important;min-height:0!important}body{padding-bottom:18px!important;margin-bottom:0!important}
+.app-container,.app-container>.container{min-height:0!important;height:auto!important;padding-bottom:0!important;margin-bottom:0!important}
+#rechargeHistoryBox{margin-bottom:0!important;padding-bottom:0!important;min-height:0!important}
+#rechargeHistoryBox:empty{display:none!important}
+</style></head><body><div class="app-container">
 <div class="container">
 <label>Select Coin</label>
 <div class="select-box" id="coinSelectBox"><span id="coinSelected">Select a coin</span></div>
