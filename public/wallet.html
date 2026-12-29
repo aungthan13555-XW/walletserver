@@ -157,6 +157,31 @@ html[data-xw-theme="system"] body,html[data-xw-theme="system"] body *:not(svg):n
 html[data-xw-theme="light"] body .xw-theme-dark-surface,html[data-xw-theme="system"] body .xw-theme-dark-surface{background:#fff!important;border-color:#d5dfec!important}
 </style>
 </style>
+
+<style id="xw-settings-nav-arrow-fix">
+#settings-panel .menu-item > .settings-nav-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    margin-left: 12px;
+    color: #38bdf8;
+    opacity: 1;
+}
+#settings-panel .menu-item > .settings-nav-arrow svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    overflow: visible;
+}
+#settings-panel .menu-item > .settings-nav-arrow svg rect,
+#settings-panel .menu-item > .settings-nav-arrow svg path {
+    vector-effect: non-scaling-stroke;
+}
+</style>
+
 </head>
 <body class="xw-app-body">
 
@@ -709,12 +734,12 @@ function closeMainMenuOnOutside() {
         <div class="edit-nav"><span class="nav-icon" onclick="closeSettings()">←</span><span class="nav-title" data-i18n="settings.title">Settings</span><span></span></div>
         <div class="section-label"><span data-i18n="settings.security">Security</span></div>
         <div class="menu-box">
-            <div class="menu-item" onclick="startChangePasscodeFlow()"><div><div class="menu-text-main" data-i18n="settings.changePasscode">Change Passcode</div><div class="menu-text-sub" data-i18n="settings.protected">You're protected</div></div><span>▶</span></div>
-            <div class="menu-item" onclick="openAutoLock()"><div><div class="menu-text-main" data-i18n="settings.autoAppLock">Auto App Lock</div><div id="lock-status-label" class="menu-text-info">Immediately</div></div><span>▶</span></div>
+            <div class="menu-item" onclick="startChangePasscodeFlow()"><div><div class="menu-text-main" data-i18n="settings.changePasscode">Change Passcode</div><div class="menu-text-sub" data-i18n="settings.protected">You're protected</div></div><span class="settings-nav-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.5L14.5 12 9 17.5M5.5 12h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            <div class="menu-item" onclick="openAutoLock()"><div><div class="menu-text-main" data-i18n="settings.autoAppLock">Auto App Lock</div><div id="lock-status-label" class="menu-text-info">Immediately</div></div><span class="settings-nav-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.5L14.5 12 9 17.5M5.5 12h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
         </div>
         <div class="section-label" style="margin-top:10px;"><span data-i18n="settings.preferences">Preferences</span></div>
         <div class="menu-box">
-            <div class="menu-item" onclick="openLanguagePanel();"><div><div class="menu-text-main" data-i18n="settings.language">Language</div><div id="lang-status-label" class="menu-text-info">English</div></div><span>▶</span></div>
+            <div class="menu-item" onclick="openLanguagePanel();"><div><div class="menu-text-main" data-i18n="settings.language">Language</div><div id="lang-status-label" class="menu-text-info">English</div></div><span class="settings-nav-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.5L14.5 12 9 17.5M5.5 12h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
         </div>
     </div>
 </div>
@@ -7799,7 +7824,7 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 (function(){
  const CURRENCIES=['USD','AED','AFN','ALL','AMD','ANG','AOA','ARS','AUD','AWG','AZN','BAM','BBD','BDT','BGN','BHD','BIF','BMD','BND','BOB','BRL','BSD','BTN','BWP','BYN','BZD','CAD','CDF','CHF','CLP','CNY','COP','CRC','CUP','CVE','CZK','DJF','DKK','DOP','DZD','EGP','ERN','ETB','EUR','FJD','FKP','GBP','GEL','GHS','GIP','GMD','GNF','GTQ','GYD','HKD','HNL','HTG','HUF','IDR','ILS','INR','IQD','IRR','ISK','JMD','JOD','JPY','KES','KGS','KHR','KMF','KPW','KRW','KWD','KYD','KZT','LAK','LBP','LKR','LRD','LSL','LYD','MAD','MDL','MGA','MKD','MMK','MNT','MOP','MRU','MUR','MVR','MWK','MXN','MYR','MZN','NAD','NGN','NIO','NOK','NPR','NZD','OMR','PAB','PEN','PGK','PHP','PKR','PLN','PYG','QAR','RON','RSD','RUB','RWF','SAR','SBD','SCR','SDG','SEK','SGD','SHP','SLE','SOS','SRD','SSP','STN','SVC','SYP','SZL','THB','TJS','TMT','TND','TOP','TRY','TTD','TWD','TZS','UAH','UGX','USD','UYU','UZS','VES','VND','VUV','WST','XAF','XCD','XOF','XPF','YER','ZAR','ZMW','ZWG'];
  const get=k=>localStorage.getItem(k)||'';
- function addRow(box,id,title,sub,fn){if(document.getElementById(id))return;const el=document.createElement('div');el.className='menu-item';el.id=id;el.innerHTML='<div><div class="menu-text-main"></div><div class="menu-text-info"></div></div><span>▶</span>';el.querySelector('.menu-text-main').textContent=title;el.querySelector('.menu-text-info').textContent=sub;el.addEventListener('click',fn);box.appendChild(el)}
+ function addRow(box,id,title,sub,fn){if(document.getElementById(id))return;const el=document.createElement('div');el.className='menu-item';el.id=id;el.innerHTML='<div><div class="menu-text-main"></div><div class="menu-text-info"></div></div>' + '<span class="settings-nav-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">' + '<rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>' + '<path d="M9 6.5L14.5 12 9 17.5M5.5 12h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' + '</svg></span>';el.querySelector('.menu-text-main').textContent=title;el.querySelector('.menu-text-info').textContent=sub;el.addEventListener('click',fn);box.appendChild(el)}
  function modal(id,title,items,current,onPick){let m=document.getElementById(id);if(!m){m=document.createElement('div');m.id=id;m.className='xw-pref-modal';m.innerHTML='<div class="xw-pref-card"><h3></h3><div class="xw-pref-grid"></div><button class="xw-pref-close" type="button">Close</button></div>';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)m.style.display='none'});m.querySelector('.xw-pref-close').onclick=()=>m.style.display='none'}m.querySelector('h3').textContent=title;const grid=m.querySelector('.xw-pref-grid');grid.innerHTML='';items.forEach(it=>{const b=document.createElement('button');b.className='xw-pref-option'+(it.value===current?' active':'');b.type='button';b.textContent=it.label;b.onclick=()=>{onPick(it.value);m.style.display='none';};grid.appendChild(b)});m.style.display='flex'}
  function setTheme(v){localStorage.setItem('xw_theme_mode',v);document.documentElement.dataset.xwTheme=v;document.body.dataset.xwTheme=v;window.dispatchEvent(new CustomEvent('xw-theme-change',{detail:{mode:v}}));syncFrames()}
  function setCandle(v){localStorage.setItem('xw_candle_palette',v);window.dispatchEvent(new CustomEvent('xw-candle-palette-change',{detail:{mode:v}}));syncFrames()}
