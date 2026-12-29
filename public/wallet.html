@@ -12158,3 +12158,103 @@ html,body{background:#080f20!important}
 /* Remove the empty-state card only inside My Account → Rewards referral area. */
 #referral-rewards-panel #subordinate-list>.no-activity-zone,#referral-rewards-panel #commission-subordinate-list>.no-activity-zone{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 </style>
+
+<!-- X-WALLET: narrowly scoped desktop layout + forgot-password interaction repair -->
+<style id="xw-v114-desktop-modal-and-forgot-password-repair">
+@media(min-width:851px){
+  /* Keep the desktop Settings navigation control fully contained and centered. */
+  #settings-panel .menu-item > .settings-nav-arrow{
+    width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;
+    flex:0 0 34px!important;display:inline-flex!important;align-items:center!important;
+    justify-content:center!important;box-sizing:border-box!important;overflow:hidden!important;
+    margin:0 0 0 12px!important;padding:0!important;line-height:0!important;
+  }
+  #settings-panel .menu-item > .settings-nav-arrow svg{
+    display:block!important;width:22px!important;height:22px!important;max-width:22px!important;
+    max-height:22px!important;overflow:hidden!important;flex:0 0 22px!important;
+  }
+}
+/* The forgot-password panel must paint above the passcode screen (same top layer,
+   later in DOM order) and accept pointer/touch input. */
+#forget-pass-view{
+  position:fixed!important;inset:0!important;z-index:2147483647!important;
+  pointer-events:auto!important;visibility:visible;
+}
+#forget-pass-view .edit-content-container{pointer-events:auto!important}
+@media(min-width:851px){
+  /* Desktop Daily Check-in is a centered modal; mobile layout is untouched. */
+  #daily-checkin-panel{
+    position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+    min-height:100dvh!important;max-height:100dvh!important;box-sizing:border-box!important;
+    display:flex!important;flex-direction:column!important;align-items:center!important;
+    justify-content:center!important;gap:0!important;padding:24px!important;overflow-y:auto!important;
+    background:rgba(2,8,20,.88)!important;z-index:2147483000!important;
+    -webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important;
+  }
+  #daily-checkin-panel .checkin-nav{
+    width:min(92vw,480px)!important;max-width:480px!important;min-height:58px!important;
+    flex:0 0 auto!important;box-sizing:border-box!important;margin:0!important;
+    padding:12px 18px!important;border:1px solid rgba(56,155,255,.55)!important;
+    border-bottom:0!important;border-radius:18px 18px 0 0!important;
+    background:linear-gradient(145deg,#142944,#0c1b31)!important;
+  }
+  #daily-checkin-panel .checkin-nav .nav-title{font-size:17px!important;font-weight:750!important}
+  #daily-checkin-panel .checkin-body{
+    display:block!important;flex:0 1 auto!important;width:min(92vw,480px)!important;
+    max-width:480px!important;max-height:calc(100dvh - 110px)!important;min-height:0!important;
+    height:auto!important;box-sizing:border-box!important;margin:0!important;padding:18px 20px 22px!important;
+    overflow-y:auto!important;overscroll-behavior:contain!important;
+    border:1px solid rgba(56,155,255,.55)!important;border-top:1px solid rgba(56,155,255,.22)!important;
+    border-radius:0 0 18px 18px!important;
+    background:linear-gradient(160deg,#142944 0%,#0c192d 100%)!important;
+    box-shadow:0 22px 65px rgba(0,0,0,.52),0 0 28px rgba(25,130,255,.12)!important;
+  }
+  #daily-checkin-panel .checkin-days-row{gap:7px!important}
+  #daily-checkin-panel .checkin-day-box{min-width:0!important;padding:13px 3px!important}
+  #daily-checkin-panel .checkin-history-container{max-height:34dvh!important;overflow-y:auto!important}
+  /* Anchor the close control to the wheel area, not the viewport's top-right. */
+  #lr-overlay{position:fixed!important;isolation:isolate!important}
+  #lr-overlay > .lr-overlay-close{
+    position:absolute!important;top:clamp(118px,calc(50vh - 330px),210px)!important;
+    left:calc(50% + 270px)!important;right:auto!important;transform:none!important;
+    z-index:2147483647!important;min-width:46px!important;min-height:44px!important;
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    box-sizing:border-box!important;
+  }
+}
+</style>
+<script id="xw-v114-forgot-password-click-repair">
+(function(){
+  'use strict';
+  function bindForgotPassword(){
+    var trigger=document.querySelector('#lock-screen-ui .forget-btn-trigger');
+    var panel=document.getElementById('forget-pass-view');
+    if(!trigger||!panel)return;
+    if(!trigger.__xwForgotPasswordBound){
+      trigger.__xwForgotPasswordBound=true;
+      trigger.addEventListener('click',function(event){
+        event.preventDefault();event.stopPropagation();
+        window.showForgetPanel();
+      },true);
+    }
+    window.showForgetPanel=function(){
+      panel.style.setProperty('display','flex','important');
+      panel.style.setProperty('z-index','2147483647','important');
+      panel.style.setProperty('pointer-events','auto','important');
+      panel.setAttribute('aria-hidden','false');
+      var field=document.getElementById('reset-balance-input');
+      if(field){field.value='';field.focus({preventScroll:true});}
+      var hint=document.getElementById('reset-error-hint');
+      if(hint)hint.style.display='none';
+    };
+    window.hideForgetPanel=function(){
+      panel.style.setProperty('display','none','important');
+      panel.setAttribute('aria-hidden','true');
+      var hint=document.getElementById('reset-error-hint');
+      if(hint)hint.style.display='none';
+    };
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindForgotPassword,{once:true});
+  else bindForgotPassword();
+})();
+</script>
