@@ -3904,6 +3904,20 @@ html[data-xw-theme="light"] .xw-promotion-trigger,html[data-xw-theme="light"] .x
 html[data-xw-theme="light"] .xw-promo-table th{background:#e6eef8!important;color:#17385d!important}html[data-xw-theme="light"] .xw-promo-table td{background:#fff!important;color:#17243a!important;border-color:#c6d3e2!important}
 html[data-xw-theme="light"] .xw-promo-back{color:#17243a!important;background:#eaf1f8!important;border-color:#aebfd2!important}
 </style>
+
+<style id="xw-v114-receive-modal-fit-fix">
+/* Receive modal: trim the lower padding and keep every guide/action inside its frame. */
+#internalTransferModal{align-items:center!important;}
+#internalTransferModal>div{box-sizing:border-box!important;padding:20px 22px 10px!important;max-height:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;}
+#internalReceivePanel{box-sizing:border-box!important;width:100%!important;max-width:100%!important;padding:0!important;margin:0!important;}
+#internalReceivePanel>*{box-sizing:border-box!important;max-width:100%!important;}
+#internalReceivePanel #xwReceiveAmountOptions{width:100%!important;}
+#internalReceivePanel #xwReceiveAmountOptions .xw-recv-amount{box-sizing:border-box!important;min-width:0!important;flex:1 1 0!important;}
+#internalReceivePanel #xwReceiveCustomAmount,#internalReceivePanel #xwConfirmReceiveAmount,#internalReceivePanel #xwReceiveAmountStatus,#internalReceivePanel #internalMyUid,#internalReceivePanel .close-btn{max-width:100%!important;box-sizing:border-box!important;}
+#internalReceivePanel #xwReceiveAmountStatus{min-height:0!important;}
+#internalReceivePanel>p:last-child{margin:8px 0 0!important;padding:0 2px!important;line-height:1.35!important;}
+@media(max-width:600px){#internalTransferModal{padding:12px 12px calc(12px + env(safe-area-inset-bottom))!important;}#internalTransferModal>div{padding:17px 16px 9px!important;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;}}
+</style>
 </body></html>
 
 
