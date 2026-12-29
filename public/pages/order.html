@@ -82,7 +82,7 @@ function timestamp(o){
 }
 function formatNY(o){const t=timestamp(o);if(!t)return 'Time unavailable';try{return new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true,timeZoneName:'short'}).format(new Date(t))}catch(e){return new Date(t).toISOString()}}
 function statusClass(s){s=String(s||'').toLowerCase();if(/success|complete|approved|settled|filled|paid/.test(s))return 'success';if(/fail|reject|cancel|error/.test(s))return 'failed';if(/pending|process|review|waiting/.test(s))return 'pending';return ''}
-function statusLabel(o){return String(first(o,['status','state','orderStatus','result'],'Recorded'))}
+function statusLabel(o,type){const raw=first(o,['status','state','orderStatus','result'],null);if(raw===null||String(raw).trim()===''){return (type==='plan'||type==='swap')?'Success':'Recorded'}const value=String(raw).trim();if(/^(success|completed|complete|approved|settled|filled|paid)$/i.test(value))return 'Success';return value}
 function orderAmount(o,type){
  if(type==='recharge'){const usdt=first(o,['estimate','usdtAmount','amount_usdt','total'],null);const coin=String(first(o,['currency','coin','symbol'],'USDT')).toUpperCase();return (usdt!==null?'$'+money(usdt)+' USDT':money(first(o,['amount','value'],0))+' '+coin)}
  if(type==='transfers')return (o.direction==='sent'?'-':'+')+num(first(o,['amount'],0))+' '+String(first(o,['coin'],'')).toUpperCase()+' · Fee '+num(first(o,['fee'],0));
@@ -101,7 +101,7 @@ function makeCard(item){
  else if(type==='roulette'){details.push('Reward type: Lucky Roulette');details.push('Reward: $'+money(first(o,['amount','bonusAmount','reward'],0)));}
  else if(type==='referral'){details.push('Invited user: '+first(o,['buyer','fromUid','inviteeUid'],'—'));details.push('Eligible amount: $'+money(first(o,['amount'],0)));details.push('Commission: $'+money(first(o,['commission','reward'],0)));}
  else if(type==='transfers'){details.push('Direction: '+(o.direction==='sent'?'Sent':'Received'));details.push('Asset: '+first(o,['coin'],'—'));details.push('Amount: '+num(first(o,['amount'],0)));details.push('Fee: '+num(first(o,['fee'],0)));details.push('Counterparty UID: '+first(o,[o.direction==='sent'?'toUid':'fromUid'],'—'));}
- else if(type==='buysell'){details.push('Coin: '+first(o,['coin','symbol'],'—'));details.push('Quantity: '+num(first(o,['coinQty','quantity','qty','amount'],0)));details.push('Price: '+money(first(o,['price','executionPrice'],0)));}
+ else if(type==='buysell'){details.push('Coin: '+first(o,['coin','symbol'],'—'));details.push('Quantity: '+num(first(o,['coinQty','quantity','qty','amount'],0)));details.push('Price: '+money(first(o,['price','executionPrice'],0)));const side=String(first(o,['side','tradeType','type'],'')).toLowerCase();if(side==='buy'){const seconds=first(o,['second','durationSeconds','duration'],null);const original=Number(first(o,['originalAmount'],0))||0;const amount=Number(first(o,['displayAmount','estimate','amount'],0))||0;const storedProfit=first(o,['profit','estimatedProfit'],null);const profit=storedProfit!==null?Number(storedProfit)||0:Math.max(0,amount-original);if(seconds!==null&&Number(seconds)>0)details.push('Duration: '+Number(seconds)+'s');if(original>0||storedProfit!==null)details.push('Profit: '+money(profit)+' USDT');}}
  else if(type==='swap'){details.push('From: '+first(o,['coin','fromCoin'],'—')+' '+num(first(o,['amount','quantity'],0)));details.push('To: '+first(o,['toCoin'],'USDT')+' '+num(first(o,['usdtAmount','toAmount'],0)));}
  else if(type==='plan'){const principal=Number(first(o,['amount','principal','investAmount'],0))||0;const rateMin=Number(first(o,['rateMin','dailyRateMin'],0))||0;const rateMax=Number(first(o,['rateMax','dailyRateMax'],rateMin))||rateMin;const explicitDaily=first(o,['dailyProfit','dailyEarnings','profitPerDay','earnings'],null);const daily=explicitDaily!==null?Number(explicitDaily)||0:principal*rateMin/100;details.push('Principal: '+money(principal)+' USDT');details.push('Daily profit: '+money(daily)+(rateMax>rateMin?' – '+money(principal*rateMax/100):'')+' USDT');details.push('Daily rate: '+(rateMin?rateMin.toFixed(2)+'%'+(rateMax>rateMin?' – '+rateMax.toFixed(2)+'%':''):'—'));details.push('Duration: '+first(o,['days','duration','term'],'—')+' days');}
  else if(type==='loans'){details.push('Loan amount: '+money(first(o,['amount','loanAmount','principal'],0)));details.push('Repayment: '+money(first(o,['repaymentAmount','totalRepayment','dueAmount'],0)));}
@@ -113,8 +113,9 @@ function makeCard(item){
  const meta=document.createElement('div');meta.className='meta';meta.textContent=formatNY(o);
  details.forEach(x=>{const s=document.createElement('span');s.textContent=x;meta.appendChild(s)});
  const side=String(first(o,['side','tradeType','type'],'')).toLowerCase();
- const hideBuyProcessing=type==='buysell' && side==='buy' && /^processing$/i.test(statusLabel(o));
- if(!hideBuyProcessing){const status=document.createElement('span');status.className='status '+statusClass(statusLabel(o));status.textContent=statusLabel(o);div.append(top,meta,status);return div;}
+ const label=statusLabel(o,type);
+ const hideBuyProcessing=type==='buysell' && side==='buy' && /^processing$/i.test(label);
+ if(!hideBuyProcessing){const status=document.createElement('span');status.className='status '+statusClass(label);status.textContent=label;div.append(top,meta,status);return div;}
  div.append(top,meta);return div;
 }
 function render(){

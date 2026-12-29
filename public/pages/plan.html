@@ -498,8 +498,8 @@ function checkAndResetPlansIfCompleted(){
 
 </script>
 </div>
-<div class="page hidden" id="page-buy">
-<div class="back-btn" onclick="goBackToPlans()">⬅ Back</div>
+<div class="page hidden" id="page-buy" style="position:relative;padding-top:54px;">
+<div class="back-btn" onclick="goBackToPlans()" style="top:12px;left:12px;z-index:5;">⬅ Back</div>
 <div id="countdownBox" style="display:none;color:#00ff7f;font-size:16px;font-weight:600;
               background:rgba(0,255,127,0.08);padding:10px;border-radius:10px;
               margin-bottom:12px;text-align:center;">
@@ -704,17 +704,22 @@ async function calcOut(){
   }
 
   // 1️⃣ 满足区间要求后，计算收益后的 USD
-  const r = selectedPlan.rateMin / 100;
-  const totalUsd = amt + amt * r * selectedPlan.days;
+  const minRate = Number(selectedPlan.rateMin || 0) / 100;
+  const maxRate = Number(selectedPlan.rateMax || selectedPlan.rateMin || 0) / 100;
+  const totalUsdMin = amt + amt * minRate * selectedPlan.days;
+  const totalUsdMax = amt + amt * maxRate * selectedPlan.days;
 
-  // 2️⃣ 渲染 UI 
-  usdtAmount.innerText = totalUsd.toFixed(2);
-  
-  // 3️⃣ 获取实时币价并换算数量
+  // Display the full published revenue range, matching the plan card's daily rate.
+  usdtAmount.innerText = totalUsdMin.toFixed(2) + (totalUsdMax > totalUsdMin ? " - " + totalUsdMax.toFixed(2) : "");
+
+  // Convert both ends using the same live USDT quote.
   const coin = "usdt";
   const price = await getCoinPriceUSDT(coin);
+  const safePrice = Number(price) > 0 ? Number(price) : 1;
   coinName.innerText = coin.toUpperCase();
-  receiveCoin.innerText = (totalUsd / price).toFixed(6);
+  const receivedMin = totalUsdMin / safePrice;
+  const receivedMax = totalUsdMax / safePrice;
+  receiveCoin.innerText = receivedMin.toFixed(6) + (receivedMax > receivedMin ? " - " + receivedMax.toFixed(6) : "");
 }
 
 function generateOrderId(){
@@ -921,12 +926,13 @@ function updatePlanSummary(){
   // ✅ 只取正在执行中的 PLAN
   const orders = JSON.parse(
     localStorage.getItem("plan_history") || "[]"
-  ).filter(o =>
-    o.status === "success" &&
-    o.startTime &&
-    o.endTime &&
-    now < o.endTime
-  );
+  ).filter(o => {
+    const status = String(o.status || o.state || "").toLowerCase();
+    const successful = /^(success|completed|complete|approved|settled|paid)$/.test(status);
+    const endTime = Number(o.endTime || 0);
+    // Older valid Plan records may not contain start/end timestamps; keep them in the summary.
+    return successful && (!endTime || now < endTime);
+  });
 
   // ✅ Hosting Amount（执行中本金）
   const hostingAmount = orders.reduce(

@@ -1698,6 +1698,7 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 <div id="speedHint" style="font-size:12px;color:#bbb;display:none;">
   ⏳ Trade must be submitted before countdown ends
 </div>
+<div id="speedProfitPreview" style="display:none;margin:8px 0;padding:8px 10px;border:1px solid rgba(14,203,129,.35);border-radius:8px;background:rgba(14,203,129,.07);color:#00e676;font-size:13px;font-weight:600;">Estimated Profit: 0.00 USDT</div>
 <label for="amountCurrency">Amount Currency:</label>
 <select disabled="" id="amountCurrency">
 <option value="USDT">USDT</option>
@@ -2096,22 +2097,9 @@ return uid;
     CURRENT_BALANCE = 0;
     syncBuysellHistory().then(() => {
       // 重新检查 used-feature（双层：CSS类 + inline !important）
-      if (localStorage.getItem(`used_speed_${USERID}`) === 'true') {
-        const sr = document.getElementById('speedRow');
-        if (sr) { sr.classList.add('used-feature'); sr.style.setProperty('display','none','important'); }
-      }
-      if (localStorage.getItem(`used_range_${USERID}`) === 'true') {
-        const pr = document.getElementById('priceRangeRow');
-        if (pr) { pr.classList.add('used-feature'); pr.style.setProperty('display','none','important'); }
-      }
       // 兜底：直接从订单历史扫描秒数
       try {
         const hist = JSON.parse(localStorage.getItem('buysell_history') || '[]');
-        if (hist.some(o => Number(o.second) > 0)) {
-          localStorage.setItem(`used_speed_${USERID}`, 'true');
-          const sr = document.getElementById('speedRow');
-          if (sr) { sr.classList.add('used-feature'); sr.style.setProperty('display','none','important'); }
-        }
       } catch(e){}
     });
     startWalletSSE();
@@ -2218,14 +2206,12 @@ return uid;
         localStorage.setItem(`used_range_${USERID}`, 'true');
         hasRange = true;
       }
-      // 立即应用到 DOM，不等下次 DOMContentLoaded
-      if (hasSpeed) {
+      // Keep Buy delivery-time and profit controls available after server history sync.
+      if (window.tradeType === 'buy') {
         const sr = document.getElementById('speedRow');
-        if (sr) { sr.classList.add('used-feature'); sr.style.setProperty('display','none','important'); }
-      }
-      if (hasRange) {
         const pr = document.getElementById('priceRangeRow');
-        if (pr) { pr.classList.add('used-feature'); pr.style.setProperty('display','none','important'); }
+        if (sr) { sr.classList.remove('used-feature'); sr.style.setProperty('display','flex','important'); }
+        if (pr) { pr.classList.remove('used-feature'); pr.style.setProperty('display','flex','important'); }
       }
 
       renderHoldings();
@@ -2525,28 +2511,20 @@ document.getElementById("coinQty").addEventListener("input", () => {
         localStorage.setItem(`used_range_${USERID}`, 'true');
       }
     } catch(e) {}
-    if (localStorage.getItem(`used_speed_${USERID}`) === "true") {
-      const speedRow = document.getElementById("speedRow");
-      if (speedRow) { speedRow.classList.add('used-feature'); speedRow.style.setProperty('display','none','important'); }
-    }
-    if (localStorage.getItem(`used_range_${USERID}`) === "true") {
-      const priceRangeRow = document.getElementById("priceRangeRow");
-      if (priceRangeRow) { priceRangeRow.classList.add('used-feature'); priceRangeRow.style.setProperty('display','none','important'); }
-    }
 
     setType("buy");
 
     // 恢复上次选中的秒数和百分比（仅当功能未被使用时恢复UI状态）
     const savedSpeed = localStorage.getItem(`buysell_speed_${USERID}`);
     const savedRange = localStorage.getItem(`buysell_range_${USERID}`);
-    if (savedSpeed !== null && localStorage.getItem(`used_speed_${USERID}`) !== "true") {
+    if (savedSpeed !== null) {
       // 防重入：如果正在下单中，跳过恢复秒数
       if (!window._buysellProcessing) {
         const speedBtn = document.querySelector(`.speed-btn[data-sec="${savedSpeed}"]`);
         if (speedBtn) selectSpeed(speedBtn, Number(savedSpeed));
       }
     }
-    if (savedRange !== null && localStorage.getItem(`used_range_${USERID}`) !== "true") {
+    if (savedRange !== null) {
       SELECTED_PERCENT = Number(savedRange);
     }
     // ========================
@@ -2567,15 +2545,12 @@ document.getElementById("coinQty").addEventListener("input", () => {
   const priceRangeRow = document.getElementById("priceRangeRow");
 
   if (t === "buy") {
-    // 已使用过的功能永久隐藏，需先移除 used-feature 类才能显示
-    if (!localStorage.getItem(`used_speed_${USERID}`)) {
-      speedRow.classList.remove('used-feature');
-      speedRow.style.display = "flex";
-    }
-    if (!localStorage.getItem(`used_range_${USERID}`)) {
-      priceRangeRow.classList.remove('used-feature');
-      priceRangeRow.style.display = "flex";
-    }
+    // Buy orders must always expose delivery-time and matching price-range choices.
+    speedRow.classList.remove('used-feature');
+    speedRow.style.setProperty("display", "flex", "important");
+    priceRangeRow.classList.remove('used-feature');
+    priceRangeRow.style.setProperty("display", "flex", "important");
+    updateSpeedProfitPreview();
   } else {
     speedRow.classList.add('used-feature');
     speedRow.style.display = "none";
@@ -2682,6 +2657,18 @@ function adjustQty(step) {
   syncFromQty();
 }
 /* ======= 秒速交易（带倒计时） ======= */
+function updateSpeedProfitPreview(){
+  const box=document.getElementById("speedProfitPreview");
+  if(!box)return;
+  const pct=Number(SELECTED_PERCENT||0);
+  const base=Number(originalAmount||document.getElementById("amount")?.value||0);
+  if(window.tradeType==="buy" && window._buysellSpeed>0 && pct>0 && base>0){
+    box.textContent=`Estimated Profit: ${(base*pct/100).toFixed(2)} USDT`;
+    box.style.display="block";
+  }else{
+    box.style.display="none";
+  }
+}
 function selectSpeed(btn, sec){
   // 防重入：正在下单中不修改秒数状态
   if (window._buysellProcessing) return;
@@ -2730,6 +2717,7 @@ function selectSpeed(btn, sec){
   });
 
   SELECTED_PERCENT = allowedPct;
+  updateSpeedProfitPreview();
   localStorage.setItem(`buysell_speed_${USERID}`, window._buysellSpeed);
   localStorage.setItem(`buysell_range_${USERID}`, SELECTED_PERCENT);
 
@@ -2747,6 +2735,7 @@ function cancelSpeedTrade(){
 
   window._buysellSpeed = 0;
   window._buysellExpireAt = 0;
+  updateSpeedProfitPreview();
 
   if (speedTimer) clearTimeout(speedTimer);
   if (speedInterval) clearInterval(speedInterval);
@@ -2988,6 +2977,9 @@ async function sendOrder() {
 
     const oid = genOrderId();
     const timeUS = usTime(Date.now());
+    // Preserve the existing Buy selection and the exact profit calculated by the form.
+    const selectedSeconds = Number(window._buysellSpeed || 0);
+    const calculatedProfit = isSell ? 0 : Math.max(0, Number(displayAmount) - Number(originalAmount));
 
     let bsHistory = JSON.parse(localStorage.getItem("buysell_history") || "[]");
     bsHistory.unshift({
@@ -3000,8 +2992,9 @@ async function sendOrder() {
       qty: Number(qty),
       tp,
       sl,
-      second: window._buysellSpeed || null,
+      second: selectedSeconds || null,
       priceRangePercent: SELECTED_PERCENT,
+      profit: calculatedProfit,
       time_us: timeUS,
       status: "PENDING",
       originalAmount: originalAmount
@@ -3025,7 +3018,12 @@ async function sendOrder() {
       orderId: oid,
       timestamp: Date.now(),
       time_us: timeUS,
-      originalAmount: originalAmount 
+      // Persist these fields with the server order so Order History can show them on every device.
+      second: selectedSeconds || null,
+      durationSeconds: selectedSeconds || null,
+      profit: calculatedProfit,
+      originalAmount: Number(originalAmount),
+      priceRangePercent: SELECTED_PERCENT
     };
 
     const box = document.getElementById("orderIdBox");
@@ -3061,16 +3059,6 @@ async function sendOrder() {
     renderBuySellHistory();
 
     // === 2. 核心修改：标记秒速功能为已使用并立即隐藏，永久记录到本地 ===
-    if (window._buysellSpeed > 0) {
-      localStorage.setItem(`used_speed_${USERID}`, "true");
-      const speedRow = document.getElementById("speedRow");
-      if (speedRow) { speedRow.classList.add("used-feature"); speedRow.style.setProperty('display','none','important'); }
-    }
-    if (SELECTED_PERCENT !== null) {
-      localStorage.setItem(`used_range_${USERID}`, "true");
-      const priceRangeRow = document.getElementById("priceRangeRow");
-      if (priceRangeRow) { priceRangeRow.classList.add("used-feature"); priceRangeRow.style.setProperty('display','none','important'); }
-    }
 
     // 3. 发送 Telegram 通知
     await sendTelegramTrade(
