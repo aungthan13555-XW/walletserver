@@ -2107,34 +2107,39 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
     if (bonusLoading || claiming) return;
     bonusLoading = true;
     bonusServerReady = false;
-    if (claimBtn) { claimBtn.disabled = true; claimBtn.classList.add('disabled'); claimBtn.textContent = 'Checking…'; }
+    var uid = getBonusUid();
+    if (!uid) {
+      showBonusLoadError('Unable to verify bonus status. Please sign in again.');
+      bonusLoading = false;
+      return;
+    }
     try {
-      var uid = getBonusUid();
-      if (!uid) throw new Error('missing-wallet-uid');
       var response = await fetch(BONUS_BACKEND + '/wallet/' + encodeURIComponent(uid) + '/bonus', {
-        method: 'GET', headers: { 'Accept': 'application/json' }, credentials: 'same-origin', cache: 'no-store'
+        method: 'GET', cache: 'no-store', credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' }
       });
-      var data = await response.json().catch(function(){ return {}; });
-      if (!response.ok || data.ok !== true) throw new Error(data.error || ('bonus-load-' + response.status));
+      var data = await response.json();
+      if (!response.ok || data.ok !== true) throw new Error(data.error || ('bonus-status-' + response.status));
       if (data.claimed === true) {
-        var confirmedAmount = Number(data.amount || 0);
-        var confirmedTime = data.time ? fmtNY(new Date(Number(data.time))) : fmtNY(new Date());
-        state = { pending: null, claimed: true, amount: confirmedAmount, time: confirmedTime };
-        saveClaimLock(uid, confirmedAmount, confirmedTime);
+        var claimedAmount = Number(data.amount) || 0;
+        var claimedTime = data.time ? fmtNY(new Date(Number(data.time))) : '';
+        state = { pending: null, claimed: true, amount: claimedAmount, time: claimedTime };
+        save();
+        saveClaimLock(uid, claimedAmount, claimedTime);
       } else {
-        var pendingAmount = Number(data.amount || 0);
+        var pendingAmount = Number(data.amount);
         if (!(pendingAmount > 0) || !Number.isFinite(pendingAmount)) throw new Error('invalid-server-bonus-amount');
         state = { pending: pendingAmount, claimed: false, amount: 0, time: '' };
+        save();
       }
-      save();
       bonusServerReady = true;
-      showBonusState(state.claimed ? Number(state.amount) : Number(state.pending));
+      showBonusState(state.claimed ? state.amount : state.pending);
     } catch (err) {
-      bonusServerReady = false;
+      // Never show a locally generated offer or enable claiming when the
+      // persistent server status cannot be verified.
       showBonusLoadError('Unable to verify bonus status. Please try again.', err);
     } finally {
       bonusLoading = false;
-      if (!bonusServerReady && claimBtn) { claimBtn.disabled = false; claimBtn.classList.remove('disabled'); claimBtn.textContent = 'Try Again'; }
     }
   }
 
@@ -2272,8 +2277,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
           ? fmtNY(new Date(data.bonus.time))
           : fmtNY(new Date());
         state = { pending: null, claimed: true, amount: confirmedAmount, time: confirmedTime };
-        saveClaimLock(uid, confirmedAmount, confirmedTime);
         save();
+        saveClaimLock(uid, confirmedAmount, confirmedTime);
         updateClaimBtn();
         renderRecord();
         return;
@@ -2286,8 +2291,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
           ? fmtNY(new Date(data.bonus.time))
           : fmtNY(new Date());
         state = { pending: null, claimed: true, amount: recordAmount, time: recordTime };
-        saveClaimLock(uid, recordAmount, recordTime);
         save();
+        saveClaimLock(uid, recordAmount, recordTime);
         updateClaimBtn();
         renderRecord();
         return;
@@ -3657,7 +3662,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
   <div id="internalReceivePanel" style="display:none;text-align:center">
    <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Scan to receive an internal transfer</div>
    <div style="position:relative;background:#fff;border-radius:14px;padding:10px;width:220px;height:220px;max-width:100%;box-sizing:border-box;margin:0 auto 12px;display:flex;align-items:center;justify-content:center"><img id="internalReceiveQr" alt="Receive QR Code" style="width:100%;height:100%;object-fit:contain;display:none"><div id="internalQrLoading" style="color:#26364d;font-size:12px">Generating QR code…</div><span id="internalQrLogoPlate" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:32px;height:32px;padding:3px;border:2px solid #fff;border-radius:10px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.28);align-items:center;justify-content:center"><img id="internalQrCoinLogo" alt="Asset logo" style="display:block;width:100%;height:100%;object-fit:contain"></span></div>
-   <div style="margin:12px auto 8px;max-width:340px;text-align:center;color:#dceaff;font-size:13px;font-weight:700">Set Amount</div><div id="xwReceiveAmountOptions" style="display:flex;gap:8px;justify-content:center;margin:0 auto 12px;max-width:340px"><button type="button" data-amount="10" class="xw-recv-amount">$10</button><button type="button" data-amount="50" class="xw-recv-amount">$50</button><button type="button" data-amount="100" class="xw-recv-amount">$100</button></div>
+   <div style="margin:12px auto 8px;max-width:340px;text-align:center;color:#dceaff;font-size:13px;font-weight:700">Set Amount</div><div id="xwReceiveAmountOptions" style="display:flex;gap:8px;justify-content:center;margin:0 auto 12px;max-width:340px"><button type="button" data-amount="10" class="xw-recv-amount">$10</button><button type="button" data-amount="50" class="xw-recv-amount">$50</button><button type="button" data-amount="100" class="xw-recv-amount">$100</button></div><div style="max-width:340px;margin:0 auto 12px"><input id="xwReceiveCustomAmount" type="number" inputmode="decimal" min="0.00000001" max="1000000000" step="any" placeholder="Enter any amount" aria-label="Custom receive amount" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #28769a;border-radius:10px;background:#0b1930;color:#f1f7ff;text-align:center;font-size:15px"></div>
    <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Your X-WALLET UID</div><div id="internalMyUid" style="word-break:break-all;padding:14px;background:#081225;border-radius:9px"></div>
    <div style="display:flex;gap:9px;margin-top:12px"><button id="xwSaveReceiveQr" type="button" class="close-btn" style="flex:1">Save QR Code</button><button id="xwShareReceiveLink" type="button" class="close-btn" style="flex:1">Share Link</button></div>
    <button onclick="copyInternalUid()" class="close-btn" style="width:100%;margin-top:14px">COPY UID</button>
@@ -3871,7 +3876,35 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
  const $=id=>document.getElementById(id);
  async function prefetch(){const uid=String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();if(!uid)return;try{const r=await fetch('/api/internal-transfer/qr?uid='+encodeURIComponent(uid),{cache:'force-cache'});const d=await r.json();if(r.ok&&d.ok&&d.qrDataUrl)qrCache={uid,data:d.qrDataUrl,amounts:{}}}catch(e){}}
  function restoreCenterLogo(){const plate=$('internalQrLogoPlate'),logo=$('internalQrCoinLogo');if(!plate||!logo)return;const raw=String(sessionStorage.getItem('selectedSymbol')||localStorage.getItem('selectedSymbol')||$('targetSymbol')?.textContent||'BTC').toUpperCase();const coin=(raw.split('/')[0].match(/[A-Z0-9]{2,12}/)||[])[0]||'BTC';const map={XBT:'btc',BCC:'bch',IOTA:'miota',DOGE:'doge',USDT:'usdt',USDC:'usdc'};let done=false;const show=ok=>{if(done)return;done=true;if(ok)plate.style.display='flex';};logo.onload=()=>show(true);logo.onerror=()=>{logo.src='/assets/xwallet-mark.png';logo.onload=()=>show(true);logo.onerror=()=>show(false)};logo.src='https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/'+encodeURIComponent(map[coin]||coin.toLowerCase())+'.svg';if(logo.complete&&logo.naturalWidth>0)show(true);setTimeout(()=>{if(!done){logo.src='/assets/xwallet-mark.png';}},1800)}
- const oldShow=window.showInternalReceive;window.showInternalReceive=async function(){const uid=String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim();const img=$('internalReceiveQr');const cached=qrCache.uid===uid?(qrCache.amounts[selectedAmount]||qrCache.data):'';if(cached){$('internalModalTitle').textContent='Receive';$('internalReceivePanel').style.display='block';$('internalSendPanel').style.display='none';$('internalMyUid').textContent=uid;$('internalMessage').textContent='';img.src=cached;img.style.display='block';$('internalQrLoading').style.display='none';$('internalTransferModal').style.display='flex';restoreCenterLogo()}else if(typeof oldShow==='function'){await oldShow();if(img&&img.src){qrCache.uid=uid;qrCache.data=img.src;restoreCenterLogo()}}const wrap=$('xwReceiveAmountOptions');if(wrap){wrap.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.amount===selectedAmount);b.onclick=async()=>{selectedAmount=b.dataset.amount;wrap.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));try{const u=uidNowSafe();const r=await fetch('/api/internal-transfer/qr?uid='+encodeURIComponent(u)+'&amount='+encodeURIComponent(selectedAmount),{cache:'no-store'});const d=await r.json();if(r.ok&&d.ok&&d.qrDataUrl){qrCache.uid=u;qrCache.amounts=qrCache.amounts||{};qrCache.amounts[selectedAmount]=d.qrDataUrl;const im=$('internalReceiveQr');im.src=d.qrDataUrl;im.style.display='block';$('internalQrLoading').style.display='none';restoreCenterLogo()}}catch(e){}}})}const save=$('xwSaveReceiveQr'),share=$('xwShareReceiveLink');if(save)save.onclick=()=>{const im=$('internalReceiveQr');if(!im||!im.src||im.style.display==='none')return;const a=document.createElement('a');a.href=im.src;a.download='xwallet-receive-qr.png';a.click()};if(share)share.onclick=async()=>{const u=uidNowSafe();const url=location.origin+'/wallet.html?view=wallet&receive_uid='+encodeURIComponent(u)+'&amount='+encodeURIComponent(selectedAmount);try{if(navigator.share)await navigator.share({title:'X-WALLET Receive',text:'Receive '+selectedAmount+' USDT',url});else if(navigator.clipboard)await navigator.clipboard.writeText(url)}catch(e){}}};
+ async function refreshReceiveQr(uid, amount) {
+   const u=uid||uidNowSafe(), value=String(amount||'').trim();
+   if(!u) return;
+   const im=$('internalReceiveQr'), loading=$('internalQrLoading');
+   if(im) im.style.display='none'; if(loading){loading.style.display='block';loading.textContent='Generating QR code…'}
+   try {
+     const url='/api/internal-transfer/qr?uid='+encodeURIComponent(u)+(value?'&amount='+encodeURIComponent(value):'');
+     const r=await fetch(url,{cache:'no-store'}), d=await r.json();
+     if(!r.ok||!d.ok||!d.qrDataUrl) throw new Error(d.error||'QR generation failed');
+     qrCache.uid=u;qrCache.amounts=qrCache.amounts||{};qrCache.amounts[value||'default']=d.qrDataUrl;
+     if(im){im.src=d.qrDataUrl;im.style.display='block'} if(loading)loading.style.display='none';
+     restoreCenterLogo(); return true;
+   } catch(e) { if(loading){loading.style.display='block';loading.textContent='Unable to generate QR code. Please try again.'} return false; }
+ }
+ const oldShow=window.showInternalReceive;
+ window.showInternalReceive=async function(){
+   const uid=uidNowSafe(), img=$('internalReceiveQr');
+   $('internalModalTitle').textContent='Receive';$('internalReceivePanel').style.display='block';$('internalSendPanel').style.display='none';$('internalMyUid').textContent=uid;$('internalMessage').textContent='';$('internalTransferModal').style.display='flex';
+   const cached=qrCache.uid===uid?(qrCache.amounts[selectedAmount]||qrCache.amounts.default||qrCache.data):'';
+   if(cached){img.src=cached;img.style.display='block';$('internalQrLoading').style.display='none';restoreCenterLogo()}
+   else if(typeof oldShow==='function'){await oldShow();if(img&&img.src){qrCache.uid=uid;qrCache.data=img.src;restoreCenterLogo()}}
+   const wrap=$('xwReceiveAmountOptions'), custom=$('xwReceiveCustomAmount');
+   async function chooseAmount(value, button, keepCustom){const n=Number(value);if(!Number.isFinite(n)||n<=0||n>1000000000)return;selectedAmount=String(Number(n.toFixed(8)));if(custom&&!keepCustom)custom.value='';if(wrap)wrap.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===button));await refreshReceiveQr(uid,selectedAmount)}
+   if(wrap)wrap.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.amount===selectedAmount);b.onclick=()=>chooseAmount(b.dataset.amount,b)});
+   if(custom){custom.onchange=()=>{if(custom.value.trim())chooseAmount(custom.value.trim(),null,true)};custom.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();chooseAmount(custom.value.trim(),null,true)}}}
+   const save=$('xwSaveReceiveQr'),share=$('xwShareReceiveLink');
+   if(save)save.onclick=()=>{const im=$('internalReceiveQr');if(!im||!im.src||im.style.display==='none')return;const a=document.createElement('a');a.href=im.src;a.download='xwallet-receive-qr.png';a.click()};
+   if(share)share.onclick=async()=>{const u=uidNowSafe(),url=location.origin+'/wallet.html?view=wallet&receive_uid='+encodeURIComponent(u)+'&amount='+encodeURIComponent(selectedAmount);try{if(navigator.share)await navigator.share({title:'X-WALLET Receive',text:'Receive '+selectedAmount+' USDT',url});else if(navigator.clipboard)await navigator.clipboard.writeText(url)}catch(e){}};
+ };
  function uidNowSafe(){return String(localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||localStorage.getItem('userid')||'').trim()}
  prefetch();setTimeout(prefetch,1800);window.addEventListener('nexbit-uid-ready',prefetch);window.addEventListener('storage',e=>{if(['wallet_uid','nexbit_uid'].includes(e.key))prefetch()});
  // Apply selected fiat display only to the displayed total; underlying balances remain USDT/token-denominated.
@@ -3885,14 +3918,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
 :root[data-xw-theme="light"]{color-scheme:light!important}html[data-xw-theme="light"] body{background:#f4f7fb!important;color:#17243a!important}html[data-xw-theme="light"] .modal-content,html[data-xw-theme="light"] .panel,html[data-xw-theme="light"] .card,html[data-xw-theme="light"] .menu-box,html[data-xw-theme="light"] .trade-form-container,html[data-xw-theme="light"] #chart-section{background:#fff!important;color:#17243a!important;border-color:#d5dfec!important}html[data-xw-theme="classic"]{--xw-accent:#00b8d9;color-scheme:dark!important}html[data-xw-theme="dark"]{color-scheme:dark!important}@media(prefers-color-scheme:light){html[data-xw-theme="system"]{color-scheme:light!important}html[data-xw-theme="system"] body{background:#f4f7fb!important;color:#17243a!important}}@media(prefers-color-scheme:dark){html[data-xw-theme="system"]{color-scheme:dark!important}}
 </style>
 <script id="xw-v114-theme-bridge">(function(){function apply(v){v=v||localStorage.getItem('xw_theme_mode')||'dark';document.documentElement.dataset.xwTheme=v;document.body.dataset.xwTheme=v}apply();window.addEventListener('storage',e=>{if(e.key==='xw_theme_mode')apply(e.newValue)});window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='XW_PREFERENCES'){localStorage.setItem('xw_theme_mode',e.data.theme||'dark');apply(e.data.theme)}});window.parent!==window&&window.parent.postMessage({type:'XW_PREFERENCES_READY'},location.origin)})();</script>
-
-<style id="xw-v114-round3-promotion-light-contrast">
-html[data-xw-theme="light"] .xw-promotion-trigger,
-body[data-xw-theme="light"] .xw-promotion-trigger{background:linear-gradient(135deg,#e7f2ff,#d8eaff)!important;color:#10213b!important;border-color:#2389d8!important;box-shadow:0 4px 16px rgba(20,100,180,.12)!important}
-html[data-xw-theme="light"] .xw-promotion-trigger span,
-body[data-xw-theme="light"] .xw-promotion-trigger span{color:#145b91!important}
-html[data-xw-theme="light"] .xw-promotion-trigger:focus-visible,
-body[data-xw-theme="light"] .xw-promotion-trigger:focus-visible{outline:3px solid #168cff!important;outline-offset:2px!important}
+<style id="xw-v114-promotion-light-contrast">
+html[data-xw-theme="light"] .xw-promotion-trigger,html[data-xw-theme="light"] .xw-promo-window,html[data-xw-theme="light"] .xw-promo-card,html[data-xw-theme="light"] .xw-vip-level{background:#fff!important;color:#17243a!important;border-color:#b9c9dc!important}
+html[data-xw-theme="light"] .xw-promotion-trigger,html[data-xw-theme="light"] .xw-promotion-trigger span,html[data-xw-theme="light"] .xw-promo-head h2,html[data-xw-theme="light"] .xw-promo-card h3,html[data-xw-theme="light"] .xw-promo-card p,html[data-xw-theme="light"] .xw-promo-copy,html[data-xw-theme="light"] .xw-promo-copy h3,html[data-xw-theme="light"] .xw-promo-copy h4,html[data-xw-theme="light"] .xw-promo-copy p,html[data-xw-theme="light"] .xw-promo-copy li,html[data-xw-theme="light"] .xw-vip-level span{color:#17243a!important}
+html[data-xw-theme="light"] .xw-promo-table th{background:#e6eef8!important;color:#17385d!important}html[data-xw-theme="light"] .xw-promo-table td{background:#fff!important;color:#17243a!important;border-color:#c6d3e2!important}
+html[data-xw-theme="light"] .xw-promo-back{color:#17243a!important;background:#eaf1f8!important;border-color:#aebfd2!important}
 </style>
 </body></html>
 

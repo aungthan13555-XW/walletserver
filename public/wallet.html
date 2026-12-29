@@ -351,17 +351,19 @@ function closeMainMenuOnOutside() {
         d.defaultView.__xwAccountSyncMessageBound=true;
         d.defaultView.addEventListener('message',function(event){
           if(event.origin!==location.origin||!event.data||event.data.type!=='xw-account-sync-refresh')return;
-          // Account snapshots are already written to the shared local cache by the host.
-          // Never reload the active iframe for a routine sync tick: it interrupts Wallet,
-          // closes modals and can discard in-progress UI state on mobile.
+          var skipUntil=0;try{skipUntil=Number(sessionStorage.getItem('xw_skip_account_sync_reload_until'))||0}catch(e){}
+          if(skipUntil>Date.now()){
+            try{d.defaultView.dispatchEvent(new CustomEvent('xw-account-snapshot-updated',{detail:{uid:event.data.uid}}));if(typeof d.defaultView.pullBalance==='function')d.defaultView.pullBalance()}catch(e){}
+            return;
+          }
+          // Account sync must update the existing page in place. Reloading the
+          // mobile Wallet iframe caused repeated forced refreshes and lost UI state.
           try{
-            var detail={uid:event.data.uid||'',at:event.data.at||Date.now()};
-            d.defaultView.dispatchEvent(new CustomEvent('xw-account-snapshot-updated',{detail:detail}));
-            d.defaultView.dispatchEvent(new CustomEvent('xw-account-sync-complete',{detail:detail}));
-            ['pullBalance','refreshBalance','loadBalance','refreshAccountSnapshot'].forEach(function(name){
-              try{if(typeof d.defaultView[name]==='function')d.defaultView[name]();}catch(ignore){}
-            });
-          }catch(e){}
+            d.defaultView.dispatchEvent(new CustomEvent('xw-account-snapshot-updated',{detail:{uid:event.data.uid,at:event.data.at||Date.now()}}));
+            if(typeof d.defaultView.pullBalance==='function')d.defaultView.pullBalance();
+            if(typeof d.defaultView.refreshWalletSnapshot==='function')d.defaultView.refreshWalletSnapshot();
+          }catch(syncErr){}
+          return;
         });
       }
     }catch(e){}
@@ -7736,7 +7738,11 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
   });
   let reloadedForWorker = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloadedForWorker) return;
+    // On mobile, do not force-refresh the active Wallet view when a new
+    // service worker takes control. The update is picked up on the next
+    // normal navigation/reopen, avoiding repeated PWA page resets.
+    const mobileWallet = window.matchMedia && window.matchMedia('(max-width:850px)').matches;
+    if (mobileWallet || reloadedForWorker) return;
     reloadedForWorker = true;
     window.location.reload();
   });
@@ -7765,48 +7771,6 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 :root[data-xw-theme="light"]{color-scheme:light!important}html[data-xw-theme="light"] body{background:#f4f7fb!important;color:#17243a!important}html[data-xw-theme="light"] .modal-content,html[data-xw-theme="light"] .panel,html[data-xw-theme="light"] .card,html[data-xw-theme="light"] .menu-box,html[data-xw-theme="light"] .trade-form-container,html[data-xw-theme="light"] #chart-section{background:#fff!important;color:#17243a!important;border-color:#d5dfec!important}html[data-xw-theme="classic"]{--xw-accent:#00b8d9;color-scheme:dark!important}html[data-xw-theme="dark"]{color-scheme:dark!important}@media(prefers-color-scheme:light){html[data-xw-theme="system"]{color-scheme:light!important}html[data-xw-theme="system"] body{background:#f4f7fb!important;color:#17243a!important}}@media(prefers-color-scheme:dark){html[data-xw-theme="system"]{color-scheme:dark!important}}
 </style>
 <script id="xw-v114-theme-bridge">(function(){function apply(v){v=v||localStorage.getItem('xw_theme_mode')||'dark';document.documentElement.dataset.xwTheme=v;document.body.dataset.xwTheme=v}apply();window.addEventListener('storage',e=>{if(e.key==='xw_theme_mode')apply(e.newValue)});window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='XW_PREFERENCES'){localStorage.setItem('xw_theme_mode',e.data.theme||'dark');apply(e.data.theme)}});window.parent!==window&&window.parent.postMessage({type:'XW_PREFERENCES_READY'},location.origin)})();</script>
-
-<style id="xw-v114-round3-desktop-settings-and-sync-fix">
-#referral-rewards-panel #subordinate-list.xw-referral-empty-plain,
-#referral-rewards-panel #subordinate-list.xw-referral-empty-plain .no-activity-zone{
-  display:block!important;background:transparent!important;border:0!important;outline:0!important;
-  box-shadow:none!important;border-radius:0!important;min-height:0!important;padding:0!important;
-}
-#referral-rewards-panel #subordinate-list.xw-referral-empty-plain .no-activity-zone{margin:0!important}
-@media(min-width:851px){
-  #settings-panel .edit-content-container,
-  #xw-my-account-panel .xw-ma-settings-nested .edit-content-container{
-    height:auto!important;min-height:0!important;max-height:calc(100dvh - 36px)!important;
-    overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;
-    padding:24px 28px 32px!important;box-sizing:border-box!important;
-  }
-  #settings-panel .edit-nav,#xw-my-account-panel .xw-ma-settings-nested .edit-nav{
-    min-height:58px!important;padding:10px 0 22px!important;flex:0 0 auto!important;
-  }
-  #settings-panel .section-label,#xw-my-account-panel .xw-ma-settings-nested .section-label{
-    font-size:14px!important;line-height:1.5!important;letter-spacing:.06em!important;
-    padding:14px 6px 10px!important;margin:8px 0 4px!important;
-  }
-  #settings-panel .menu-box,#xw-my-account-panel .xw-ma-settings-nested .menu-box{
-    overflow:visible!important;margin:8px 0 18px!important;
-  }
-  #settings-panel .menu-item,#xw-my-account-panel .xw-ma-settings-nested .menu-item{
-    min-height:76px!important;padding:17px 22px!important;gap:18px!important;
-    font-size:18px!important;line-height:1.45!important;white-space:normal!important;
-    box-sizing:border-box!important;
-  }
-  #settings-panel .menu-text-main,#xw-my-account-panel .xw-ma-settings-nested .menu-text-main{
-    font-size:18px!important;line-height:1.45!important;font-weight:600!important;
-  }
-  #settings-panel .menu-text-info,#xw-my-account-panel .xw-ma-settings-nested .menu-text-info{
-    font-size:14px!important;line-height:1.45!important;margin-top:4px!important;
-  }
-  #settings-panel .menu-item>span:last-child,#xw-my-account-panel .xw-ma-settings-nested .menu-item>span:last-child{
-    font-size:19px!important;flex:0 0 auto!important;
-  }
-}
-@media(min-width:851px){#xw-desktop-ai-launcher,#xw-desktop-ai-panel{display:none!important;visibility:hidden!important;pointer-events:none!important}}
-</style>
 </body>
 </html>
 
@@ -12041,3 +12005,8 @@ html,body{background:#080f20!important}
   window.addEventListener('focus',restore);
 })();
 </script>
+<style id="xw-v114-authorized-wallet-ui-fixes">
+@media(min-width:851px){#xw-desktop-ai-launcher,#xw-desktop-ai-panel{display:none!important}}
+/* Remove the empty-state card only inside My Account → Rewards referral area. */
+#referral-rewards-panel #subordinate-list>.no-activity-zone,#referral-rewards-panel #commission-subordinate-list>.no-activity-zone{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+</style>

@@ -1593,6 +1593,32 @@ app.get('/api/orders/swap', async (req, res) => {
 
 // 普通用户订单接口（只读，按 userId 过滤返回该用户五类订单：recharge/withdraw/buysell/loans/swap，无需 admin 鉴权）
 // 支持 query userId 或请求头 X-User-Id（与前端充值/提款提交通道一致）
+/* ---------------------------------------------------------
+   AI assistant conversation history (Firebase-persistent per UID)
+--------------------------------------------------------- */
+app.get('/api/ai/history/:uid', async (req, res) => {
+  try {
+    const uid=String(req.params.uid||'').trim();
+    if(!isSafeUid(uid))return res.status(400).json({ok:false,error:'invalid uid'});
+    if(!db)return res.status(503).json({ok:false,error:'no-db'});
+    const snap=await db.ref(`users/${uid}/aiChatHistory`).once('value');
+    const raw=snap.exists()?snap.val():[];
+    const messages=Array.isArray(raw)?raw.filter(x=>x&&['user','bot'].includes(x.type)&&typeof x.text==='string').slice(-500):[];
+    return res.json({ok:true,messages});
+  } catch(e) { console.error('GET /api/ai/history error',e); return res.status(500).json({ok:false,error:'history-read-failed'}); }
+});
+app.post('/api/ai/history/:uid', async (req, res) => {
+  try {
+    const uid=String(req.params.uid||'').trim();
+    if(!isSafeUid(uid))return res.status(400).json({ok:false,error:'invalid uid'});
+    if(!db)return res.status(503).json({ok:false,error:'no-db'});
+    const input=Array.isArray(req.body.messages)?req.body.messages:[];
+    const messages=input.slice(-500).filter(x=>x&&['user','bot'].includes(x.type)&&typeof x.text==='string').map(x=>({type:x.type,text:String(x.text).slice(0,12000),at:Number(x.at)||now()}));
+    await db.ref(`users/${uid}/aiChatHistory`).set(messages);
+    return res.json({ok:true,count:messages.length});
+  } catch(e) { console.error('POST /api/ai/history error',e); return res.status(500).json({ok:false,error:'history-save-failed'}); }
+});
+
 app.get('/api/user/orders', async (req, res) => {
   try {
     if (!db) return res.status(500).json({ ok: false, error: 'Database not connected' });
@@ -1662,56 +1688,6 @@ app.get('/api/user/orders', async (req, res) => {
   } catch (e) {
     console.error('/api/user/orders error', e);
     return res.status(500).json({ ok: false, error: e.message });
-  }
-});
-
-/* ---------------------------------------------------------
-   AI Assistant conversation history (per-user Firebase persistence)
---------------------------------------------------------- */
-app.get('/api/ai/conversation/:uid', async (req, res) => {
-  try {
-    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
-    const uid = String(req.params.uid || '').trim();
-    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
-    const snap = await db.ref(`users/${uid}/aiConversation/messages`).once('value');
-    const raw = snap.exists() ? snap.val() : [];
-    const messages = (Array.isArray(raw) ? raw : Object.values(raw || {}))
-      .filter(row => row && (row.role === 'user' || row.role === 'bot') && typeof row.text === 'string')
-      .slice(-500);
-    return res.json({ ok:true, messages });
-  } catch (e) {
-    console.error('GET /api/ai/conversation error', e);
-    return res.status(500).json({ ok:false, error:'ai-history-read-failed' });
-  }
-});
-
-app.post('/api/ai/conversation/:uid', async (req, res) => {
-  try {
-    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
-    const uid = String(req.params.uid || '').trim();
-    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
-    const role = String(req.body.role || '');
-    const text = String(req.body.text || '').trim();
-    if (!['user','bot'].includes(role) || !text || text.length > 4000) {
-      return res.status(400).json({ ok:false, error:'invalid-message' });
-    }
-    const row = {
-      id: String(req.body.id || `${Date.now()}` ).slice(0,80),
-      role,
-      text,
-      timestamp: Number(req.body.timestamp) > 0 ? Number(req.body.timestamp) : Date.now()
-    };
-    const ref = db.ref(`users/${uid}/aiConversation/messages`);
-    const tx = await ref.transaction(current => {
-      let list = Array.isArray(current) ? current.filter(Boolean) : Object.values(current || {}).filter(Boolean);
-      if (!list.some(item => item && String(item.id || '') === row.id)) list.push(row);
-      return list.slice(-500);
-    }, undefined, false);
-    if (!tx.committed) return res.status(503).json({ ok:false, error:'ai-history-save-not-committed' });
-    return res.json({ ok:true, saved:true, count:Array.isArray(tx.snapshot.val()) ? tx.snapshot.val().length : 0 });
-  } catch (e) {
-    console.error('POST /api/ai/conversation error', e);
-    return res.status(500).json({ ok:false, error:'ai-history-save-failed' });
   }
 });
 

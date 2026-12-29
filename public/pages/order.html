@@ -33,6 +33,15 @@ h1{font-size:23px;margin:0;font-weight:700}
 .notice{margin-bottom:12px;padding:10px 12px;text-align:left;font-size:11px}
 .profit{color:#00d68f}.negative{color:#ff647d}
 @media(max-width:600px){body{padding:15px 12px 24px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.sum:last-child{grid-column:1/-1}h1{font-size:20px}.card{padding:12px}}
+
+html[data-xw-theme="light"] body,html[data-xw-theme="light"] .wrap,html[data-xw-theme="light"] h1,html[data-xw-theme="light"] .head,html[data-xw-theme="light"] .sub,html[data-xw-theme="light"] .sum,html[data-xw-theme="light"] .sum b,html[data-xw-theme="light"] .sum span,html[data-xw-theme="light"] .card,html[data-xw-theme="light"] .kind,html[data-xw-theme="light"] .amount,html[data-xw-theme="light"] .meta,html[data-xw-theme="light"] .empty,html[data-xw-theme="light"] .notice{color:#17243a!important}
+html[data-xw-theme="light"] .card,html[data-xw-theme="light"] .sum{background:#fff!important;border-color:#cbd7e5!important}
+html[data-xw-theme="light"] .meta,html[data-xw-theme="light"] .sub,html[data-xw-theme="light"] .sum span{color:#52657e!important}
+html[data-xw-theme="light"] .tab{background:#e8eef6!important;color:#17243a!important;border-color:#c2cfde!important}
+html[data-xw-theme="light"] .tab.active{background:#176fc1!important;color:#fff!important;border-color:#176fc1!important}
+html[data-xw-theme="light"] .refresh{background:#e8eef6!important;color:#17243a!important;border-color:#bdcbdc!important}
+html[data-xw-theme="light"] .status{background:#e4ebf3!important;color:#273b55!important}
+html[data-xw-theme="light"] .status.success{background:#d9f6eb!important;color:#075b43!important}html[data-xw-theme="light"] .status.pending{background:#fff2cb!important;color:#755000!important}html[data-xw-theme="light"] .status.failed{background:#ffe1e7!important;color:#8b1e35!important}
 </style>
 </head>
 <body>
@@ -132,11 +141,6 @@ async function load(){
  // Local device records are only used as fallback for existing locally stored history.
  const localMap={recharge:'recharge_history',withdraw:'withdraw_history',swap:'convert_history',buysell:'buysell_history'};
  Object.keys(localMap).forEach(type=>{if(!allOrders.some(x=>x.type===type))add(type,safeArray(localMap[type]))});
- if(!allOrders.some(x=>x.type==='checkin')){
-   let cloudCheckins=[];try{const raw=JSON.parse(localStorage.getItem('xw_checkin_records_v1')||'{}');cloudCheckins=Array.isArray(raw)?raw:Object.values(raw||{})}catch(e){}
-   if(!cloudCheckins.length)cloudCheckins=safeArray('checkin_history');
-   add('checkin',cloudCheckins);
- }
  // Plan is intentionally read-only and device-local; no Plan data is written or changed.
  const plan=safeArray('plan_history');const planIds=new Set(allOrders.filter(x=>x.type==='plan').map(x=>String(first(x.data,['orderId','id'],'') )));
  plan.filter(o=>!planIds.has(String(first(o,['orderId','id'],'__local__')))).forEach(o=>allOrders.push({type:'plan',data:o}));
