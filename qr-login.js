@@ -560,7 +560,7 @@ router.post('/sync-confirm', async (req, res) => {
       dailyCheckinState: userRaw.dailyCheckinState && typeof userRaw.dailyCheckinState === 'object' ? 1 : 0,
       signIn: userRaw.signIn === true ? 1 : 0,
       rouletteSpinConsumed: String(userRaw.rouletteSpinConsumed || '') ? 1 : 0,
-      transfers: Object.keys(userRaw.internalTransfers || {}).length,
+      transfers: transferRows.length,
       holdings: Object.keys(authoritativePortfolio).length
     };
     for (const key of Object.keys(actualCounts)) {
