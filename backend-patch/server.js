@@ -910,7 +910,11 @@ app.get('/api/internal-transfer/qr', async (req, res) => {
   try {
     const uid = String(req.query.uid || '').trim();
     if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid-uid' });
-    const payload = JSON.stringify({ type:'xwallet-transfer', uid });
+    res.set('Cache-Control', 'private, max-age=300, stale-while-revalidate=60');
+    const amountRaw = req.query.amount;
+    const amount = amountRaw === undefined || amountRaw === '' ? null : Number(amountRaw);
+    if (amount !== null && (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000)) return res.status(400).json({ ok:false, error:'invalid-amount' });
+    const payload = JSON.stringify({ type:'xwallet-transfer', uid, ...(amount !== null ? { amount:Number(amount.toFixed(8)) } : {}) });
     const qrDataUrl = await qrcode.toDataURL(payload, { errorCorrectionLevel:'M', margin:2, width:320, color:{ dark:'#071226', light:'#FFFFFF' } });
     return res.json({ ok:true, uid, qrDataUrl });
   } catch (e) {
