@@ -125,8 +125,8 @@ function render(){
 }
 function add(type,arr){if(!Array.isArray(arr))return;arr.forEach(o=>{if(o&&typeof o==='object')allOrders.push({type,data:o})})}
 function safeArray(key){try{const x=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(x)?x:[]}catch(e){return []}}
-async function load(quiet){
- if(!quiet)$('orders').innerHTML='<div class="empty">Loading orders…</div>';
+async function load(){
+ $('orders').innerHTML='<div class="empty">Loading orders…</div>';
  currentUid=localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||'';
  if(!currentUid){$('orders').innerHTML='<div class="empty">Wallet account not found. Please open Wallet and sign in first.</div>';return}
  allOrders=[];
@@ -156,21 +156,9 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-fil
 $('refresh').addEventListener('click',load);
 function applyOrderTheme(mode){const m=mode||localStorage.getItem('xw_theme_mode')||'dark';const light=m==='light'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.dataset.xwTheme=m;document.documentElement.style.setProperty('--bg',light?'#f4f7fb':'#080f20');document.documentElement.style.setProperty('--panel',light?'#ffffff':'#111d33');document.documentElement.style.setProperty('--line',light?'#d5dfec':'#263b5c');document.documentElement.style.setProperty('--muted',light?'#53657d':'#91a3bd');document.documentElement.style.setProperty('--fg',light?'#17243a':'#edf5ff');document.documentElement.style.setProperty('--card',light?'#ffffff':'#0e192b');document.documentElement.style.setProperty('--tab',light?'#e8eef6':'#101d31');document.querySelectorAll('.sum,.card,.tab,.refresh').forEach(el=>{if(light){el.style.color='#17243a';el.style.borderColor='#d5dfec'}else{el.style.color='';el.style.borderColor=''}})}
 applyOrderTheme();window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='XW_PREFERENCES')applyOrderTheme(e.data.theme)});window.addEventListener('storage',e=>{if(e.key==='xw_theme_mode')applyOrderTheme(e.newValue)});window.parent!==window&&window.parent.postMessage({type:'XW_PREFERENCES_READY'},location.origin);
-window.addEventListener('storage',e=>{if(['plan_history','recharge_history','withdraw_history','convert_history','buysell_history','checkin_history','roulette_history','referral_history'].includes(e.key))load(true)});
-// The wallet shell receives Firebase SSE account/order events and forwards this
-// same-origin message to the active iframe. Refresh the ledger in place.
-let accountSyncRefreshTimer=null;
-window.addEventListener('message',e=>{
- if(e.origin!==location.origin||!e.data||e.data.type!=='xw-account-sync-refresh')return;
- const activeUid=localStorage.getItem('wallet_uid')||localStorage.getItem('nexbit_uid')||'';
- if(e.data.uid&&activeUid&&String(e.data.uid)!==String(activeUid))return;
- if(accountSyncRefreshTimer)clearTimeout(accountSyncRefreshTimer);
- accountSyncRefreshTimer=setTimeout(()=>load(true),250);
-});
-window.addEventListener('xw-account-snapshot-updated',()=>load(true));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load(true)});
+window.addEventListener('storage',e=>{if(['plan_history','recharge_history','withdraw_history','convert_history','buysell_history','checkin_history','roulette_history','referral_history'].includes(e.key))load()});
 load();
-setInterval(()=>{if(!document.hidden)load(true)},15000);
+setInterval(load,45000);
 })();
 </script>
 </body>

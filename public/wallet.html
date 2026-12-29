@@ -455,7 +455,12 @@ function closeMainMenuOnOutside() {
         setTimeout(()=>refreshShellSnapshot(uid),500);
         return;
       }
-      const snapshot=await window.xwFetchAccountSnapshot(uid);
+      // QR-paired desktops must keep using their server-issued device session
+      // for every later refresh, not fall back to the weaker UID-only snapshot API.
+      const qrSessionId=localStorage.getItem('xw_qr_session_id')||'';
+      const qrSessionToken=localStorage.getItem('xw_qr_session_token')||'';
+      const deviceAuth=(qrSessionId&&qrSessionToken)?{sessionId:qrSessionId,sessionToken:qrSessionToken}:null;
+      const snapshot=await window.xwFetchAccountSnapshot(uid,deviceAuth);
       if(snapshot&&snapshot.ok===true&&String(snapshot.uid||'')===String(uid)&&snapshot.userExists===true){
         shellApplySnapshot(snapshot);
         if(shellSyncTimer)clearTimeout(shellSyncTimer);
@@ -6701,7 +6706,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   window.xwApplyAccountSnapshot=function(snapshot){
     if(!snapshot||snapshot.ok!==true||!snapshot.orders||!snapshot.portfolio)throw new Error('Incomplete account snapshot');
     var orders=snapshot.orders;
-    var required=['recharge','withdraw','buysell','swap','plan','loans','transfers'];
+    var required=['recharge','withdraw','buysell','swap','plan','loans'];
     required.forEach(function(type){if(!Array.isArray(orders[type]))throw new Error('Missing '+type+' account records');});
     var mappedTrades=orders.buysell.map(function(o){
       return Object.assign({},o,{
@@ -6779,16 +6784,12 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
     var snapshot=await response.json().catch(function(){return {};});
     var orders=snapshot.orders||{};
     var required=['recharge','withdraw','buysell','swap','plan','loans'];
-    var rewardState=snapshot.rewardState||{};
     if(!response.ok||snapshot.ok!==true||snapshot.userExists!==true||String(snapshot.uid||'')!==uid||
-       !Number.isFinite(Number(snapshot.balance))||!snapshot.portfolio||typeof snapshot.portfolio!=='object'||Array.isArray(snapshot.portfolio)||
+       !Number.isFinite(Number(snapshot.balance))||!snapshot.portfolio||typeof snapshot.portfolio!=='object'||
        required.some(function(type){return !Array.isArray(orders[type]);})||
-       !snapshot.userData||typeof snapshot.userData!=='object'||Array.isArray(snapshot.userData)||
-       !snapshot.transfers||typeof snapshot.transfers!=='object'||Array.isArray(snapshot.transfers)||
-       !snapshot.rewardState||typeof snapshot.rewardState!=='object'||Array.isArray(snapshot.rewardState)||
-       !rewardState.checkinRecords||typeof rewardState.checkinRecords!=='object'||
-       !rewardState.luckyWheelRecords||typeof rewardState.luckyWheelRecords!=='object'||
-       typeof rewardState.signIn!=='boolean'||typeof rewardState.rouletteSpinConsumed!=='string'){
+       !snapshot.userData||typeof snapshot.userData!=='object'||
+       !snapshot.transfers||typeof snapshot.transfers!=='object'||
+       !snapshot.rewardState||typeof snapshot.rewardState!=='object'){
       throw new Error(snapshot.error||'Complete wallet account snapshot could not be confirmed');
     }
     return Object.assign({},snapshot,{uid:uid,balance:Number(snapshot.balance),syncedAt:Number(snapshot.syncedAt||Date.now())});
@@ -7856,69 +7857,104 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 #xw-recovery-rebackup-confirm .xw-recovery-confirm-mark{width:54px!important;height:54px!important;padding:0!important;overflow:hidden!important;display:grid!important;place-items:center!important;border:1px solid rgba(120,194,255,.55)!important;background:linear-gradient(145deg,#102747,#0a1930)!important;}
 #xw-recovery-rebackup-confirm .xw-recovery-confirm-mark img{display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;border-radius:11px!important;}
 </style>
-<style id="xw-v114-desktop-fullscreen-layout-repair">
-/* Desktop-only: keep Settings and account menus inside the viewport and scroll their contents. */
-@media (min-width:851px){
-  #settings-panel{
-    position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
-    max-height:100dvh!important;overflow:hidden!important;box-sizing:border-box!important;
-    align-items:stretch!important;justify-content:stretch!important;padding:0!important;z-index:2147482000!important;
-  }
-  #settings-panel .edit-content-container{
-    display:flex!important;flex-direction:column!important;align-items:stretch!important;
-    width:100%!important;max-width:none!important;height:100%!important;min-height:0!important;max-height:100%!important;
-    margin:0!important;padding:28px clamp(24px,4vw,64px) 42px!important;box-sizing:border-box!important;
-    overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;
-  }
-  #settings-panel .edit-nav{flex:0 0 auto!important;min-height:54px!important;padding:6px 0 22px!important}
-  #settings-panel .section-label{flex:0 0 auto!important;margin-top:18px!important;margin-bottom:14px!important}
-  #settings-panel .menu-box{
-    flex:0 0 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
-    margin:0!important;overflow:visible!important;box-sizing:border-box!important;
-  }
-  #settings-panel .menu-item{min-height:78px!important;height:auto!important;padding:18px 20px!important;box-sizing:border-box!important}
-  #settings-panel .menu-text-main{font-size:16px!important;line-height:1.35!important}
-  #settings-panel .menu-text-sub,#settings-panel .menu-text-info{font-size:14px!important;line-height:1.4!important}
-  #settings-panel .settings-nav-arrow{flex:0 0 34px!important;width:34px!important;height:34px!important}
-  #settings-panel .settings-nav-arrow svg{width:26px!important;height:26px!important}
 
-  /* The desktop profile menu becomes a proper full-screen panel, not a mobile-sized dropdown. */
-  #main-menu-panel{
-    position:fixed!important;inset:0!important;top:0!important;right:0!important;left:0!important;bottom:0!important;
-    width:100vw!important;height:100vh!important;height:100dvh!important;max-height:100dvh!important;
-    align-items:center!important;justify-content:center!important;
-    padding:34px!important;box-sizing:border-box!important;overflow:auto!important;
-    background:rgba(3,9,22,.88)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;
-  }
-  #main-menu-panel .action-card{
-    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start!important;
-    gap:10px!important;width:min(1080px,100%)!important;max-width:1080px!important;
-    max-height:calc(100dvh - 68px)!important;height:auto!important;overflow-y:auto!important;overflow-x:hidden!important;
-    padding:26px!important;box-sizing:border-box!important;border:1px solid rgba(75,165,255,.55)!important;
-    border-radius:22px!important;background:linear-gradient(150deg,#142b49,#08162b)!important;
-    box-shadow:0 22px 70px rgba(0,0,0,.55)!important;
-  }
-  #main-menu-panel .menu-divider{display:none!important}
-  #main-menu-panel .action-item-btn{
-    display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:14px!important;
-    width:100%!important;min-width:0!important;min-height:72px!important;padding:16px 20px!important;
-    border:1px solid rgba(75,150,225,.32)!important;border-radius:14px!important;
-    background:linear-gradient(145deg,#173455,#10233d)!important;color:#edf6ff!important;
-    font-size:16px!important;line-height:1.35!important;box-sizing:border-box!important;
-  }
-  #main-menu-panel .action-item-btn:hover{background:linear-gradient(145deg,#1d4774,#153153)!important;border-color:#3caeff!important}
-  #main-menu-panel .action-item-btn .menu-icon{width:24px!important;height:24px!important;flex:0 0 24px!important}
-}
 
-/* Desktop Lucky Wheel close control sits beside the wheel; mobile positioning is unchanged. */
+<!-- XW V114 targeted desktop/account/QR sync repair; mobile layout intentionally untouched. -->
+<style id="xw-v114-targeted-desktop-repair">
+/* Keep the Settings navigation control wholly inside its own blue outline. */
+#settings-panel .menu-item{box-sizing:border-box!important;min-width:0!important;}
+#settings-panel .menu-item>div:first-child{min-width:0!important;flex:1 1 auto!important;}
+#settings-panel .menu-item>.settings-nav-arrow{box-sizing:border-box!important;display:inline-flex!important;flex:0 0 30px!important;width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;margin:0 2px 0 12px!important;padding:3px!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;}
+#settings-panel .menu-item>.settings-nav-arrow svg{display:block!important;flex:0 0 22px!important;width:22px!important;height:22px!important;max-width:22px!important;max-height:22px!important;overflow:hidden!important;}
+#settings-panel .menu-item>.settings-nav-arrow svg rect,#settings-panel .menu-item>.settings-nav-arrow svg path{vector-effect:non-scaling-stroke!important;}
+/* Desktop header keeps the QR/VIP controls but removes the redundant avatar. */
 @media(min-width:851px){
-  #lr-overlay{position:fixed!important;isolation:isolate!important}
-  #lr-overlay .lr-overlay-close{
-    position:absolute!important;top:16px!important;right:calc(50% - 430px)!important;left:auto!important;
-    z-index:2147483647!important;min-width:46px!important;min-height:44px!important;
-  }
+  #custom-header-user .header-avatar-circle{display:none!important;visibility:hidden!important;width:0!important;min-width:0!important;height:0!important;min-height:0!important;margin:0!important;}
+  #custom-header-user .header-trigger{cursor:pointer!important;}
 }
+/* The roulette close control is positioned by script against the wheel bounds. */
+#lr-overlay{position:fixed!important;}
+#lr-overlay .lr-overlay-close{position:absolute!important;top:0!important;left:0!important;right:auto!important;z-index:2147483647!important;}
 </style>
+<script id="xw-v114-targeted-desktop-repair-script">
+(function(){
+  'use strict';
+  // Desktop header opens the same My Account panel used by the mobile account tab.
+  // The QR button retains its own click handler and is deliberately excluded.
+  document.addEventListener('click',function(ev){
+    var trigger=ev.target&&ev.target.closest?ev.target.closest('#custom-header-user .header-trigger'):null;
+    if(!trigger|| (ev.target.closest&&ev.target.closest('#xw-qr-login-trigger')))return;
+    if(window.matchMedia&&window.matchMedia('(min-width: 851px)').matches){
+      ev.preventDefault();
+      ev.stopPropagation();
+      if(typeof window.openMyAccount==='function')window.openMyAccount();
+    }
+  },true);
+
+  // Anchor the roulette close button to the visible wheel, not the viewport corner.
+  var overlay=document.getElementById('lr-overlay');
+  var closeButton=document.getElementById('lr-overlay-close');
+  var wheel=document.getElementById('lr-wheelContainer');
+  function placeRouletteClose(){
+    if(!overlay||!closeButton||!wheel)return;
+    if(!overlay.classList.contains('show'))return;
+    var overlayRect=overlay.getBoundingClientRect();
+    var wheelRect=wheel.getBoundingClientRect();
+    if(!wheelRect.width||!wheelRect.height)return;
+    var buttonWidth=closeButton.offsetWidth||42;
+    var buttonHeight=closeButton.offsetHeight||42;
+    var left=wheelRect.right-overlayRect.left-buttonWidth-8;
+    var top=wheelRect.top-overlayRect.top+8;
+    left=Math.max(8,Math.min(left,overlayRect.width-buttonWidth-8));
+    top=Math.max(8,Math.min(top,overlayRect.height-buttonHeight-8));
+    closeButton.style.position='absolute';
+    closeButton.style.left=Math.round(left)+'px';
+    closeButton.style.right='auto';
+    closeButton.style.top=Math.round(top)+'px';
+  }
+  if(overlay&&closeButton&&wheel){
+    var observer=new MutationObserver(function(records){
+      for(var i=0;i<records.length;i++)if(records[i].attributeName==='class'){requestAnimationFrame(placeRouletteClose);break;}
+    });
+    observer.observe(overlay,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('resize',function(){requestAnimationFrame(placeRouletteClose);},{passive:true});
+    window.addEventListener('orientationchange',function(){setTimeout(placeRouletteClose,120);},{passive:true});
+    if(window.ResizeObserver){var resizeObserver=new ResizeObserver(function(){requestAnimationFrame(placeRouletteClose);});resizeObserver.observe(wheel);}
+    setTimeout(placeRouletteClose,0);
+  }
+
+  // Make the existing forgotten-passcode panel action reliable on the app lock screen.
+  // This restores the existing balance-verification flow; it does not bypass it.
+  window.showForgetPanel=function(){
+    var panel=document.getElementById('forget-pass-view');
+    var input=document.getElementById('reset-balance-input');
+    var error=document.getElementById('reset-error-hint');
+    if(!panel)return false;
+    if(error)error.style.display='none';
+    if(input)input.value='';
+    panel.style.display='flex';
+    panel.style.visibility='visible';
+    panel.setAttribute('aria-hidden','false');
+    panel.style.zIndex='2147483000';
+    if(input)setTimeout(function(){try{input.focus();}catch(e){}},50);
+    return true;
+  };
+  window.hideForgetPanel=function(){
+    var panel=document.getElementById('forget-pass-view');
+    var error=document.getElementById('reset-error-hint');
+    if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}
+    if(error)error.style.display='none';
+  };
+  document.addEventListener('click',function(ev){
+    var button=ev.target&&ev.target.closest?ev.target.closest('.forget-btn-trigger'):null;
+    if(!button)return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    window.showForgetPanel();
+  },true);
+})();
+</script>
+
 </body>
 </html>
 
@@ -12158,103 +12194,3 @@ html,body{background:#080f20!important}
 /* Remove the empty-state card only inside My Account → Rewards referral area. */
 #referral-rewards-panel #subordinate-list>.no-activity-zone,#referral-rewards-panel #commission-subordinate-list>.no-activity-zone{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 </style>
-
-<!-- X-WALLET: narrowly scoped desktop layout + forgot-password interaction repair -->
-<style id="xw-v114-desktop-modal-and-forgot-password-repair">
-@media(min-width:851px){
-  /* Keep the desktop Settings navigation control fully contained and centered. */
-  #settings-panel .menu-item > .settings-nav-arrow{
-    width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;
-    flex:0 0 34px!important;display:inline-flex!important;align-items:center!important;
-    justify-content:center!important;box-sizing:border-box!important;overflow:hidden!important;
-    margin:0 0 0 12px!important;padding:0!important;line-height:0!important;
-  }
-  #settings-panel .menu-item > .settings-nav-arrow svg{
-    display:block!important;width:22px!important;height:22px!important;max-width:22px!important;
-    max-height:22px!important;overflow:hidden!important;flex:0 0 22px!important;
-  }
-}
-/* The forgot-password panel must paint above the passcode screen (same top layer,
-   later in DOM order) and accept pointer/touch input. */
-#forget-pass-view{
-  position:fixed!important;inset:0!important;z-index:2147483647!important;
-  pointer-events:auto!important;visibility:visible;
-}
-#forget-pass-view .edit-content-container{pointer-events:auto!important}
-@media(min-width:851px){
-  /* Desktop Daily Check-in is a centered modal; mobile layout is untouched. */
-  #daily-checkin-panel{
-    position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
-    min-height:100dvh!important;max-height:100dvh!important;box-sizing:border-box!important;
-    display:flex!important;flex-direction:column!important;align-items:center!important;
-    justify-content:center!important;gap:0!important;padding:24px!important;overflow-y:auto!important;
-    background:rgba(2,8,20,.88)!important;z-index:2147483000!important;
-    -webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important;
-  }
-  #daily-checkin-panel .checkin-nav{
-    width:min(92vw,480px)!important;max-width:480px!important;min-height:58px!important;
-    flex:0 0 auto!important;box-sizing:border-box!important;margin:0!important;
-    padding:12px 18px!important;border:1px solid rgba(56,155,255,.55)!important;
-    border-bottom:0!important;border-radius:18px 18px 0 0!important;
-    background:linear-gradient(145deg,#142944,#0c1b31)!important;
-  }
-  #daily-checkin-panel .checkin-nav .nav-title{font-size:17px!important;font-weight:750!important}
-  #daily-checkin-panel .checkin-body{
-    display:block!important;flex:0 1 auto!important;width:min(92vw,480px)!important;
-    max-width:480px!important;max-height:calc(100dvh - 110px)!important;min-height:0!important;
-    height:auto!important;box-sizing:border-box!important;margin:0!important;padding:18px 20px 22px!important;
-    overflow-y:auto!important;overscroll-behavior:contain!important;
-    border:1px solid rgba(56,155,255,.55)!important;border-top:1px solid rgba(56,155,255,.22)!important;
-    border-radius:0 0 18px 18px!important;
-    background:linear-gradient(160deg,#142944 0%,#0c192d 100%)!important;
-    box-shadow:0 22px 65px rgba(0,0,0,.52),0 0 28px rgba(25,130,255,.12)!important;
-  }
-  #daily-checkin-panel .checkin-days-row{gap:7px!important}
-  #daily-checkin-panel .checkin-day-box{min-width:0!important;padding:13px 3px!important}
-  #daily-checkin-panel .checkin-history-container{max-height:34dvh!important;overflow-y:auto!important}
-  /* Anchor the close control to the wheel area, not the viewport's top-right. */
-  #lr-overlay{position:fixed!important;isolation:isolate!important}
-  #lr-overlay > .lr-overlay-close{
-    position:absolute!important;top:clamp(118px,calc(50vh - 330px),210px)!important;
-    left:calc(50% + 270px)!important;right:auto!important;transform:none!important;
-    z-index:2147483647!important;min-width:46px!important;min-height:44px!important;
-    display:flex!important;align-items:center!important;justify-content:center!important;
-    box-sizing:border-box!important;
-  }
-}
-</style>
-<script id="xw-v114-forgot-password-click-repair">
-(function(){
-  'use strict';
-  function bindForgotPassword(){
-    var trigger=document.querySelector('#lock-screen-ui .forget-btn-trigger');
-    var panel=document.getElementById('forget-pass-view');
-    if(!trigger||!panel)return;
-    if(!trigger.__xwForgotPasswordBound){
-      trigger.__xwForgotPasswordBound=true;
-      trigger.addEventListener('click',function(event){
-        event.preventDefault();event.stopPropagation();
-        window.showForgetPanel();
-      },true);
-    }
-    window.showForgetPanel=function(){
-      panel.style.setProperty('display','flex','important');
-      panel.style.setProperty('z-index','2147483647','important');
-      panel.style.setProperty('pointer-events','auto','important');
-      panel.setAttribute('aria-hidden','false');
-      var field=document.getElementById('reset-balance-input');
-      if(field){field.value='';field.focus({preventScroll:true});}
-      var hint=document.getElementById('reset-error-hint');
-      if(hint)hint.style.display='none';
-    };
-    window.hideForgetPanel=function(){
-      panel.style.setProperty('display','none','important');
-      panel.setAttribute('aria-hidden','true');
-      var hint=document.getElementById('reset-error-hint');
-      if(hint)hint.style.display='none';
-    };
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindForgotPassword,{once:true});
-  else bindForgotPassword();
-})();
-</script>
