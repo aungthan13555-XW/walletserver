@@ -11456,6 +11456,14 @@ html,body{background:#080f20!important}
   <div class="xw-auth-actions"><button type="button" onclick="xwCloseAuthModal('xw-recovery-backup-modal')">Cancel</button><button type="button" class="primary xw-recovery-primary" id="xw-recovery-save">Secure Backup</button></div>
  </div>
 </div>
+<div class="xw-auth-overlay" id="xw-recovery-rebackup-confirm" aria-hidden="true">
+ <div class="xw-auth-card xw-recovery-confirm-card" role="dialog" aria-modal="true" aria-labelledby="xw-recovery-confirm-title">
+  <div class="xw-recovery-confirm-mark" aria-hidden="true">✦</div>
+  <h2 id="xw-recovery-confirm-title">Replace Recovery Phrase?</h2>
+  <p id="xw-recovery-confirm-message">Your current recovery phrase remains active until the new Secure Backup succeeds. Keep the current phrase safe until then.</p>
+  <div class="xw-auth-actions"><button type="button" id="xw-recovery-confirm-cancel">Cancel</button><button type="button" class="primary" id="xw-recovery-confirm-accept">Continue</button></div>
+ </div>
+</div>
 <div class="xw-auth-overlay" id="xw-recovery-restore-modal" aria-hidden="true">
  <div class="xw-auth-card" style="max-width:520px;width:calc(100% - 28px)">
   <h2>Restore X-WALLET Account</h2>
@@ -11485,6 +11493,79 @@ html,body{background:#080f20!important}
 #xw-my-account-panel .xw-recovery-row-state{display:inline-flex;margin:6px 0 0 5px;padding:3px 8px;border-radius:999px;background:rgba(20,153,111,.14);border:1px solid rgba(67,220,169,.35);color:#72e6bd;font-size:10px;font-weight:750;white-space:nowrap}
 @media(max-width:420px){#xw-recovery-backup-modal .xw-recovery-actions-row{grid-template-columns:1fr}}
 </style>
+<style id="xw-requested-wallet-ui-fixes">
+/* Recovery confirmation uses the same X-WALLET navy/blue visual language as the app. */
+#xw-recovery-rebackup-confirm{background:rgba(1,8,22,.82)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;padding:20px!important}
+#xw-recovery-rebackup-confirm .xw-recovery-confirm-card{max-width:430px!important;width:100%!important;padding:26px 22px 20px!important;border-radius:22px!important;background:radial-gradient(ellipse at 50% 0%,rgba(25,126,255,.22),transparent 55%),linear-gradient(155deg,#17365d 0%,#102747 48%,#08172d 100%)!important;border:1px solid rgba(73,166,255,.62)!important;box-shadow:0 24px 70px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.08)!important;color:#edf6ff!important}
+#xw-recovery-rebackup-confirm .xw-recovery-confirm-mark{width:42px;height:42px;display:grid;place-items:center;margin:0 0 13px;border-radius:13px;background:linear-gradient(145deg,#167eea,#08b6d5);color:#fff;font-size:22px;box-shadow:0 8px 22px rgba(0,130,255,.28)}
+#xw-recovery-rebackup-confirm h2{color:#f4f9ff!important;font-size:20px!important;margin:0 0 10px!important}
+#xw-recovery-rebackup-confirm p{color:#c0d4f2!important;font-size:14px!important;line-height:1.6!important;margin:0!important}
+#xw-recovery-rebackup-confirm .xw-auth-actions{gap:11px!important;margin-top:22px!important}
+#xw-recovery-rebackup-confirm .xw-auth-actions button{min-height:47px!important;border-radius:12px!important;background:linear-gradient(145deg,#17385f,#102746)!important;border:1px solid rgba(113,164,220,.38)!important;color:#e6f1ff!important;font-weight:750!important}
+#xw-recovery-rebackup-confirm .xw-auth-actions button.primary{background:linear-gradient(105deg,#087ee8,#08b8d6)!important;border:1px solid rgba(91,211,255,.48)!important;color:#fff!important;box-shadow:0 7px 18px rgba(0,125,235,.25)!important}
+/* The legacy check-in panel is content only: it must never appear as a standalone overlay. */
+#daily-checkin-panel:not([data-xw-ma-inline="checkin"]){display:none!important;visibility:hidden!important;pointer-events:none!important}
+#xw-my-account-panel .xw-ma-inline-slot #daily-checkin-panel[data-xw-ma-inline="checkin"]{display:block!important;visibility:visible!important;pointer-events:auto!important}
+/* Rewards cards inside My Account match the navy/blue Invite panel, not gray legacy cards. */
+#xw-my-account-panel .xw-ma-inline-slot .referral-main-box,
+#xw-my-account-panel .xw-ma-inline-slot .unclaimed-card,
+#xw-my-account-panel .xw-ma-inline-slot .activity-icon-container,
+#xw-my-account-panel .xw-ma-inline-slot .no-activity-zone,
+#xw-my-account-panel .xw-ma-inline-slot .empty-network-area,
+#xw-my-account-panel .xw-ma-inline-slot .copy-field-wrapper,
+#xw-my-account-panel .xw-ma-inline-slot .claimable-core-area,
+#xw-my-account-panel .xw-ma-inline-slot .rule-card-box{
+ background:linear-gradient(145deg,#172e4c 0%,#10213a 58%,#0b192e 100%)!important;
+ border:1px solid rgba(59,130,246,.34)!important;color:#edf6ff!important;
+}
+#xw-my-account-panel .xw-ma-inline-slot .unclaimed-lbl,
+#xw-my-account-panel .xw-ma-inline-slot .sub-network-lbl,
+#xw-my-account-panel .xw-ma-inline-slot .no-activity-desc,
+#xw-my-account-panel .xw-ma-inline-slot .field-lbl-sm{color:#a9c0e5!important}
+#xw-my-account-panel .xw-ma-inline-slot .folder-icon-svg{fill:#77baff!important}
+/* Existing startup artwork remains unchanged; gently float it as one composed image. */
+#splash-screen>div:first-child>img{animation:xwStartupArtworkFloat 6.8s ease-in-out infinite;will-change:transform}
+#splash-screen>div:first-child::before,#splash-screen>div:first-child::after{content:"";position:absolute;z-index:2;pointer-events:none;width:7px;height:7px;border-radius:50%;background:#36baff;box-shadow:0 0 14px rgba(54,186,255,.8);opacity:.72;animation:xwStartupDotFloat 5.6s ease-in-out infinite}
+#splash-screen>div:first-child::before{left:12%;top:42%}
+#splash-screen>div:first-child::after{right:11%;top:58%;width:5px;height:5px;animation-delay:-2.4s}
+@keyframes xwStartupArtworkFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes xwStartupDotFloat{0%,100%{transform:translate3d(0,0,0);opacity:.35}50%{transform:translate3d(0,-13px,0);opacity:.9}}
+@media(prefers-reduced-motion:reduce){#splash-screen>div:first-child>img,#splash-screen>div:first-child::before,#splash-screen>div:first-child::after{animation:none!important}}
+</style>
+<script id="xw-recovery-confirm-and-checkin-route-fix">
+(function(){
+ 'use strict';
+ var dialog=document.getElementById('xw-recovery-rebackup-confirm');
+ var pending=null;
+ window.xwShowRecoveryRebackupConfirm=function(message){
+  if(!dialog)return Promise.resolve(window.confirm(message));
+  var msg=document.getElementById('xw-recovery-confirm-message');if(msg)msg.textContent=message||'Continue with this recovery phrase change?';
+  dialog.style.display='flex';dialog.setAttribute('aria-hidden','false');
+  return new Promise(function(resolve){pending=resolve;});
+ };
+ function settle(value){if(!pending)return;var done=pending;pending=null;dialog.style.display='none';dialog.setAttribute('aria-hidden','true');done(!!value);}
+ var cancel=document.getElementById('xw-recovery-confirm-cancel'),accept=document.getElementById('xw-recovery-confirm-accept');
+ if(cancel)cancel.addEventListener('click',function(){settle(false)});
+ if(accept)accept.addEventListener('click',function(){settle(true)});
+ if(dialog)dialog.addEventListener('click',function(e){if(e.target===dialog)settle(false)});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&dialog&&dialog.style.display==='flex')settle(false)});
+ // Preserve the original check-in renderer, but route every external opener into My Account.
+ var renderCheckin=window.openDailyCheckin;
+ window.openDailyCheckin=async function(){
+  var panel=document.getElementById('daily-checkin-panel');
+  if(panel&&panel.getAttribute('data-xw-ma-inline')==='checkin'){
+   if(typeof renderCheckin==='function')return renderCheckin.apply(this,arguments);
+   return;
+  }
+  if(typeof window.xwOpenMyAccountInlinePage==='function'){
+   var ok=window.xwOpenMyAccountInlinePage('checkin');
+   if(ok)return ok;
+  }
+  if(typeof window.openMyAccount==='function')window.openMyAccount();
+  setTimeout(function(){if(typeof window.xwOpenMyAccountInlinePage==='function')window.xwOpenMyAccountInlinePage('checkin');},100);
+ };
+})();
+</script>
 <script id="xw-account-recovery-client">
 (function(){
  'use strict';
@@ -11513,7 +11594,7 @@ html,body{background:#080f20!important}
  window.xwRefreshRecoveryBackupState=syncBackupState;
  window.xwOpenRecoveryBackup=function(){if(!getUid()){alert('Please log in to your X-WALLET account first.');return;}var saved=syncBackupState();if(!phrase)renderPhrase('');el('xw-recovery-backup-password').value='';setStatus('xw-recovery-backup-status',saved?'Your encrypted recovery copy is saved on this device. Enter your login password and select “View Saved Phrase” to reveal it.':'No encrypted recovery phrase is stored on this device. If you already backed up a phrase previously, keep using that phrase. Select “Re-backup” only if you intentionally want to replace it.',!!saved);show('xw-recovery-backup-modal');};
  window.xwOpenRecoveryRestore=function(){el('xw-recovery-restore-phrase').value='';setStatus('xw-recovery-restore-status','',false);show('xw-recovery-restore-modal');};
- el('xw-recovery-rebackup').addEventListener('click',function(){var saved=readLocalBackup(getUid());if(!window.confirm(saved||phrase?'Create a new recovery phrase? Your current server recovery phrase will remain active until you complete Secure Backup. Keep the current phrase safe until the new backup succeeds.':'Create your first recovery phrase now?'))return;try{phrase=randomWords();phraseWasGeneratedByUser=true;renderPhrase(phrase);setStatus('xw-recovery-backup-status','New recovery phrase created. Write it down, then enter your login password and select Secure Backup.',true);el('xw-recovery-save').style.display='';}catch(e){setStatus('xw-recovery-backup-status',e.message||'Secure phrase generation failed.',false);}});
+ el('xw-recovery-rebackup').addEventListener('click',async function(){var saved=readLocalBackup(getUid());if(!(await window.xwShowRecoveryRebackupConfirm(saved||phrase?'Create a new recovery phrase? Your current server recovery phrase will remain active until you complete Secure Backup. Keep the current phrase safe until the new backup succeeds.':'Create your first recovery phrase now?')))return;try{phrase=randomWords();phraseWasGeneratedByUser=true;renderPhrase(phrase);setStatus('xw-recovery-backup-status','New recovery phrase created. Write it down, then enter your login password and select Secure Backup.',true);el('xw-recovery-save').style.display='';}catch(e){setStatus('xw-recovery-backup-status',e.message||'Secure phrase generation failed.',false);}});
  el('xw-recovery-reveal').addEventListener('click',async function(){var uid=getUid(),saved=readLocalBackup(uid),password=el('xw-recovery-backup-password').value||'',button=el('xw-recovery-reveal');if(!saved){setStatus('xw-recovery-backup-status','No encrypted phrase copy is available on this device. If you already have your original phrase, keep it. Use Re-backup only if you intend to replace it.',false);return;}if(password.length<6){setStatus('xw-recovery-backup-status','Enter your X-WALLET login password to unlock the encrypted recovery phrase.',false);return;}button.disabled=true;button.textContent='Unlocking…';try{phrase=await decryptPhraseLocally(saved,password);phraseWasGeneratedByUser=false;renderPhrase(phrase);setStatus('xw-recovery-backup-status','Saved recovery phrase unlocked. Keep it offline and never share it.',true);}catch(e){setStatus('xw-recovery-backup-status','Unable to unlock the saved phrase. Check your login password.',false);}finally{button.disabled=false;button.textContent='View Saved Phrase';}});
  el('xw-recovery-copy').addEventListener('click',async function(){try{if(!phrase)throw new Error('First select View Saved Phrase or Re-backup to display your recovery words.');if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(phrase);}else{var area=document.createElement('textarea');area.value=phrase;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();var ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('Clipboard unavailable');}setStatus('xw-recovery-backup-status','Recovery phrase copied. Store it offline and do not share it.',true);}catch(e){setStatus('xw-recovery-backup-status',e.message==='Clipboard unavailable'?'Unable to copy automatically. Please write the 12 words down carefully.':e.message,false);}});
  el('xw-recovery-save').addEventListener('click',async function(){var uid=getUid(),password=el('xw-recovery-backup-password').value||'',button=el('xw-recovery-save');if(!uid){setStatus('xw-recovery-backup-status','Please log in again before backing up.',false);return;}if(password.length<6){setStatus('xw-recovery-backup-status','Enter your current X-WALLET login password to authorize the backup.',false);return;}if(!phrase||!phraseWasGeneratedByUser){setStatus('xw-recovery-backup-status','To replace or create a recovery phrase, select Re-backup first. Viewing an existing phrase does not require another backup.',false);return;}button.disabled=true;button.textContent='Backing up…';try{var localRecord=await encryptPhraseLocally(phrase,password);var hash=await phraseHash(phrase);var result=await post('/api/recovery/snapshot/backup',{userId:uid,phraseHash:hash,password:password});try{localStorage.setItem(storageKey(uid),JSON.stringify(localRecord));}catch(storageError){console.warn('[XW Recovery] Encrypted local copy could not be saved',storageError);}phraseWasGeneratedByUser=false;syncBackupState();setStatus('xw-recovery-backup-status','Backup saved successfully. Keep your 12 words offline. Snapshot version '+String(result.snapshotVersion||'1')+'.',true);el('xw-recovery-backup-password').value='';}catch(e){setStatus('xw-recovery-backup-status',e.message||'Recovery backup failed.',false);}finally{button.disabled=false;button.textContent='Secure Backup';}});
