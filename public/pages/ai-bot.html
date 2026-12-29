@@ -399,6 +399,17 @@ body{position:relative!important;margin:0!important;padding:0!important}
 #ai-bot-chat .chat-input-row{display:flex!important;width:100%!important;min-width:0!important;align-items:center!important}
 #ai-bot-chat .chat-input-row input{display:block!important;min-width:0!important;width:0!important;flex:1 1 0!important;height:48px!important;box-sizing:border-box!important}
 #ai-bot-chat .chat-send-btn{flex:0 0 54px!important;height:48px!important}
+
+/* Keep the first twelve quick prompts compact in two columns without changing the chat frame. */
+.chat-question-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;padding:10px 12px!important;margin:0!important;list-style:none!important}
+.chat-question-list li{min-width:0!important;margin:0!important}
+.chat-question-list li:nth-child(n+13){grid-column:1/-1!important}
+.chat-question-btn{width:100%!important;min-width:0!important;min-height:48px!important;display:flex!important;align-items:center!important;gap:8px!important;text-align:left!important;white-space:normal!important;line-height:1.25!important;padding:8px!important}
+.chat-question-btn .q-icon{flex:0 0 34px!important;width:34px!important;height:34px!important}
+#ai-bot-chat .chat-body{padding:0!important;min-height:0!important}
+#ai-bot-chat .chat-footer{margin:0!important;padding:8px 12px!important;box-sizing:border-box!important;border-top:1px solid rgba(90,145,195,.45)!important}
+#ai-bot-chat .chat-input-row{margin:0!important;padding:0!important}
+@media(max-width:420px){.chat-question-list{gap:6px!important;padding:8px!important}.chat-question-btn{font-size:11px!important;padding:7px!important}.chat-question-btn .q-icon{flex-basis:28px!important;width:28px!important;height:28px!important}}
 </style>
 </head><body><button aria-label="Open AI Chat" class="idle" id="ai-bot-trigger" title="AI Assistant">
 <svg viewbox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
@@ -521,20 +532,47 @@ body{position:relative!important;margin:0!important;padding:0!important}
 
   const msgDiv = document.getElementById('chat-messages');
   const chatBody = document.querySelector('.chat-body');
+  const chatUid = String(localStorage.getItem('wallet_uid') || localStorage.getItem('nexbit_uid') || localStorage.getItem('userid') || '').trim();
+  const chatStorageKey = 'xw_ai_chat_history:' + (chatUid || 'guest');
+  let chatMessages = [];
+  let restoringHistory = false;
+  let historySaveTimer = null;
+  function persistChatHistory() {
+    if (restoringHistory) return;
+    try { localStorage.setItem(chatStorageKey, JSON.stringify(chatMessages.slice(-500))); } catch(e) {}
+    if (!chatUid) return;
+    clearTimeout(historySaveTimer);
+    historySaveTimer = setTimeout(function(){
+      fetch('/api/ai/history/' + encodeURIComponent(chatUid), {
+        method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json'},
+        body:JSON.stringify({messages:chatMessages.slice(-500)})
+      }).catch(function(err){console.warn('[XW AI] history sync unavailable; local history retained',err)});
+    },180);
+  }
+  async function restoreChatHistory() {
+    let local=[];
+    try { const raw=JSON.parse(localStorage.getItem(chatStorageKey)||'[]'); if(Array.isArray(raw))local=raw; } catch(e) {}
+    let rows=local;
+    if(chatUid){
+      try { const r=await fetch('/api/ai/history/'+encodeURIComponent(chatUid),{cache:'no-store',credentials:'same-origin'});const d=await r.json();if(r.ok&&d.ok&&Array.isArray(d.messages)&&d.messages.length)rows=d.messages; } catch(e) {}
+    }
+    if(!Array.isArray(rows)||!rows.length)return;
+    restoringHistory=true;msgDiv.replaceChildren();chatMessages=[];
+    rows.slice(-500).forEach(function(row){if(!row||!['user','bot'].includes(row.type)||typeof row.text!=='string')return;chatMessages.push({type:row.type,text:row.text,at:Number(row.at)||Date.now()});addMessage(row.text,row.type,false)});
+    restoringHistory=false;scrollToBottom();
+  }
 
   function scrollToBottom() {
     chatBody.scrollTop = chatBody.scrollHeight;
   }
 
-  function addMessage(text, type) {
+  function addMessage(text, type, shouldPersist=true) {
+    const cleanText=String(text==null?'':text);
     const bubble = document.createElement('div');
     bubble.className = type === 'user' ? 'chat-msg-user' : 'chat-msg';
-    if (type === 'bot' && /https?:\/\/\S+/.test(text)) {
-      bubble.innerHTML = text.replace(/(https?:\/\/\S+)/g, '<a href="$1" target="_blank">$1</a>');
-    } else {
-      bubble.textContent = text;
-    }
+    bubble.textContent = cleanText;
     msgDiv.appendChild(bubble);
+    if(shouldPersist){chatMessages.push({type:type==='user'?'user':'bot',text:cleanText,at:Date.now()});persistChatHistory();}
     scrollToBottom();
   }
 
@@ -543,6 +581,7 @@ body{position:relative!important;margin:0!important;padding:0!important}
     bubble.className = 'chat-msg';
     bubble.innerHTML = text + ': <a href="' + link + '" target="_blank">' + link + '</a>';
     msgDiv.appendChild(bubble);
+    chatMessages.push({type:'bot',text:text+': '+link,at:Date.now()});persistChatHistory();
     scrollToBottom();
   }
 
@@ -632,6 +671,7 @@ body{position:relative!important;margin:0!important;padding:0!important}
   }
 
   chat.classList.add('open');
+  restoreChatHistory();
   trigger.addEventListener('click', toggleChat);
   closeBtn.addEventListener('click', closeChat);
 
