@@ -2538,12 +2538,6 @@ async function saveOrder(type, data) {
     'second',
     'priceRangePercent',
     'originalAmount',
-    'profit',
-    'estimatedProfit',
-    'durationSeconds',
-    'displayAmount',
-    'notice',
-    'Notice',
     'platform_id'
   ];
 
@@ -2679,12 +2673,8 @@ async function handleBuySellRequest(req, res){
       wallet,
       ip,
       second,
-      durationSeconds,
       priceRangePercent,
-      originalAmount,
-      displayAmount,
-      profit,
-      estimatedProfit
+      originalAmount
     } = req.body;
 
     const uid = userId || user;
@@ -2748,13 +2738,9 @@ const id = await saveOrder('buysell', {
   deducted: (sideLower === 'buy'),
   wallet: wallet || null,
   ip: ip || null,
-  second: second ?? durationSeconds ?? null,
-  durationSeconds: durationSeconds ?? second ?? null,
+  second: second ?? null,
   priceRangePercent: priceRangePercent ?? null,
   originalAmount: originalAmount ?? null,
-  displayAmount: displayAmount ?? null,
-  profit: profit ?? estimatedProfit ?? null,
-  estimatedProfit: estimatedProfit ?? profit ?? null,
   processed: false
 });
 
