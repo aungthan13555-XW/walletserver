@@ -2926,6 +2926,24 @@ app.post('/api/order/withdraw', async (req, res) => {
       ? safeNumber(snap.val().balance, 0)
       : 0;
 
+    // Verify the actual selected-coin holdings before accepting a withdrawal.
+    // Keep the existing USDT-equivalent balance deduction flow unchanged.
+    const selectedCoin = String(payload.coin || 'USDT').trim().toUpperCase();
+    if (selectedCoin !== 'USDT') {
+      const holdings = await calcPortfolio(userId);
+      const availableCoin = safeNumber(holdings[selectedCoin], 0);
+      if (availableCoin + 1e-12 < amountCoin) {
+        return res.status(400).json({
+          ok: false,
+          code: 'INSUFFICIENT_COIN_BALANCE',
+          error: 'Insufficient coin balance',
+          coin: selectedCoin,
+          available: availableCoin,
+          required: amountCoin
+        });
+      }
+    }
+
     // ✅ 用 USDT 校验余额
     if (curBal < estimateUSDT) {
       return res.status(400).json({ ok:false, error:'余额不足' });

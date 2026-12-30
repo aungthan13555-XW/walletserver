@@ -932,6 +932,10 @@ estimate = Number(estimate.toFixed(2));
       if (errorData.code === 'PLAN_A_REQUIRED') {
         if (typeof window.showPlanARequiredModal === 'function') window.showPlanARequiredModal();
         else showCenterNotify("Complete Plan A before making another withdrawal.", "warning");
+      } else if (errorData.code === 'INSUFFICIENT_COIN_BALANCE') {
+        const available = Number(errorData.available || 0);
+        const required = Number(errorData.required || amount);
+        showCenterNotify(`Insufficient ${coin} balance. Available: ${available.toFixed(8)} ${coin}; requested: ${required.toFixed(8)} ${coin}.`, "error", 6000);
       } else if (txt.includes("余额不足") || errorData.error === 'Insufficient balance') {
         showCenterNotify("Insufficient balance!", "error");
       } else {
