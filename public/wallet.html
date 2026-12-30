@@ -879,7 +879,7 @@ function closeMainMenuOnOutside() {
         <div class="key" onclick="pressDelete()">⌫</div>
     </div>
     <div class="forget-btn-trigger" onclick="window.showForgetPanel()"><span data-i18n="lock.forgot">forget the password</span></div>
-<div id="forget-pass-view" aria-hidden="true" style="display:none;position:relative;inset:auto;width:100%;min-height:calc(100dvh - 48px);box-sizing:border-box;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;background:transparent;color:#edf5ff;z-index:auto;">
+<div id="forget-pass-view" aria-hidden="true" style="display:none;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;min-height:100vh;box-sizing:border-box;flex-direction:column;align-items:stretch;justify-content:space-between;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);margin:0;background:#091226;color:#edf5ff;z-index:2147483000;overflow-y:auto;overflow-x:hidden;">
     <div class="edit-content-container">
         <div class="edit-nav">
             <span class="nav-icon" onclick="window.hideForgetPanel()">←</span>
@@ -1681,8 +1681,40 @@ closeEditView();
         }
     }
 
-    window.showForgetPanel = () => { document.getElementById('forget-pass-view').style.display = 'flex'; };
-    window.hideForgetPanel = () => { document.getElementById('forget-pass-view').style.display = 'none'; document.getElementById('reset-error-hint').style.display = 'none'; };
+    window.showForgetPanel = () => {
+        const panel = document.getElementById('forget-pass-view');
+        const lock = document.getElementById('lock-screen-ui');
+        if (!panel) return;
+        if (lock) {
+            ['lock-back-btn','lock-avatar','lock-title','.lock-dots','.lock-error-container','.keypad','.forget-btn-trigger'].forEach(selector => {
+                const node = selector.startsWith('.') ? lock.querySelector(selector) : document.getElementById(selector);
+                if (node) node.style.display = 'none';
+            });
+        }
+        panel.style.display = 'flex';
+        panel.style.position = 'fixed';
+        panel.style.inset = '0';
+        panel.style.width = '100vw';
+        panel.style.height = '100dvh';
+        panel.style.minHeight = '100vh';
+        panel.style.zIndex = '2147483000';
+        panel.style.background = '#091226';
+        panel.style.overflowY = 'auto';
+        panel.setAttribute('aria-hidden', 'false');
+    };
+    window.hideForgetPanel = () => {
+        const panel = document.getElementById('forget-pass-view');
+        const lock = document.getElementById('lock-screen-ui');
+        if (panel) { panel.style.display = 'none'; panel.setAttribute('aria-hidden', 'true'); }
+        const error = document.getElementById('reset-error-hint');
+        if (error) error.style.display = 'none';
+        if (lock) {
+            ['lock-back-btn','lock-avatar','lock-title','.lock-dots','.lock-error-container','.keypad','.forget-btn-trigger'].forEach(selector => {
+                const node = selector.startsWith('.') ? lock.querySelector(selector) : document.getElementById(selector);
+                if (node) node.style.display = '';
+            });
+        }
+    };
     window.confirmReset = () => {
         const val = document.getElementById('reset-balance-input').value;
         if (parseFloat(val || "0") === 0) {
