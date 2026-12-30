@@ -488,12 +488,9 @@ function checkAndResetPlansIfCompleted(){
 
   if(!allCompleted) return;
 
-  // 🔥 只在“6 个全部完成”时才执行
-  localStorage.removeItem("plan_history");
-
-  console.log("🎉 ALL 6 PLANS COMPLETED → RESET");
-
-  renderPlans();
+  // Keep completed order history permanently; quota counts must not reset
+  // merely because all plan purchase limits have been reached.
+  console.log("All Plan purchase limits reached; preserving order history.");
 }
 
 </script>
@@ -842,7 +839,7 @@ const amt = Number(inputAmount.value || 0);
 
   // 保存订单记录到本地
   const planHistory = JSON.parse(localStorage.getItem("plan_history") || "[]");
-  const now = new Date().toLocaleString();
+  const now = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true, timeZoneName: "short" }).format(new Date());
   const startTime = Date.now();
   const endTime = startTime + selectedPlan.days * 24 * 60 * 60 * 1000;
 
@@ -910,73 +907,42 @@ checkAndResetPlansIfCompleted();
   renderPlans(); // 🔥 这一句是关键
 
 }
-function updatePlanSummary(){
+async function updatePlanSummary(){
   const now = Date.now();
-
-  // 今天 00:00（保留，不影响其他功能）
-  const todayStart = new Date();
-  todayStart.setHours(0,0,0,0);
-  const todayStartTime = todayStart.getTime();
-
-  // ✅ 只取正在执行中的 PLAN
-  const orders = JSON.parse(
-    localStorage.getItem("plan_history") || "[]"
-  ).filter(o =>
-    o.status === "success" &&
-    o.startTime &&
-    o.endTime &&
-    now < o.endTime
-  );
-
-  // ✅ Hosting Amount（执行中本金）
-  const hostingAmount = orders.reduce(
-    (sum, o) => sum + Number(o.amount || 0),
-    0
-  );
-
-  // ✅ Commissioned Orders（执行中数量）
-  const orderCount = orders.length;
-
-  // =================================================
-  // ✅ Today’s earnings（按 PLAN 的 daily rate）
-  // 公式：amount × daily rate
-  // =================================================
-  const todayEarnings = orders.reduce((sum, o) => {
-    const minRate = o.rateMin / 100;
-    return sum + o.amount * minRate;
-  }, 0);
-
-  // ✅ Accumulated income = 本金 + 今日收益
-  const accumulatedIncome =
-    hostingAmount + todayEarnings;
-
-  // ================= UI 更新 =================
-  document.getElementById("sumHosting").innerText =
-    hostingAmount.toFixed(2);
-
-  document.getElementById("sumOrders").innerText =
-    orderCount;
-
-  document.getElementById("sumToday").innerText =
-    todayEarnings.toFixed(4);
-
-  document.getElementById("sumTotal").innerText =
-    accumulatedIncome.toFixed(2);
-
-  // =================================================
-  // ✅【新增功能】保存进行中 Summary 快照（就在 UI 更新后）
-  // =================================================
-  localStorage.setItem(
-    "plan_running_snapshot",
-    JSON.stringify({
-      hosting: hostingAmount,
-      orders: orderCount,
-      earnings: todayEarnings,
-      total: accumulatedIncome,
-      ts: Date.now()
-    })
-  );
+  let allPlanOrders = [];
+  const uidForSummary = String(window.USERID || window.userId || localStorage.getItem("nexbit_uid") || localStorage.getItem("userid") || localStorage.getItem("userId") || "").trim();
+  if (uidForSummary) {
+    try {
+      const response = await fetch('/api/user/orders?userId=' + encodeURIComponent(uidForSummary), { cache: 'no-store' });
+      const payload = await response.json();
+      if (response.ok && payload && payload.ok && Array.isArray(payload.plan)) {
+        allPlanOrders = payload.plan.filter(o => o && String(o.debitStatus || 'completed') === 'completed' && !['failed','rejected','cancelled'].includes(String(o.status || '').toLowerCase()));
+      }
+    } catch (e) { console.warn('[Plan] server summary unavailable; using local history fallback', e); }
+  }
+  if (!allPlanOrders.length) {
+    try { allPlanOrders = JSON.parse(localStorage.getItem("plan_history") || "[]"); } catch (_) { allPlanOrders = []; }
+  }
+  const normalized = allPlanOrders.map(o => {
+    const start = Number(o.timestamp || o.startTime || o.createdAt || 0);
+    const days = Number(o.days || 0);
+    const end = Number(o.endTime || (start && days ? start + days * 86400000 : 0));
+    return { ...o, startTime: start, endTime: end, amount: Number(o.amount || o.principal || 0), rateMin: Number(o.rateMin || 0), status: String(o.status || 'success').toLowerCase() };
+  });
+  const active = normalized.filter(o => ['success','completed','complete','approved','settled','paid'].includes(o.status) && o.amount > 0 && o.endTime > now && o.startTime > 0);
+  const hostingAmount = active.reduce((sum,o)=>sum+o.amount,0);
+  const orderCount = active.length;
+  const todayStart = new Date(); todayStart.setHours(0,0,0,0);
+  const todayEarnings = active.reduce((sum,o)=>sum + o.amount * (o.rateMin / 100),0);
+  const accumulatedIncome = hostingAmount + todayEarnings;
+  const setText = (id,value) => { const el=document.getElementById(id); if(el) el.innerText=value; };
+  setText('sumHosting',hostingAmount.toFixed(2));
+  setText('sumOrders',orderCount);
+  setText('sumToday',todayEarnings.toFixed(4));
+  setText('sumTotal',accumulatedIncome.toFixed(2));
+  localStorage.setItem('plan_running_snapshot',JSON.stringify({hosting:hostingAmount,orders:orderCount,earnings:todayEarnings,total:accumulatedIncome,ts:now}));
 }
+
   // ✅ 新增：当输入框失去焦点时，如果金额低于最小值，自动恢复到最低限额并重新计算
 function checkMinAmount() {
   if(!selectedPlan) return;

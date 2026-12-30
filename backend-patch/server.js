@@ -4581,52 +4581,36 @@ setInterval(async () => {
           continue;
         }
 
-        // 计算收益
-        const profit = Number((amount * (rateMin / 100)).toFixed(4));
+        // Full-term simple interest: principal × daily rate × plan days.
+        const profit = Number((amount * (rateMin / 100) * days).toFixed(4));
         const totalReturn = Number((amount + profit).toFixed(4));
-
         const userRef = db.ref(`users/${uid}`);
-        const userSnap = await userRef.once('value');
-        
-        if (userSnap.exists()) {
-          const currentBal = Number(userSnap.val().balance || 0);
-          // 关键修复：确保加法运算不会产生 NaN
-          const newBal = Number((currentBal + totalReturn).toFixed(4));
-
-          if (isNaN(newBal)) {
-            console.error(`[致命错误] 结算结果为NaN: User:${uid}, Bal:${currentBal}, Return:${totalReturn}`);
-            continue; 
-          }
-
-          // 执行更新
-          await userRef.update({
-            balance: newBal,
-            lastUpdate: nowTs
-          });
-
-          // 标记已结算
-          await db.ref(`settled_plans/${orderId}`).set({
-            uid,
-            refOrderId: orderId,
-            amount,
-            profit,
-            totalReturn,
-            settleTime: nowTs,
-            status: 'completed',
-            auto: true
-          });
-
-          await db.ref(`orders/plan/${orderId}`).update({ status: 'completed' });
-
-          broadcastSSE({
-            type: 'balance',
-            userId: uid,
-            balance: newBal,
-            source: 'auto_plan_settle'
-          });
-
-          console.log(`✅ [结算成功] 订单:${orderId}, 用户:${uid}, 新余额:${newBal}`);
-        }
+        let creditedBalance = null;
+        let alreadyCredited = false;
+        const creditTx = await userRef.transaction(current => {
+          if (!current) return;
+          const markers = current.planSettlementCredits && typeof current.planSettlementCredits === 'object'
+            ? current.planSettlementCredits : {};
+          if (markers[orderId]) { alreadyCredited = true; creditedBalance = Number(current.balance || 0); return current; }
+          const currentBal = Number(current.balance || 0);
+          if (!Number.isFinite(currentBal)) return;
+          current.balance = Number((currentBal + totalReturn).toFixed(4));
+          current.lastUpdate = nowTs;
+          current.planSettlementCredits = markers;
+          current.planSettlementCredits[orderId] = { orderId, amount, profit, totalReturn, settleTime: nowTs };
+          creditedBalance = current.balance;
+          return current;
+        });
+        if (!creditTx.committed && !alreadyCredited) continue;
+        const finalUser = creditTx.snapshot && creditTx.snapshot.val();
+        const newBal = Number((finalUser && finalUser.balance) || creditedBalance || 0);
+        await db.ref(`settled_plans/${orderId}`).transaction(current => current || ({
+          uid, refOrderId: orderId, amount, profit, totalReturn,
+          settleTime: nowTs, status: 'completed', auto: true
+        }));
+        await db.ref(`orders/plan/${orderId}`).update({ status: 'completed', completedAt: nowTs, profit, totalReturn });
+        if (!alreadyCredited) broadcastSSE({ type: 'balance', userId: uid, balance: newBal, source: 'auto_plan_settle' });
+        console.log(`✅ [Plan settlement] order:${orderId}, uid:${uid}, principal:${amount}, profit:${profit}, return:${totalReturn}`);
       }
     }
   } catch (err) {
