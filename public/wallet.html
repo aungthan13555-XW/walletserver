@@ -8007,35 +8007,7 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     setTimeout(placeRouletteClose,0);
   }
 
-  // Make the existing forgotten-passcode panel action reliable on the app lock screen.
-  // This restores the existing balance-verification flow; it does not bypass it.
-  window.showForgetPanel=function(){
-    var panel=document.getElementById('forget-pass-view');
-    var input=document.getElementById('reset-balance-input');
-    var error=document.getElementById('reset-error-hint');
-    if(!panel)return false;
-    if(error)error.style.display='none';
-    if(input)input.value='';
-    panel.style.display='flex';
-    panel.style.visibility='visible';
-    panel.setAttribute('aria-hidden','false');
-    panel.style.zIndex='2147483000';
-    if(input)setTimeout(function(){try{input.focus();}catch(e){}},50);
-    return true;
-  };
-  window.hideForgetPanel=function(){
-    var panel=document.getElementById('forget-pass-view');
-    var error=document.getElementById('reset-error-hint');
-    if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}
-    if(error)error.style.display='none';
-  };
-  document.addEventListener('click',function(ev){
-    var button=ev.target&&ev.target.closest?ev.target.closest('.forget-btn-trigger'):null;
-    if(!button)return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    window.showForgetPanel();
-  },true);
+  // Removed the later duplicate Forgot Password override. The primary fullscreen handler above remains authoritative.
 })();
 </script>
 
