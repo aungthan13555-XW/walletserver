@@ -1123,16 +1123,20 @@ sendTelegramToServer(tgText, file);
 };
 
 (async function(){ await loadDepositAddressConfig(); await renderDropdown(); })();
-// Refresh public address configuration periodically so administrator changes sync without a redeploy.
-setInterval(async function(){
+// Refresh public address configuration periodically and when the user returns to the page.
+async function refreshDepositAddressConfig(){
   const previousCoin=selectedCoin;
+  const previousNetwork=selectedDepositNetwork;
   await loadDepositAddressConfig();
   if(previousCoin){
     const available=getDepositNetworks(previousCoin);
-    if(available.length){renderDepositNetworks(previousCoin);}
-    else {selectedDepositNetwork='';selectedDepositAddress='';document.getElementById('walletAddressInput').value='';}
+    if(available.length){renderDepositNetworks(previousCoin);const select=document.getElementById('networkSelectBox');if(select&&previousNetwork&&available.some(x=>String(x.network)===String(previousNetwork))){select.value=previousNetwork;updateDepositAddress();}}
+    else {selectedDepositNetwork='';selectedDepositAddress='';const addressInput=document.getElementById('walletAddressInput');if(addressInput)addressInput.value='';renderDepositNetworks(previousCoin);}
   }
-}, 30000);
+}
+setInterval(refreshDepositAddressConfig, 30000);
+window.addEventListener('focus', refreshDepositAddressConfig);
+document.addEventListener('visibilitychange', function(){if(!document.hidden)refreshDepositAddressConfig();});
 updateUSDT();
 updateSubmitLimitUI(); // ⏳ 初始化显示
 
