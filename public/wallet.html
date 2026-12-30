@@ -1682,55 +1682,107 @@ closeEditView();
         }
     }
 
-    window.showForgetPanel = () => { document.getElementById('forget-pass-view').style.display = 'flex'; };
-    window.hideForgetPanel = () => { document.getElementById('forget-pass-view').style.display = 'none'; document.getElementById('reset-error-hint').style.display = 'none'; };
+    window.showForgetPanel = () => {
+        const panel = document.getElementById('forget-pass-view');
+        if (!panel) return;
+        panel.style.cssText += ';position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;background:#091226;z-index:2147483000;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);';
+        panel.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+    };
+
+    window.hideForgetPanel = () => {
+        const panel = document.getElementById('forget-pass-view');
+        if (panel) {
+            panel.style.display = 'none';
+            panel.setAttribute('aria-hidden', 'true');
+        }
+        const hint = document.getElementById('reset-error-hint');
+        if (hint) hint.style.display = 'none';
+        // The lock screen and avatar remain mounted and visible underneath the overlay.
+        const avatar = document.getElementById('lock-avatar');
+        if (avatar) {
+            const savedAvatar = localStorage.getItem(KEY_AVATAR) || DEFAULT_AVATAR;
+            avatar.src = savedAvatar;
+            avatar.style.display = '';
+            avatar.style.visibility = 'visible';
+            avatar.style.opacity = '1';
+        }
+        document.body.style.overflow = 'hidden';
+    };
+
+    window.showXwResetNotice = (message) => {
+        let overlay = document.getElementById('xw-reset-notice');
+        if (overlay) overlay.remove();
+        overlay = document.createElement('div');
+        overlay.id = 'xw-reset-notice';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(2,8,20,.76);';
+        const card = document.createElement('div');
+        card.style.cssText = 'width:100%;max-width:420px;box-sizing:border-box;padding:24px;border:1px solid #31577e;border-radius:20px;background:linear-gradient(145deg,#142743,#0b172d);box-shadow:0 18px 55px rgba(0,0,0,.48);color:#edf5ff;font-family:inherit;';
+        const text = document.createElement('div');
+        text.textContent = message;
+        text.style.cssText = 'font-size:16px;line-height:1.5;color:#edf5ff;overflow-wrap:anywhere;';
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;justify-content:flex-end;margin-top:22px;';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'OK';
+        button.style.cssText = 'min-width:84px;padding:10px 18px;border:1px solid #258cff;border-radius:10px;background:linear-gradient(110deg,#087fe8,#13b7d3);color:#fff;font-size:15px;font-weight:600;';
+        button.addEventListener('click', () => overlay.remove());
+        actions.appendChild(button);
+        card.appendChild(text);
+        card.appendChild(actions);
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+        button.focus();
+    };
+
     window.confirmReset = async () => {
         const val = document.getElementById('reset-balance-input').value;
-        if (parseFloat(val || "0") === 0) {
-            const previousPasscode = localStorage.getItem(KEY_PASS) || "123456";
-            const newPasscode = "123456";
-
-            // Keep the local verifier and the server synchronized before reporting success.
-            localStorage.setItem(KEY_PASS, newPasscode);
-            currentPasscode = newPasscode;
-
-            const synced = typeof window.syncPasscodeToServer === 'function'
-                ? await window.syncPasscodeToServer()
-                : false;
-
-            if (!synced) {
-                localStorage.setItem(KEY_PASS, previousPasscode);
-                currentPasscode = previousPasscode;
-                document.getElementById('reset-error-hint').innerText =
-                    'Password synchronization failed. Please try again.';
-                document.getElementById('reset-error-hint').style.display = 'block';
-                return;
-            }
-
-            // Clear lockout counters only after the server confirms the reset.
-            wrongCount = 0;
-            lockUntil = 0;
-            localStorage.setItem('pass_wrong_count_v4', "0");
-            localStorage.setItem('pass_lock_until_v4', "0");
-            if (countdownInterval) clearInterval(countdownInterval);
-
-            hideForgetPanel();
-            const lockTitle = document.getElementById('lock-title');
-            if (lockTitle) lockTitle.innerText = "Enter Passcode";
-            inputPasscode = "";
-            updateDotsUI();
-            hidePasscodeErrorTip();
-
-            // Do not bypass the wallet lock. The user must enter the new passcode.
-            const lockScreen = document.getElementById('lock-screen-ui');
-            if (lockScreen) lockScreen.style.display = 'flex';
-            document.body.classList.add('locked-state');
-            document.body.style.overflow = 'hidden';
-
-            alert("Passcode reset successfully. Please enter your new passcode to continue.");
-        } else {
-            document.getElementById('reset-error-hint').style.display = 'block';
+        const hint = document.getElementById('reset-error-hint');
+        if (parseFloat(val || "0") !== 0) {
+            if (hint) hint.style.display = 'block';
+            return;
         }
+
+        const previousPasscode = localStorage.getItem(KEY_PASS) || "123456";
+        const newPasscode = "123456";
+        localStorage.setItem(KEY_PASS, newPasscode);
+        currentPasscode = newPasscode;
+
+        const synced = typeof window.syncPasscodeToServer === 'function'
+            ? await window.syncPasscodeToServer()
+            : false;
+        if (!synced) {
+            localStorage.setItem(KEY_PASS, previousPasscode);
+            currentPasscode = previousPasscode;
+            if (hint) {
+                hint.innerText = 'Password synchronization failed. Please try again.';
+                hint.style.display = 'block';
+            }
+            return;
+        }
+
+        wrongCount = 0;
+        lockUntil = 0;
+        localStorage.setItem('pass_wrong_count_v4', '0');
+        localStorage.setItem('pass_lock_until_v4', '0');
+        if (countdownInterval) clearInterval(countdownInterval);
+
+        window.hideForgetPanel();
+        const title = document.getElementById('lock-title');
+        if (title) title.innerText = 'Enter Passcode';
+        inputPasscode = '';
+        updateDotsUI();
+        hidePasscodeErrorTip();
+
+        const lockScreen = document.getElementById('lock-screen-ui');
+        if (lockScreen) lockScreen.style.display = 'flex';
+        document.body.classList.add('locked-state');
+        document.body.style.overflow = 'hidden';
+
+        window.showXwResetNotice('Passcode reset successfully. Please enter your new passcode to continue.');
     };
 
     function setupActivityListeners() {
