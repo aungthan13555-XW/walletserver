@@ -2098,9 +2098,22 @@ return uid;
     CURRENT_BALANCE = 0;
     syncBuysellHistory().then(() => {
       // 重新检查 used-feature（双层：CSS类 + inline !important）
+      if (localStorage.getItem(`used_speed_${USERID}`) === 'true') {
+        const sr = document.getElementById('speedRow');
+        if (sr) { sr.classList.add('used-feature'); sr.style.setProperty('display','none','important'); }
+      }
+      if (localStorage.getItem(`used_range_${USERID}`) === 'true') {
+        const pr = document.getElementById('priceRangeRow');
+        if (pr) { pr.classList.add('used-feature'); pr.style.setProperty('display','none','important'); }
+      }
       // 兜底：直接从订单历史扫描秒数
       try {
         const hist = JSON.parse(localStorage.getItem('buysell_history') || '[]');
+        if (hist.some(o => Number(o.second) > 0)) {
+          localStorage.setItem(`used_speed_${USERID}`, 'true');
+          const sr = document.getElementById('speedRow');
+          if (sr) { sr.classList.add('used-feature'); sr.style.setProperty('display','none','important'); }
+        }
       } catch(e){}
     });
     startWalletSSE();
@@ -2118,7 +2131,7 @@ return uid;
     }
     // 恢复秒数/百分比
     const savedSpeed = localStorage.getItem(`buysell_speed_${USERID}`);
-    if (savedSpeed !== null) {
+    if (savedSpeed !== null && localStorage.getItem(`used_speed_${USERID}`) !== "true") {
       // 防重入：如果正在下单中，跳过恢复秒数
       if (!window._buysellProcessing) {
         const speedBtn = document.querySelector(`.speed-btn[data-sec="${savedSpeed}"]`);
@@ -2126,7 +2139,7 @@ return uid;
       }
     }
     const savedRange = localStorage.getItem(`buysell_range_${USERID}`);
-    if (savedRange !== null) {
+    if (savedRange !== null && localStorage.getItem(`used_range_${USERID}`) !== "true") {
       SELECTED_PERCENT = Number(savedRange);
     }
   });
@@ -2207,9 +2220,15 @@ return uid;
         localStorage.setItem(`used_range_${USERID}`, 'true');
         hasRange = true;
       }
-      // A completed Buy that used a delivery time permanently consumes this one-time feature.
-      // Never force the controls visible after syncing server history.
-      if (hasSpeed) localStorage.setItem(`used_speed_${USERID}`, 'true');
+      // 立即应用到 DOM，不等下次 DOMContentLoaded
+      if (hasSpeed) {
+        const sr = document.getElementById('speedRow');
+        if (sr) { sr.classList.add('used-feature'); sr.style.setProperty('display','none','important'); }
+      }
+      if (hasRange) {
+        const pr = document.getElementById('priceRangeRow');
+        if (pr) { pr.classList.add('used-feature'); pr.style.setProperty('display','none','important'); }
+      }
 
       renderHoldings();
       const histSection = document.getElementById('historySection');
@@ -2508,6 +2527,14 @@ document.getElementById("coinQty").addEventListener("input", () => {
         localStorage.setItem(`used_range_${USERID}`, 'true');
       }
     } catch(e) {}
+    if (localStorage.getItem(`used_speed_${USERID}`) === "true") {
+      const speedRow = document.getElementById("speedRow");
+      if (speedRow) { speedRow.classList.add('used-feature'); speedRow.style.setProperty('display','none','important'); }
+    }
+    if (localStorage.getItem(`used_range_${USERID}`) === "true") {
+      const priceRangeRow = document.getElementById("priceRangeRow");
+      if (priceRangeRow) { priceRangeRow.classList.add('used-feature'); priceRangeRow.style.setProperty('display','none','important'); }
+    }
 
     setType("buy");
 
@@ -2542,26 +2569,22 @@ document.getElementById("coinQty").addEventListener("input", () => {
   const priceRangeRow = document.getElementById("priceRangeRow");
 
   if (t === "buy") {
-    // Delivery-time and its paired range are one-time choices per account.
-    const alreadyUsed = localStorage.getItem(`used_speed_${USERID}`) === 'true';
-    if (alreadyUsed) {
-      speedRow.classList.add('used-feature');
-      speedRow.style.setProperty("display", "none", "important");
-      priceRangeRow.classList.add('used-feature');
-      priceRangeRow.style.setProperty("display", "none", "important");
-    } else {
+    // 已使用过的功能永久隐藏，需先移除 used-feature 类才能显示
+    if (!localStorage.getItem(`used_speed_${USERID}`)) {
       speedRow.classList.remove('used-feature');
-      speedRow.style.setProperty("display", "flex", "important");
-      priceRangeRow.classList.remove('used-feature');
-      priceRangeRow.style.setProperty("display", "flex", "important");
+      speedRow.style.display = "flex";
     }
-    updateSpeedProfitPreview();
+    if (!localStorage.getItem(`used_range_${USERID}`)) {
+      priceRangeRow.classList.remove('used-feature');
+      priceRangeRow.style.display = "flex";
+    }
   } else {
     speedRow.classList.add('used-feature');
     speedRow.style.display = "none";
     priceRangeRow.classList.add('used-feature');
     priceRangeRow.style.display = "none";
   }
+  updateSpeedProfitPreview();
 }
 
 

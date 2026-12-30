@@ -2544,6 +2544,11 @@ async function saveOrder(type, data) {
     'displayAmount',
     'notice',
     'Notice',
+    'adminNotice',
+    'adminRemark',
+    'noticeText',
+    'remark',
+    'message',
     'platform_id'
   ];
 

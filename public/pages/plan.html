@@ -704,22 +704,17 @@ async function calcOut(){
   }
 
   // 1️⃣ 满足区间要求后，计算收益后的 USD
-  const minRate = Number(selectedPlan.rateMin || 0) / 100;
-  const maxRate = Number(selectedPlan.rateMax || selectedPlan.rateMin || 0) / 100;
-  const totalUsdMin = amt + amt * minRate * selectedPlan.days;
-  const totalUsdMax = amt + amt * maxRate * selectedPlan.days;
+  const r = selectedPlan.rateMin / 100;
+  const totalUsd = amt + amt * r * selectedPlan.days;
 
-  // Display the full published revenue range, matching the plan card's daily rate.
-  usdtAmount.innerText = totalUsdMin.toFixed(2) + (totalUsdMax > totalUsdMin ? " - " + totalUsdMax.toFixed(2) : "");
-
-  // Convert both ends using the same live USDT quote.
+  // 2️⃣ 渲染 UI 
+  usdtAmount.innerText = totalUsd.toFixed(2);
+  
+  // 3️⃣ 获取实时币价并换算数量
   const coin = "usdt";
   const price = await getCoinPriceUSDT(coin);
-  const safePrice = Number(price) > 0 ? Number(price) : 1;
   coinName.innerText = coin.toUpperCase();
-  const receivedMin = totalUsdMin / safePrice;
-  const receivedMax = totalUsdMax / safePrice;
-  receiveCoin.innerText = receivedMin.toFixed(6) + (receivedMax > receivedMin ? " - " + receivedMax.toFixed(6) : "");
+  receiveCoin.innerText = (totalUsd / price).toFixed(6);
 }
 
 function generateOrderId(){
@@ -926,13 +921,12 @@ function updatePlanSummary(){
   // ✅ 只取正在执行中的 PLAN
   const orders = JSON.parse(
     localStorage.getItem("plan_history") || "[]"
-  ).filter(o => {
-    const status = String(o.status || o.state || "").toLowerCase();
-    const successful = /^(success|completed|complete|approved|settled|paid)$/.test(status);
-    const endTime = Number(o.endTime || 0);
-    // Older valid Plan records may not contain start/end timestamps; keep them in the summary.
-    return successful && (!endTime || now < endTime);
-  });
+  ).filter(o =>
+    o.status === "success" &&
+    o.startTime &&
+    o.endTime &&
+    now < o.endTime
+  );
 
   // ✅ Hosting Amount（执行中本金）
   const hostingAmount = orders.reduce(
