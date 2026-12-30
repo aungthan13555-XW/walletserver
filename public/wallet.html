@@ -879,9 +879,7 @@ function closeMainMenuOnOutside() {
         <div class="key" onclick="pressDelete()">⌫</div>
     </div>
     <div class="forget-btn-trigger" onclick="window.showForgetPanel()"><span data-i18n="lock.forgot">forget the password</span></div>
-</div>
-
-<div id="forget-pass-view" class="modal-overlay full-view" style="display:none; z-index: 20000;">
+<div id="forget-pass-view" aria-hidden="true" style="display:none;position:relative;inset:auto;width:100%;min-height:calc(100dvh - 48px);box-sizing:border-box;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;background:transparent;color:#edf5ff;z-index:auto;">
     <div class="edit-content-container">
         <div class="edit-nav">
             <span class="nav-icon" onclick="window.hideForgetPanel()">←</span>
@@ -898,6 +896,7 @@ function closeMainMenuOnOutside() {
         </div>
         <button class="continue-btn" onclick="window.confirmReset()"><span data-i18n="lock.confirm">Confirm</span></button>
     </div>
+</div>
 </div>
 
 <div id="referral-rewards-panel" class="modal-overlay" style="display:none;" onclick="closeReferralRewards()">
@@ -7932,20 +7931,32 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     var panel=document.getElementById('forget-pass-view');
     var input=document.getElementById('reset-balance-input');
     var error=document.getElementById('reset-error-hint');
-    if(!panel)return false;
+    var lock=document.getElementById('lock-screen-ui');
+    if(!panel||!lock)return false;
     if(error)error.style.display='none';
     if(input)input.value='';
+    // Show the balance check inline inside the existing lock screen; do not open a separate full-screen route/modal.
+    ['lock-back-btn','lock-avatar','lock-title','.lock-dots','.lock-error-container','.keypad','.forget-btn-trigger'].forEach(function(selector){
+      var node=selector.indexOf(' ')>=0?lock.querySelector(selector):document.getElementById(selector);
+      if(node)node.style.display='none';
+    });
     panel.style.display='flex';
     panel.style.visibility='visible';
     panel.setAttribute('aria-hidden','false');
-    panel.style.zIndex='2147483000';
     if(input)setTimeout(function(){try{input.focus();}catch(e){}},50);
     return true;
   };
   window.hideForgetPanel=function(){
     var panel=document.getElementById('forget-pass-view');
     var error=document.getElementById('reset-error-hint');
+    var lock=document.getElementById('lock-screen-ui');
     if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}
+    if(lock){
+      ['lock-back-btn','lock-avatar','lock-title','.lock-dots','.lock-error-container','.keypad','.forget-btn-trigger'].forEach(function(selector){
+        var node=selector.charAt(0)==='#'?document.getElementById(selector.slice(1)):lock.querySelector(selector);
+        if(node)node.style.display='';
+      });
+    }
     if(error)error.style.display='none';
   };
   document.addEventListener('click',function(ev){
