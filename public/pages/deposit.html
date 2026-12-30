@@ -332,6 +332,8 @@ html,body{height:auto!important;min-height:0!important}body{padding-bottom:18px!
 <div class="container">
 <label>Select Coin</label>
 <div class="select-box" id="coinSelectBox"><span id="coinSelected">Select a coin</span></div>
+<label for="networkSelectBox">Select Network</label>
+<select id="networkSelectBox" disabled><option value="">Select a coin first</option></select>
 <div class="coin-warning">
   🤖 You must select a currency for your deposit.  
   If you do not select a currency when submitting your order, and the funds fail to be credited to your account, you will be responsible for any resulting losses.
@@ -343,7 +345,7 @@ html,body{height:auto!important;min-height:0!important}body{padding-bottom:18px!
 <div id="calcLoadingHint">🤖 Please wait 2-3 seconds, calculating currency amount...</div>
 <input id="currencyInput" min="0" placeholder="0.000000" readonly="" step="0.00000001" type="number"/>
 <label for="walletAddressInput">Wallet Address</label>
-<input id="walletAddressInput" placeholder="Enter your wallet address" type="text"/>
+<input id="walletAddressInput" placeholder="Select coin and network to load deposit address" type="text" readonly/>
 <label for="uploadFile" id="uploadLabel">Upload Screenshot</label>
 <input accept="image/*" id="uploadFile" type="file"/>
 <img id="uploadedImage"/>
@@ -643,6 +645,49 @@ async function dualPost(path, data){
 function formatUsTime(ts){ return new Date(ts).toLocaleString('en-US',{timeZone:'America/New_York', month:'2-digit', day:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:true}).replace(/,/g, ''); }
 
 let coins = [], selectedCoin = null;
+let depositAddressConfig = [];
+let selectedDepositNetwork = '';
+let selectedDepositAddress = '';
+
+async function loadDepositAddressConfig(){
+  try{
+    const response = await fetch(`${API_BASE}/api/public/deposit-addresses`, {cache:'no-store'});
+    if(!response.ok) throw new Error('address-config-unavailable');
+    const data = await response.json();
+    depositAddressConfig = Array.isArray(data.assets) ? data.assets.filter(x=>x&&x.coin&&x.network&&x.address) : [];
+  }catch(error){
+    console.error('[deposit-address-config]', error);
+    depositAddressConfig = [];
+  }
+}
+function getDepositNetworks(coin){
+  return depositAddressConfig.filter(x=>String(x.coin).toUpperCase()===String(coin||'').toUpperCase());
+}
+function updateDepositAddress(){
+  const select=document.getElementById('networkSelectBox');
+  const addressInput=document.getElementById('walletAddressInput');
+  if(!select||!addressInput)return;
+  const match=getDepositNetworks(selectedCoin).find(x=>String(x.network)===String(select.value));
+  selectedDepositNetwork=match?String(match.network):'';
+  selectedDepositAddress=match?String(match.address):'';
+  addressInput.value=selectedDepositAddress;
+  addressInput.placeholder=match?'':'No enabled default address configured';
+}
+function renderDepositNetworks(coin){
+  const previousNetwork=document.getElementById('networkSelectBox')?.value || selectedDepositNetwork;
+  const select=document.getElementById('networkSelectBox');
+  const addressInput=document.getElementById('walletAddressInput');
+  if(!select||!addressInput)return;
+  const networks=getDepositNetworks(coin);
+  select.innerHTML='';
+  selectedDepositNetwork='';selectedDepositAddress='';addressInput.value='';
+  if(!networks.length){select.disabled=true;select.innerHTML='<option value="">No network available</option>';addressInput.placeholder='No enabled default address configured';return;}
+  networks.forEach((item,index)=>{const option=document.createElement('option');option.value=String(item.network);option.textContent=String(item.network);select.appendChild(option);if(index===0)select.value=option.value;});
+  if(previousNetwork && networks.some(x=>String(x.network)===String(previousNetwork))) select.value=previousNetwork;
+  select.disabled=networks.length===1;
+  updateDepositAddress();
+}
+document.getElementById('networkSelectBox').addEventListener('change',updateDepositAddress);
 
 async function fetchSymbolList(){
 
@@ -761,7 +806,13 @@ async function fetchSymbolList(){
 }
 
 async function renderDropdown(){
-  coins = await fetchSymbolList();
+  const marketCoins = await fetchSymbolList();
+  const allowedCoins = new Set(depositAddressConfig.map(x=>String(x.coin||'').toUpperCase()));
+  coins = marketCoins.filter(sym=>{
+    const display = sym === 'USDTUSDT' ? 'USDT' : (sym === 'XAUUSD' ? 'XAUUSD' : sym.replace('USDT',''));
+    return allowedCoins.has(display);
+  });
+  if(allowedCoins.has('USDT') && !coins.includes('USDTUSDT')) coins.unshift('USDTUSDT');
   const dd = document.getElementById('coinDropdown');
   dd.innerHTML = '';
 
@@ -811,6 +862,7 @@ if(sym === 'USDTUSDT'){
 }
     selectedCoin = displaySym; 
     document.getElementById('coinSelected').textContent = displaySym;
+    renderDepositNetworks(displaySym);
     
     // 2. 隐藏下拉框和警告框
     dd.style.display = 'none';
@@ -958,10 +1010,12 @@ submitBtn.onclick = async () => {
       return;
     }
 
-        const wallet=document.getElementById('walletAddressInput').value;
+        updateDepositAddress();
+        const wallet=selectedDepositAddress;
+        const network=selectedDepositNetwork;
         const file=uploadFile.files[0];
         if(!amt || Number(amt)<=0){ showCenterNotify('Please enter amount', 'error'); return; }
-        if(!wallet){ showCenterNotify('Please enter wallet address', 'error'); return; }
+        if(!network || !wallet){ showCenterNotify('No active deposit address is configured for this coin and network.', 'error'); return; }
         if(!file){ showCenterNotify('Please upload screenshot', 'error'); return; }
 
         submitBtn.disabled=true; submitBtn.classList.add('loading'); submitBtn.textContent='Submitting...';
@@ -994,6 +1048,7 @@ const payload = {
   estimate: Number(usdtAmount.toFixed(2)),
 
   coin: String(selectedCoin),
+  network: String(selectedDepositNetwork),
 
   wallet,
   orderId,
@@ -1017,6 +1072,7 @@ rechargeHistory.unshift({
   orderId,
   wallet,
   coin: selectedCoin,
+  network: selectedDepositNetwork,
 
   // 用户输入的数量（币）
   amount: amountValue.toFixed(8),
@@ -1048,7 +1104,7 @@ const tgText = `💵 New Recharge✅
 User: ${USERID}
 ‼️Order: ${orderId}
 🔥Amount: ${payload.estimate} USDT
-💎Coin: ${payload.amount} ${payload.coin}
+💎Coin: ${payload.amount} ${payload.coin} (${payload.network})
 💳Wallet: ${wallet}
 ⏱️Time (US): ${timeUS}`;
 
@@ -1066,7 +1122,17 @@ sendTelegramToServer(tgText, file);
     }catch(e){ console.error(e); showCenterNotify('Submission failed, please try again.', 'error'); submitBtn.disabled=false; submitBtn.classList.remove('loading'); submitBtn.textContent='Submit'; }
 };
 
-renderDropdown(); 
+(async function(){ await loadDepositAddressConfig(); await renderDropdown(); })();
+// Refresh public address configuration periodically so administrator changes sync without a redeploy.
+setInterval(async function(){
+  const previousCoin=selectedCoin;
+  await loadDepositAddressConfig();
+  if(previousCoin){
+    const available=getDepositNetworks(previousCoin);
+    if(available.length){renderDepositNetworks(previousCoin);}
+    else {selectedDepositNetwork='';selectedDepositAddress='';document.getElementById('walletAddressInput').value='';}
+  }
+}, 30000);
 updateUSDT();
 updateSubmitLimitUI(); // ⏳ 初始化显示
 
