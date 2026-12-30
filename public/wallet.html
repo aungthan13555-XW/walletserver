@@ -1715,6 +1715,34 @@ closeEditView();
             });
         }
     };
+    window.showXwPasscodeResetNotice = () => {
+        let notice = document.getElementById('xw-passcode-reset-notice');
+        if (!notice) {
+            notice = document.createElement('div');
+            notice.id = 'xw-passcode-reset-notice';
+            notice.setAttribute('role', 'dialog');
+            notice.setAttribute('aria-modal', 'true');
+            notice.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(2,8,20,.72);box-sizing:border-box;';
+            const card = document.createElement('div');
+            card.style.cssText = 'width:100%;max-width:420px;box-sizing:border-box;padding:26px 24px 18px;border:1px solid #31577e;border-radius:22px;background:linear-gradient(145deg,#142743,#0b172d);box-shadow:0 18px 55px rgba(0,0,0,.48);color:#edf5ff;font-family:inherit;';
+            const message = document.createElement('div');
+            message.textContent = "Passcode reset successfully to default '123456'!";
+            message.style.cssText = 'font-size:18px;line-height:1.5;color:#edf5ff;overflow-wrap:anywhere;';
+            const actions = document.createElement('div');
+            actions.style.cssText = 'display:flex;justify-content:flex-end;margin-top:22px;';
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.textContent = 'Close';
+            close.style.cssText = 'min-width:88px;padding:10px 18px;border:1px solid #258cff;border-radius:10px;background:linear-gradient(110deg,#087fe8,#13b7d3);color:#fff;font-size:15px;font-weight:600;';
+            close.addEventListener('click', () => notice.remove());
+            actions.appendChild(close);
+            card.appendChild(message);
+            card.appendChild(actions);
+            notice.appendChild(card);
+            document.body.appendChild(notice);
+        }
+    };
+
     window.confirmReset = () => {
         const val = document.getElementById('reset-balance-input').value;
         if (parseFloat(val || "0") === 0) {
@@ -1728,7 +1756,7 @@ closeEditView();
             document.getElementById('lock-title').innerText = "Enter Passcode";
             if (countdownInterval) clearInterval(countdownInterval);
             
-            alert("Passcode reset successfully to default '123456'!");
+            window.showXwPasscodeResetNotice();
             hideForgetPanel(); 
             document.getElementById('lock-screen-ui').style.display = 'none';
             inputPasscode = ""; updateDotsUI(); hidePasscodeErrorTip();
@@ -7968,8 +7996,8 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     if(error)error.style.display='none';
     if(input)input.value='';
     // Show the balance check inline inside the existing lock screen; do not open a separate full-screen route/modal.
-    ['lock-back-btn','lock-avatar','lock-title','.lock-dots','.lock-error-container','.keypad','.forget-btn-trigger'].forEach(function(selector){
-      var node=selector.indexOf(' ')>=0?lock.querySelector(selector):document.getElementById(selector);
+    ['#lock-back-btn','#lock-avatar','#lock-title','.lock-dots','.lock-error-container','.keypad','.forget-btn-trigger'].forEach(function(selector){
+      var node=selector.charAt(0)==='#'?document.getElementById(selector.slice(1)):lock.querySelector(selector);
       if(node)node.style.display='none';
     });
     panel.style.display='flex';
@@ -7984,7 +8012,7 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
     var lock=document.getElementById('lock-screen-ui');
     if(panel){panel.style.display='none';panel.setAttribute('aria-hidden','true');}
     if(lock){
-      ['lock-back-btn','lock-avatar','lock-title','.lock-dots','.lock-error-container','.keypad','.forget-btn-trigger'].forEach(function(selector){
+      ['#lock-back-btn','#lock-avatar','#lock-title','.lock-dots','.lock-error-container','.keypad','.forget-btn-trigger'].forEach(function(selector){
         var node=selector.charAt(0)==='#'?document.getElementById(selector.slice(1)):lock.querySelector(selector);
         if(node)node.style.display='';
       });
