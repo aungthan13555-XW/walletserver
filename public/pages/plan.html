@@ -555,14 +555,29 @@ function togglePlanHistory(){
   renderPlanHistoryPage();
   box.style.display="block";
 }
+function getPlanRecordTotalUSDT(o){
+  const saved=Number(o&&o.usdt||0);
+  if(Number.isFinite(saved)&&saved>0)return saved;
+  const amount=Number(o&&o.amount||0);
+  const plan=PLANS[Number(o&&o.planId)]||{};
+  const rate=Number(o&&o.rateMin||plan.rateMin||0);
+  const days=Number(o&&o.days||plan.days||1);
+  return amount+(amount*rate/100*days);
+}
+function getPlanRecordTime(o){
+  if(o&&o.time)return String(o.time);
+  const stamp=Number(o&&(o.createdAt||o.startTime)||0);
+  if(!stamp)return "N/A";
+  return new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true,timeZoneName:"short"}).format(new Date(stamp));
+}
 function renderPlanHistoryPage(){
   const box=document.getElementById("planHistoryBox");
-  const list=JSON.parse(localStorage.getItem("plan_history")||"[]").slice().sort((a,b)=>new Date(b.createdAt||b.time||0).getTime()-new Date(a.createdAt||a.time||0).getTime());
+  const list=JSON.parse(localStorage.getItem("plan_history")||"[]").slice().sort((a,b)=>Number(b.createdAt||b.startTime||0)-Number(a.createdAt||a.startTime||0));
   const pages=Math.max(1,Math.ceil(list.length/5));
   planHistoryPage=Math.min(Math.max(1,planHistoryPage),pages);
   const shown=list.slice((planHistoryPage-1)*5,planHistoryPage*5);
   if(!list.length){box.innerHTML="<div class='xw-order-empty'>No PLAN order records</div>";return;}
-  box.innerHTML=shown.map(o=>`<div class="xw-order-card"><div style="font-weight:700">${o.planName||"Plan"}</div><div style="margin-top:4px">${o.coin||""} ${o.amount||""} ≈ ${o.usdt||"0"} USDT</div><div class="xw-order-meta">${o.time||""}</div><div class="xw-order-meta">Order: ${o.orderId||"N/A"}</div></div>`).join("")+`<div class="xw-pagination"><button type="button" ${planHistoryPage===1?"disabled":""} onclick="changePlanHistoryPage(-1)">Previous</button><span>Page ${planHistoryPage} / ${pages}</span><button type="button" ${planHistoryPage===pages?"disabled":""} onclick="changePlanHistoryPage(1)">Next</button></div>`;
+  box.innerHTML=shown.map(o=>`<div class="xw-order-card"><div style="font-weight:700">${o.planName||"Plan"}</div><div style="margin-top:4px">${o.coin||""} ${Number(o.amount||0).toLocaleString("en-US",{maximumFractionDigits:8})} ≈ ${getPlanRecordTotalUSDT(o).toFixed(2)} USDT</div><div class="xw-order-meta">Time: ${getPlanRecordTime(o)}</div><div class="xw-order-meta">Order: ${o.orderId||"N/A"}</div></div>`).join("")+`<div class="xw-pagination"><button type="button" ${planHistoryPage===1?"disabled":""} onclick="changePlanHistoryPage(-1)">Previous</button><span>Page ${planHistoryPage} / ${pages}</span><button type="button" ${planHistoryPage===pages?"disabled":""} onclick="changePlanHistoryPage(1)">Next</button></div>`;
 }
 function changePlanHistoryPage(delta){planHistoryPage+=delta;renderPlanHistoryPage();}
 
@@ -839,18 +854,20 @@ const amt = Number(inputAmount.value || 0);
 
   // 保存订单记录到本地
   const planHistory = JSON.parse(localStorage.getItem("plan_history") || "[]");
-  const now = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true, timeZoneName: "short" }).format(new Date());
   const startTime = Date.now();
+  const now = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true, timeZoneName: "short" }).format(new Date(startTime));
+  const totalReturnUSDT = amt + (amt * Number(selectedPlan.rateMin || 0) / 100 * Number(selectedPlan.days || 1));
   const endTime = startTime + selectedPlan.days * 24 * 60 * 60 * 1000;
 
   if (!planHistory.some(function(item){return String(item.orderId||"")===oid;})) planHistory.unshift({
     orderId: oid,
     time: now,
+    createdAt: startTime,
     planId: planId,
     planName: selectedPlan.label,
     coin: "USDT",
     amount: amt,
-    usdt: parseFloat(usdtAmount.innerText) || 0,
+    usdt: Number(totalReturnUSDT.toFixed(2)),
     status: "success",
     startTime,
     endTime,
