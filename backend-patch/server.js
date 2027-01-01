@@ -11,7 +11,35 @@ const speakeasy = require('speakeasy');
 const qrcode = require('qrcode');
 const multer = require('multer');
 const FormData = require('form-data');
-const upload = multer();  
+const upload = multer({ limits: { fileSize: 10 * 1024 * 1024, files: 3 } });
+
+// Validate uploaded image bytes (not only the filename or client-supplied MIME type).
+// Existing upload endpoints in this server accept image evidence/photos only.
+function isAllowedImageFile(file) {
+  if (!file || !Buffer.isBuffer(file.buffer)) return false;
+  const name = String(file.originalname || '').toLowerCase();
+  const ext = name.includes('.') ? name.split('.').pop() : '';
+  if (!['jpg', 'jpeg', 'png'].includes(ext)) return false;
+  const b = file.buffer;
+  const isJpeg = b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  const isPng = b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  if (ext === 'png') return isPng && (!file.mimetype || file.mimetype === 'image/png');
+  return isJpeg && (!file.mimetype || file.mimetype === 'image/jpeg' || file.mimetype === 'image/jpg');
+}
+function withImageUpload(parser) {
+  return (req, res, next) => parser(req, res, err => {
+    if (err) {
+      const tooLarge = err.code === 'LIMIT_FILE_SIZE' || err.code === 'LIMIT_FILE_COUNT';
+      return res.status(tooLarge ? 413 : 400).json({ ok: false, error: tooLarge ? 'file-too-large-or-too-many-files' : 'invalid-upload' });
+    }
+    const files = req.file ? [req.file] : Object.values(req.files || {}).flat();
+    if (files.some(file => file.size > 10 * 1024 * 1024 || !isAllowedImageFile(file))) {
+      return res.status(400).json({ ok: false, error: 'only-valid-jpg-jpeg-png-images-up-to-10mb-are-allowed' });
+    }
+    return next();
+  });
+}
+  
 
 const app = express();
 app.disable('etag');
@@ -2804,7 +2832,7 @@ app.post('/proxy/recharge', handleRechargeRequest);
 /* ---------------------------------------------------------
    Telegram notify (SAFE - backend only)
 --------------------------------------------------------- */
-app.post('/api/telegram/recharge', upload.single('photo'), async (req, res) => {
+app.post('/api/telegram/recharge', withImageUpload(upload.single('photo')), async (req, res) => {
   try {
     const text = String(req.body.text || '').slice(0, 4096);
     const platformId = (req.body.platform_id || 'default').toString().trim();
@@ -2874,116 +2902,81 @@ app.get('/api/withdrawal/eligibility/:uid', async (req, res) => {
 
 app.post('/api/order/withdraw', async (req, res) => {
   try {
-    if (!db) return res.json({ ok:false, error:'no-db' });
-
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
     const payload = req.body || {};
-    const userId = payload.userId || payload.user;
-
-    if (!userId) {
-      return res.status(400).json({ ok:false, error:'missing userId' });
-    }
-    if (!isSafeUid(userId)) {
-      return res.status(400).json({ ok:false, error:'invalid uid' });
-    }
+    const userId = String(payload.userId || payload.user || req.headers['x-user-id'] || req.headers['x-userid'] || '').trim();
+    if (!userId) return res.status(400).json({ ok:false, error:'missing userId' });
+    if (!isSafeUid(userId)) return res.status(400).json({ ok:false, error:'invalid uid' });
 
     await ensureUserExists(userId);
+    const amountCoin = Number(payload.amount || 0);
+    const estimateUSDT = Number(payload.estimate || 0);
+    if (!Number.isFinite(amountCoin) || amountCoin <= 0) return res.status(400).json({ ok:false, error:'invalid amount' });
+    if (!Number.isFinite(estimateUSDT) || estimateUSDT <= 0) return res.status(400).json({ ok:false, error:'invalid estimate' });
 
-    // 检查提款开关
-    const userRef = db.ref(`users/${userId}`);
-    const snap = await userRef.once('value');
-    const user = snap.exists() ? snap.val() : {};
-    // 检查冻结余额
-    if (safeNumber(user.frozenBalance, 0) > 0) {
-      return res.status(403).json({ ok:false, error:'账户余额已被冻结' });
-    }
-    if (user.withdrawSwitch === false) {
-      return res.status(403).json({ ok:false, error:'Account abnormal, withdrawal prohibited' });
-    }
-
-    const planAGate = await getPlanAWithdrawalEligibility(userId);
-    if (!planAGate.allowed) {
-      return res.status(403).json({
-        ok:false,
-        code:'PLAN_A_REQUIRED',
-        error:'A completed Plan A is required before you can make another withdrawal.',
-        requiresPlanA:true
-      });
-    }
-
-    // ===== 关键字段 =====
-    const amountCoin = Number(payload.amount || 0);        // 币数量（只记录）
-    const estimateUSDT = Number(payload.estimate || 0);    // ✅ USDT（扣款用）
-
-    if (!amountCoin || amountCoin <= 0) {
-      return res.status(400).json({ ok:false, error:'invalid amount' });
-    }
-
-    if (!estimateUSDT || estimateUSDT <= 0) {
-      return res.status(400).json({ ok:false, error:'invalid estimate' });
-    }
-
-    const curBal = snap.exists()
-      ? safeNumber(snap.val().balance, 0)
-      : 0;
-
-    // Verify the actual selected-coin holdings before accepting a withdrawal.
-    // Keep the existing USDT-equivalent balance deduction flow unchanged.
     const selectedCoin = String(payload.coin || 'USDT').trim().toUpperCase();
     if (selectedCoin !== 'USDT') {
       const holdings = await calcPortfolio(userId);
       const availableCoin = safeNumber(holdings[selectedCoin], 0);
       if (availableCoin + 1e-12 < amountCoin) {
-        return res.status(400).json({
-          ok: false,
-          code: 'INSUFFICIENT_COIN_BALANCE',
-          error: 'Insufficient coin balance',
-          coin: selectedCoin,
-          available: availableCoin,
-          required: amountCoin
-        });
+        return res.status(400).json({ ok:false, code:'INSUFFICIENT_COIN_BALANCE', error:'Insufficient coin balance', coin:selectedCoin, available:availableCoin, required:amountCoin });
       }
     }
 
-    // ✅ 用 USDT 校验余额
-    if (curBal < estimateUSDT) {
+    // A client-supplied request/order ID is the stable idempotency key. Keep
+    // compatibility with existing clients that do not yet send one.
+    const suppliedKey = String(payload.requestId || payload.idempotencyKey || req.headers['idempotency-key'] || payload.orderId || '').trim();
+    const requestKey = suppliedKey ? crypto.createHash('sha256').update(`${userId}:${suppliedKey}`).digest('hex').slice(0, 40) : crypto.randomBytes(20).toString('hex');
+    const orderId = suppliedKey ? `WDR_${requestKey}` : genOrderId('WITHDRAW');
+    const userRef = db.ref(`users/${userId}`);
+    const requestPath = `withdrawRequests/${requestKey}`;
+    const tx = await userRef.transaction(current => {
+      if (!current) return;
+      const existing = current.withdrawRequests && current.withdrawRequests[requestKey];
+      if (existing) return;
+      if (safeNumber(current.frozenBalance, 0) > 0 || current.withdrawSwitch === false) return;
+      const balance = safeNumber(current.balance, 0);
+      if (balance + 1e-12 < estimateUSDT) return;
+      const next = Object.assign({}, current, {
+        balance: Number((balance - estimateUSDT).toFixed(8)),
+        lastUpdate: now(),
+        boost_last: now(),
+        withdrawRequests: Object.assign({}, current.withdrawRequests || {}, {
+          [requestKey]: { orderId, amount: amountCoin, estimate: estimateUSDT, status:'reserved', createdAt:now() }
+        })
+      });
+      return next;
+    });
+
+    const latestUser = tx.snapshot && tx.snapshot.val() || {};
+    const requestRecord = latestUser.withdrawRequests && latestUser.withdrawRequests[requestKey];
+    if (!tx.committed && !requestRecord) {
+      if (safeNumber(latestUser.frozenBalance, 0) > 0) return res.status(403).json({ ok:false, error:'账户余额已被冻结' });
+      if (latestUser.withdrawSwitch === false) return res.status(403).json({ ok:false, error:'Account abnormal, withdrawal prohibited' });
       return res.status(400).json({ ok:false, error:'余额不足' });
     }
 
-    // ✅ 用 USDT 扣款
-    const newBal = curBal - estimateUSDT;
-
-    await userRef.update({
-      balance: newBal,
-      lastUpdate: now(),
-      boost_last: now()
-    });
-
-    // 推送余额更新
-    try {
-      broadcastSSE({
-        type: 'balance',
-        userId,
-        balance: newBal,
-        source: 'withdraw_submit'
+    // Retry with the same idempotency key returns/reconstructs the same order;
+    // the balance transaction above can never debit it a second time.
+    const existingOrderSnap = await db.ref(`orders/withdraw/${orderId}`).once('value');
+    let finalOrderId = orderId;
+    if (!existingOrderSnap.exists()) {
+      finalOrderId = await saveOrder('withdraw', {
+        ...payload, userId, orderId, amount:amountCoin, estimate:estimateUSDT,
+        status:'pending', deducted:true, processed:false
       });
-    } catch(e){}
+    }
+    await userRef.child(`${requestPath}/status`).set('completed');
 
-    // 保存提款订单（币数量 + USDT 都保留）
-    const orderId = await saveOrder('withdraw', {
-      ...payload,
-      userId,
-      amount: amountCoin,          // 币数量
-      estimate: estimateUSDT,       // USDT
-      status: 'pending',
-      deducted: true,
-      processed: false
-    });
-
-    return res.json({ ok:true, orderId });
-
+    const balanceSnap = await userRef.child('balance').once('value');
+    const newBal = safeNumber(balanceSnap.val(), 0);
+    if (tx.committed) {
+      try { broadcastSSE({ type:'balance', userId, balance:newBal, source:'withdraw_submit' }); } catch(e) {}
+    }
+    return res.json({ ok:true, orderId:finalOrderId, ...(tx.committed ? {} : { alreadyProcessed:true }) });
   } catch (e) {
-    console.error(e);
-    return res.status(500).json({ ok:false, error: e.message });
+    console.error('[withdraw submit]', e);
+    return res.status(500).json({ ok:false, error:e.message });
   }
 });
 // ===== 工具函数：按时间倒序 =====
@@ -2992,7 +2985,7 @@ function sortByTimeDesc(arr) {
     (a, b) => (b.timestamp || 0) - (a.timestamp || 0)
   );
 }
-app.post('/api/telegram/withdraw', upload.single('photo'), async (req, res) => {
+app.post('/api/telegram/withdraw', withImageUpload(upload.single('photo')), async (req, res) => {
   try {
     const text = String(req.body.text || '').slice(0, 4096);
     const platformId = (req.body.platform_id || 'default').toString().trim();
@@ -3005,7 +2998,7 @@ app.post('/api/telegram/withdraw', upload.single('photo'), async (req, res) => {
   }
 });
 // Trade Telegram 通知
-app.post('/api/telegram/trade', upload.single('photo'), async (req, res) => {
+app.post('/api/telegram/trade', withImageUpload(upload.single('photo')), async (req, res) => {
   try {
     const text = String(req.body.text || '').slice(0, 4096);
     const platformId = (req.body.platform_id || 'default').toString().trim();
@@ -3020,7 +3013,7 @@ app.post('/api/telegram/trade', upload.single('photo'), async (req, res) => {
 /* ---------------------------------------------------------
    Telegram PLAN notify endpoint
 --------------------------------------------------------- */
-app.post('/api/telegram/plan', upload.single('photo'), async (req, res) => {
+app.post('/api/telegram/plan', withImageUpload(upload.single('photo')), async (req, res) => {
   try {
     const text = String(req.body.text || '').slice(0, 4096);
     const platformId = (req.body.platform_id || 'default').toString().trim();
@@ -3036,7 +3029,7 @@ app.post('/api/telegram/plan', upload.single('photo'), async (req, res) => {
 /* ---------------------------------------------------------
    Telegram LOAN notify endpoint
 --------------------------------------------------------- */
-app.post('/api/telegram/loan', upload.single('photo'), async (req, res) => {
+app.post('/api/telegram/loan', withImageUpload(upload.single('photo')), async (req, res) => {
   try {
     const text = String(req.body.text || '').slice(0, 4096);
     const platformId = (req.body.platform_id || 'default').toString().trim();
@@ -3052,11 +3045,11 @@ app.post('/api/telegram/loan', upload.single('photo'), async (req, res) => {
 /* ---------------------------------------------------------
    Loan order endpoint (ONLY notify Telegram)
 --------------------------------------------------------- */
-app.post('/api/order/loan', upload.fields([
+app.post('/api/order/loan', withImageUpload(upload.fields([
   { name: 'front', maxCount: 1 },
   { name: 'back', maxCount: 1 },
   { name: 'hand', maxCount: 1 }
-]), async (req, res) => {
+])), async (req, res) => {
   try {
     const {
       userId: bodyUserId,
