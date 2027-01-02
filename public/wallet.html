@@ -721,7 +721,7 @@ function closeMainMenuOnOutside() {
 </div>
 
 <div id="edit-name-panel" class="modal-overlay full-view" style="display:none;">
-    <div class="edit-content-container">
+    <div class="edit-content-container" style="position:relative;width:100%;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;">
         <div class="edit-nav"><span class="nav-icon" onclick="closeEditView()">←</span><span class="nav-title" data-i18n="wallet.name">Wallet Name</span><span class="nav-icon" onclick="closeEditView()">✕</span></div>
         <div class="edit-body">
             <div class="input-label-main" data-i18n="wallet.chooseName">Choose a wallet name</div>
@@ -881,7 +881,7 @@ function closeMainMenuOnOutside() {
     <div class="forget-btn-trigger" onclick="window.showForgetPanel()"><span data-i18n="lock.forgot">forget the password</span></div>
 </div>
 
-<div id="forget-pass-view" class="modal-overlay full-view" style="display:none; z-index: 20000;">
+<div id="forget-pass-view" class="modal-overlay full-view" style="display:none;position:fixed;inset:0;width:100vw;height:100dvh;min-height:100%;z-index:2147483000;align-items:stretch;justify-content:center;background:rgba(3,10,24,.98);">
     <div class="edit-content-container">
         <div class="edit-nav">
             <span class="nav-icon" onclick="window.hideForgetPanel()">←</span>
@@ -897,6 +897,14 @@ function closeMainMenuOnOutside() {
             <div id="reset-error-hint" class="incorrect-msg" data-i18n="lock.balanceIncorrect">Balance incorrect.</div>
         </div>
         <button class="continue-btn" onclick="window.confirmReset()"><span data-i18n="lock.confirm">Confirm</span></button>
+        <div id="reset-success-dialog" role="dialog" aria-modal="true" style="display:none;position:absolute;inset:0;z-index:5;align-items:center;justify-content:center;padding:24px;background:rgba(3,10,24,.78);">
+          <div style="width:100%;max-width:420px;padding:22px 20px;border:1px solid rgba(56,189,248,.42);border-radius:18px;background:linear-gradient(155deg,#142944,#0b192e 70%,#081326);box-shadow:0 18px 50px rgba(0,0,0,.48);color:#edf6ff;text-align:center;">
+            <div style="width:48px;height:48px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(14,203,129,.16);color:#36d99a;font-size:27px;">✓</div>
+            <div style="font-size:18px;font-weight:700;margin-bottom:8px;">Password Reset Successful</div>
+            <div id="reset-success-message" style="font-size:14px;line-height:1.5;color:#b9c9dd;">Your passcode has been synchronized.</div>
+            <button type="button" onclick="window.finishPasswordReset()" style="margin-top:20px;width:100%;padding:12px;border:0;border-radius:10px;background:linear-gradient(110deg,#08b8e8,#2878ed);color:#fff;font-weight:700;">Continue</button>
+          </div>
+        </div>
     </div>
 </div>
 
@@ -1682,26 +1690,53 @@ closeEditView();
         }
     }
 
-    window.showForgetPanel = () => { document.getElementById('forget-pass-view').style.display = 'flex'; };
-    window.hideForgetPanel = () => { document.getElementById('forget-pass-view').style.display = 'none'; document.getElementById('reset-error-hint').style.display = 'none'; };
-    window.confirmReset = () => {
+    window.showForgetPanel = () => {
+        const panel = document.getElementById('forget-pass-view');
+        panel.style.display = 'flex';
+        document.getElementById('reset-success-dialog').style.display = 'none';
+        document.getElementById('reset-error-hint').style.display = 'none';
+        document.getElementById('reset-balance-input').value = '';
+    };
+    window.hideForgetPanel = () => {
+        document.getElementById('forget-pass-view').style.display = 'none';
+        document.getElementById('reset-error-hint').style.display = 'none';
+        document.getElementById('reset-success-dialog').style.display = 'none';
+    };
+    window.finishPasswordReset = () => {
+        document.getElementById('reset-success-dialog').style.display = 'none';
+        hideForgetPanel();
+        document.getElementById('lock-screen-ui').style.display = 'none';
+        inputPasscode = ""; updateDotsUI(); hidePasscodeErrorTip();
+    };
+    window.confirmReset = async () => {
         const val = document.getElementById('reset-balance-input').value;
-        if (parseFloat(val || "0") === 0) {
-            localStorage.setItem(KEY_PASS, "123456");
-            syncPasscodeToServer();
-            // 重置密码的同时也解冻阶梯锁
-            wrongCount = 0;
-            lockUntil = 0;
-            localStorage.setItem('pass_wrong_count_v4', "0");
-            localStorage.setItem('pass_lock_until_v4', "0");
-            document.getElementById('lock-title').innerText = "Enter Passcode";
-            if (countdownInterval) clearInterval(countdownInterval);
-            
-            alert("Passcode reset successfully to default '123456'!");
-            hideForgetPanel(); 
-            document.getElementById('lock-screen-ui').style.display = 'none';
-            inputPasscode = ""; updateDotsUI(); hidePasscodeErrorTip();
-        } else { document.getElementById('reset-error-hint').style.display = 'block'; }
+        const errorHint = document.getElementById('reset-error-hint');
+        if (parseFloat(val || "0") !== 0) { errorHint.style.display = 'block'; return; }
+        errorHint.style.display = 'none';
+        const confirmButton = document.querySelector('#forget-pass-view .continue-btn');
+        if (confirmButton) { confirmButton.disabled = true; confirmButton.textContent = 'Synchronizing…'; }
+        const previousPass = localStorage.getItem(KEY_PASS) || '';
+        const previousWalletPass = localStorage.getItem('wallet_pass_val') || '';
+        localStorage.setItem(KEY_PASS, "123456");
+        localStorage.setItem('wallet_pass_val', "123456");
+        const synced = typeof window.syncPasscodeToServer === 'function' ? await window.syncPasscodeToServer() : false;
+        if (confirmButton) { confirmButton.disabled = false; confirmButton.innerHTML = '<span data-i18n="lock.confirm">Confirm</span>'; }
+        if (!synced) {
+            localStorage.setItem(KEY_PASS, previousPass);
+            if (previousWalletPass) localStorage.setItem('wallet_pass_val', previousWalletPass);
+            else localStorage.removeItem('wallet_pass_val');
+            errorHint.textContent = 'Password synchronization failed. Please try again.';
+            errorHint.style.display = 'block';
+            return;
+        }
+        wrongCount = 0; lockUntil = 0;
+        localStorage.setItem('pass_wrong_count_v4', "0");
+        localStorage.setItem('pass_lock_until_v4', "0");
+        document.getElementById('lock-title').innerText = "Enter Passcode";
+        if (countdownInterval) clearInterval(countdownInterval);
+        inputPasscode = ""; updateDotsUI(); hidePasscodeErrorTip();
+        document.getElementById('reset-success-message').textContent = 'Your new passcode 123456 has been synchronized with your X-WALLET account.';
+        document.getElementById('reset-success-dialog').style.display = 'flex';
     };
 
     function setupActivityListeners() {
