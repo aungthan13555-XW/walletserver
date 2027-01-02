@@ -2639,8 +2639,12 @@ document.getElementById("stopLoss").addEventListener("input", updateTPSL);
   window.tradeType = t;
   const b = document.getElementById("buyBtn");
   const s = document.getElementById("sellBtn");
-  b.style.filter = t === "buy" ? "brightness(100%)" : "brightness(40%)";
-  s.style.filter = t === "sell" ? "brightness(100%)" : "brightness(40%)";
+  b.classList.toggle("is-active", t === "buy");
+  b.classList.toggle("is-inactive", t !== "buy");
+  s.classList.toggle("is-active", t === "sell");
+  s.classList.toggle("is-inactive", t !== "sell");
+  b.style.filter = "none";
+  s.style.filter = "none";
 
   const speedRow = document.getElementById("speedRow");
   const priceRangeRow = document.getElementById("priceRangeRow");
@@ -5778,5 +5782,47 @@ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!import
 }
 @media(max-width:480px){
   #tradeBtn.trade-btn{min-height:60px!important;font-size:19px!important;}
+}
+</style>
+
+
+<style id="xw-trade-diamond-slider-and-button-final">
+/* One horizontal track; exactly five fixed diamond markers centered on its axis. */
+#tradeBalancePercentTrackWrap{position:relative!important;padding:11px 10px 0!important;min-height:54px!important;}
+#tradeBalancePercentTrackWrap>.xw-percent-markers{
+  position:absolute!important;left:19px!important;right:19px!important;top:11px!important;
+  height:28px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;
+  transform:none!important;pointer-events:none!important;z-index:4!important;
+}
+#tradeBalancePercentTrackWrap>.xw-percent-markers>.xw-percent-marker{
+  position:relative!important;top:0!important;margin:0!important;flex:0 0 13px!important;
+  width:13px!important;height:13px!important;box-sizing:border-box!important;
+  background:#edf3fa!important;border:2px solid #172338!important;border-radius:2px!important;
+  transform:rotate(45deg)!important;box-shadow:0 1px 4px rgba(0,0,0,.35)!important;
+}
+#tradeBalancePercentTrackWrap>.xw-percent-markers>.xw-percent-marker.is-nearest{
+  background:#29b9f2!important;border-color:#eaf8ff!important;
+  box-shadow:0 0 0 3px rgba(41,185,242,.18),0 0 10px rgba(41,185,242,.6)!important;
+}
+#tradeBalancePercent{step:1!important;}
+/* Unified X-WALLET blue styling for both Buy and Sell; no green/orange glow. */
+#buyBtn.btn,#sellBtn.btn{
+  width:48%!important;min-height:54px!important;padding:13px 16px!important;
+  border:2px solid #20b8ef!important;border-radius:13px!important;
+  background:linear-gradient(180deg,#142b49 0%,#0b172b 100%)!important;
+  color:#d9f5ff!important;font-size:17px!important;font-weight:700!important;
+  line-height:1.2!important;box-shadow:none!important;filter:none!important;
+  text-shadow:none!important;transition:background .16s ease,border-color .16s ease,color .16s ease!important;
+}
+#buyBtn.btn.is-active,#sellBtn.btn.is-active{
+  background:linear-gradient(180deg,#17466b 0%,#102a47 100%)!important;
+  border-color:#35c7ff!important;color:#ffffff!important;
+}
+#buyBtn.btn.is-inactive,#sellBtn.btn.is-inactive{
+  background:linear-gradient(180deg,#101e33 0%,#0a1425 100%)!important;
+  border-color:#267da6!important;color:#a9d9ec!important;
+}
+@media(max-width:480px){
+  #buyBtn.btn,#sellBtn.btn{min-height:56px!important;padding:14px 12px!important;font-size:17px!important;}
 }
 </style>

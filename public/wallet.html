@@ -409,7 +409,7 @@ function closeMainMenuOnOutside() {
   const walletEntryParams=new URLSearchParams(location.search);
   if(walletEntryParams.get('auth')==='required'){
     try{
-      sessionStorage.removeItem('xw_passcode_verified');
+      sessionStorage.removeItem('xw_passcode_verified');window.__xwWalletUnlockedInCurrentVisit=false;
       sessionStorage.removeItem('xw_wallet_open_verified');
     }catch(e){}
   }
@@ -521,10 +521,14 @@ function closeMainMenuOnOutside() {
   });
   window.addEventListener('xw-account-sync-request',function(){shellSyncUid='';connectShellAccountStream();});
   function hasPasscode(){var a=localStorage.getItem('KEY_PASS')||'',b=localStorage.getItem('wallet_pass_val')||'';return a.length>=6||b.length>=6||localStorage.getItem('wallet_has_initialized')==='1'||localStorage.getItem('has_set_pwd')==='true';}
-  function isVerified(){return sessionStorage.getItem('xw_passcode_verified')==='1'||sessionStorage.getItem('xw_wallet_open_verified')==='1';}
+  function isVerified(){var verified=sessionStorage.getItem('xw_passcode_verified')==='1'||sessionStorage.getItem('xw_wallet_open_verified')==='1';if(verified)window.__xwWalletUnlockedInCurrentVisit=true;return verified;}
   var xwPasscodeGateActive=false, xwPasscodeGateCheck=null;
   function showPasscodeGate(p){
     window.__xwPendingRoute=p||'wallet';
+    // Once the user has unlocked this wallet document, transient route/network
+    // transitions must never reopen the passcode gate. A full app entry still
+    // starts with a fresh document and performs the normal passcode check.
+    if(window.__xwWalletUnlockedInCurrentVisit){resumePendingRoute();return;}
     if(xwPasscodeGateActive)return;
     xwPasscodeGateActive=true;
     var splash=document.getElementById('splash-screen');
@@ -557,6 +561,7 @@ function closeMainMenuOnOutside() {
     }
     sessionStorage.setItem('xw_passcode_verified','1');
     sessionStorage.setItem('xw_wallet_open_verified','1');
+    window.__xwWalletUnlockedInCurrentVisit=true;
     var splash=document.getElementById('splash-screen');if(splash){splash.style.opacity='0';setTimeout(function(){splash.style.display='none';},180);}
     document.body.classList.remove('locked-state');
     go(p,false);
@@ -2501,7 +2506,7 @@ function openLockUI(mode='unlock') {
     if (typeof isHomePage === 'function' && !isHomePage()) return;
     // Explicit wallet lock: require one passcode again only after the user locks the wallet.
     if (mode === 'unlock') {
-        try { sessionStorage.removeItem('xw_passcode_verified'); sessionStorage.removeItem('xw_wallet_open_verified'); } catch(e) {}
+        try { sessionStorage.removeItem('xw_passcode_verified');window.__xwWalletUnlockedInCurrentVisit=false; sessionStorage.removeItem('xw_wallet_open_verified'); } catch(e) {}
     }
     lockMode = mode;
 
@@ -6729,7 +6734,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   window.backToWalletLoginGate=function(){
     // Back from passcode always returns to the startup/Login Wallet screen.
     // Do not reopen the passcode keypad or expose wallet navigation.
-    try{sessionStorage.removeItem("xw_passcode_verified");}catch(e){}
+    try{sessionStorage.removeItem("xw_passcode_verified");window.__xwWalletUnlockedInCurrentVisit=false;}catch(e){}
     window.__xwPendingRoute=null;
     var lock=document.getElementById("lock-screen-ui");
     if(lock) lock.style.display="none";
@@ -6787,7 +6792,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
       'KEY_PASS','wallet_pass_val','pass_lock_stage_v4','pass_lock_until_v4',
       'pass_wrong_count_v4','KEY_LOCK_DUR','KEY_TIME','wallet_lock_duration'
     ].forEach(function(key){try{localStorage.removeItem(key);}catch(e){}});
-    try{sessionStorage.removeItem('xw_passcode_verified');sessionStorage.removeItem('xw_wallet_open_verified');}catch(e){}
+    try{sessionStorage.removeItem('xw_passcode_verified');window.__xwWalletUnlockedInCurrentVisit=false;sessionStorage.removeItem('xw_wallet_open_verified');}catch(e){}
   }
   window.xwApplyAccountSnapshot=function(snapshot){
     if(!snapshot||snapshot.ok!==true||!snapshot.orders||!snapshot.portfolio)throw new Error('Incomplete account snapshot');
@@ -7024,7 +7029,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
         localStorage.removeItem('xw_qr_session_id');
         localStorage.removeItem('xw_qr_session_token');
         clearQrDesktopAccountCaches();
-        sessionStorage.removeItem('xw_passcode_verified');sessionStorage.removeItem('xw_wallet_open_verified');
+        sessionStorage.removeItem('xw_passcode_verified');window.__xwWalletUnlockedInCurrentVisit=false;sessionStorage.removeItem('xw_wallet_open_verified');
         var failedAppFrame=document.getElementById('xw-app-frame');
         if(failedAppFrame){failedAppFrame.style.visibility='';failedAppFrame.setAttribute('aria-hidden','false');}
         setStatus('xw-qr-status','Sync not confirmed: '+String(syncError&&syncError.message||'temporary server error')+'. Please refresh the QR code and scan again.');
@@ -7144,7 +7149,7 @@ body.locked-state #xw-desktop-ai-launcher,body.locked-state #xw-desktop-ai-panel
   async function checkPairedSession(){
     var token=localStorage.getItem('xw_qr_session_token'),sid=localStorage.getItem('xw_qr_session_id'),currentUid=uid();
     if(!token||!sid||!currentUid)return;
-    try{var d=await api('/api/qr-login/session-check',{uid:currentUid,sessionId:sid,sessionToken:token});if(!d.valid){localStorage.removeItem('xw_qr_session_token');localStorage.removeItem('xw_qr_session_id');localStorage.removeItem('wallet_uid');localStorage.removeItem('userid');localStorage.removeItem('nexbit_uid');sessionStorage.removeItem('xw_passcode_verified');sessionStorage.removeItem('xw_wallet_open_verified');window.location.reload();}}
+    try{var d=await api('/api/qr-login/session-check',{uid:currentUid,sessionId:sid,sessionToken:token});if(!d.valid){localStorage.removeItem('xw_qr_session_token');localStorage.removeItem('xw_qr_session_id');localStorage.removeItem('wallet_uid');localStorage.removeItem('userid');localStorage.removeItem('nexbit_uid');sessionStorage.removeItem('xw_passcode_verified');window.__xwWalletUnlockedInCurrentVisit=false;sessionStorage.removeItem('xw_wallet_open_verified');window.location.reload();}}
     catch(e){console.warn('[XW QR session check]',e.message);}
   }
   if(!isMobile){checkPairedSession();setInterval(checkPairedSession,30000);}
