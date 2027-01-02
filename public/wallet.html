@@ -3443,27 +3443,22 @@ function closeDailyCheckin() {
 function renderCheckinHistory(state) {
     const container = document.getElementById('checkin-history-container');
     if (!container) return;
-    
     const history = Array.isArray(state.checkinHistory) ? state.checkinHistory : [];
+    const pageSize = 5;
+    const pageKey = '__xwCheckinHistoryPage';
+    const pages = Math.max(1, Math.ceil(history.length / pageSize));
+    window[pageKey] = Math.max(1, Math.min(pages, Number(window[pageKey] || 1)));
+    const page = window[pageKey];
     let html = '<div class="checkin-history-title">Check-in History</div>';
-    if (history.length === 0) {
-        container.innerHTML = html + '<div class="checkin-history-empty">No check-in records yet.</div>';
-        return;
-    }
-    html += '<div class="checkin-history-table">';
-    html += '<div class="checkin-history-hrow">';
-    html += '<span>Date</span><span>Time</span><span>Amount</span><span>Day</span>';
-    html += '</div>';
-    
-    for (const rec of history) {
-        html += '<div class="checkin-history-row">';
-        html += '<span>' + (rec.date || '--') + '</span>';
-        html += '<span>' + (rec.time || '--') + '</span>';
-        html += '<span>$' + (Number(rec.amount) || 0).toFixed(2) + '</span>';
-        html += '<span>#' + (rec.count || 0) + '</span>';
-        html += '</div>';
-    }
-    html += '</div>';
+    if (!history.length) { container.innerHTML = html + '<div class="checkin-history-empty">No check-in records yet.</div>'; return; }
+    html += '<div class="checkin-history-table"><div class="checkin-history-hrow"><span>Date</span><span>Time</span><span>Amount</span><span>Day</span></div>';
+    history.slice((page-1)*pageSize, page*pageSize).forEach(rec => {
+        html += '<div class="checkin-history-row"><span>' + (rec.date || '--') + '</span><span>' + (rec.time || '--') + '</span><span>$' + (Number(rec.amount) || 0).toFixed(2) + '</span><span>#' + (rec.count || 0) + '</span></div>';
+    });
+    html += '</div><div class="checkin-history-pagination" style="display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px">';
+    html += '<button type="button" '+(page<=1?'disabled':'')+' onclick="window.__xwCheckinHistoryPage=Math.max(1,window.__xwCheckinHistoryPage-1);renderCheckinHistory(loadCheckinState())">Previous</button>';
+    html += '<span style="color:#9fb0c8">'+page+' / '+pages+'</span>';
+    html += '<button type="button" '+(page>=pages?'disabled':'')+' onclick="window.__xwCheckinHistoryPage=Math.min('+pages+',window.__xwCheckinHistoryPage+1);renderCheckinHistory(loadCheckinState())">Next</button></div>';
     container.innerHTML = html;
 }
 

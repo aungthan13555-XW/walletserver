@@ -2684,6 +2684,9 @@ document.getElementById("stopLoss").addEventListener("input", updateTPSL);
     priceRangeRow.style.display = "none";
     if (speedHint) speedHint.style.display = "none";
   }
+  // Re-apply the selected percentage immediately after switching sides.
+  const percentControl = document.getElementById('tradeBalancePercent');
+  if (percentControl) percentControl.dispatchEvent(new Event('input', { bubbles: true }));
   updateSpeedProfitPreview();
 }
 

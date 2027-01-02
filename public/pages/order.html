@@ -97,7 +97,7 @@ function makeCard(item){
  const o=item.data||{},type=item.type;
  const id=first(o,['orderId','id','tradeId','transactionId'],'—');
  let details=[];
- if(type==='checkin'){details.push('Check-in day: #'+first(o,['day'],'—'));details.push('Reward: $'+money(first(o,['amount','reward'],0)));}
+ if(type==='checkin'){details.push('Check-in day: #'+first(o,['day','count'],'—'));details.push('Reward: $'+money(first(o,['amount','reward'],0)));} 
  else if(type==='roulette'){details.push('Reward type: Lucky Roulette');details.push('Reward: $'+money(first(o,['amount','bonusAmount','reward'],0)));}
  else if(type==='referral'){details.push('Invited user: '+first(o,['buyer','fromUid','inviteeUid'],'—'));details.push('Eligible amount: $'+money(first(o,['amount'],0)));details.push('Commission: $'+money(first(o,['commission','reward'],0)));}
  else if(type==='transfers'){details.push('Direction: '+(o.direction==='sent'?'Sent':'Received'));details.push('Asset: '+first(o,['coin'],'—'));details.push('Amount: '+num(first(o,['amount'],0)));details.push('Fee: '+num(first(o,['fee'],0)));details.push('Counterparty UID: '+first(o,[o.direction==='sent'?'toUid':'fromUid'],'—'));}
