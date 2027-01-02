@@ -5804,7 +5804,32 @@ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!import
   background:#29b9f2!important;border-color:#eaf8ff!important;
   box-shadow:0 0 0 3px rgba(41,185,242,.18),0 0 10px rgba(41,185,242,.6)!important;
 }
-#tradeBalancePercent{step:1!important;}
+/* Keep the native range only as the 1%-step interaction layer; never render its thumb.
+   The five authored diamonds are the only visible markers, including at 100%. */
+#tradeBalancePercent{
+  step:1!important;
+  width:calc(100% - 38px)!important;
+  height:28px!important;
+  margin:0 19px!important;
+  padding:0!important;
+  background:transparent!important;
+  touch-action:pan-y!important;
+}
+#tradeBalancePercent::-webkit-slider-runnable-track{
+  height:2px!important;background:#e9edf4!important;border:0!important;border-radius:2px!important;
+}
+#tradeBalancePercent::-moz-range-track{
+  height:2px!important;background:#e9edf4!important;border:0!important;border-radius:2px!important;
+}
+#tradeBalancePercent::-webkit-slider-thumb{
+  -webkit-appearance:none!important;appearance:none!important;
+  width:0!important;height:0!important;margin:0!important;padding:0!important;
+  border:0!important;background:transparent!important;box-shadow:none!important;
+}
+#tradeBalancePercent::-moz-range-thumb{
+  width:0!important;height:0!important;margin:0!important;padding:0!important;
+  border:0!important;background:transparent!important;box-shadow:none!important;
+}
 /* Unified X-WALLET blue styling for both Buy and Sell; no green/orange glow. */
 #buyBtn.btn,#sellBtn.btn{
   width:48%!important;min-height:42px!important;padding:9px 12px!important;
