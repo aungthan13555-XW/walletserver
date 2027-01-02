@@ -243,7 +243,7 @@ button:disabled {
 .custom-select-option.selected { background: rgba(0, 210, 255, 0.25); color: #00d2ff; font-weight: 600; }
 .custom-select-options::-webkit-scrollbar { width: 6px; }
 .custom-select-options::-webkit-scrollbar-thumb { background: rgba(0, 210, 255, 0.3); border-radius: 3px; }
-</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
+</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="withdraw";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=withdraw');}})();</script>
 <style id="xw-requested-front-fixes">
 #xwWithdrawAmountGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;width:100%;margin:10px 0}
@@ -1331,4 +1331,17 @@ button:disabled,.btn:disabled,[type=submit]:disabled{background:#26364c!importan
 small,.muted,.hint,.description,.sub-text{color:#a9bdd8!important}
 hr{border-color:rgba(93,151,216,.22)!important}
 </style>
+
+<style id="xw-v114-embedded-page-bottom-spacing-withdraw">
+/* This document is hosted inside the Wallet iframe. The outer shell already reserves
+   the complete bottom-navigation area, so the embedded page must not reserve it again. */
+html, body {
+  box-sizing: border-box!important;
+  min-height: 100%!important;
+}
+@media (max-width: 850px) {
+  body { padding-bottom: 12px!important; }
+}
+</style>
+
 </body></html>

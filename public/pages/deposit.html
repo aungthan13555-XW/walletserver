@@ -287,7 +287,7 @@ input::-webkit-input-placeholder {
 }
 .center-toast-box .toast-btn:hover { background: rgba(0,210,255,0.2); }
 @keyframes toastFadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
+</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
 <style id="xw-deposit-layout-v4">
 html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f20!important}
 .app-container{width:100%!important;display:flex!important;justify-content:center!important;padding:18px 14px 90px!important;box-sizing:border-box!important}
@@ -1443,6 +1443,19 @@ hr{border-color:rgba(93,151,216,.22)!important}
   setInterval(refreshAddresses, refreshMs);
 })();
 </script>
+
+
+<style id="xw-v114-embedded-page-bottom-spacing-deposit">
+/* This document is hosted inside the Wallet iframe. The outer shell already reserves
+   the complete bottom-navigation area, so the embedded page must not reserve it again. */
+html, body {
+  box-sizing: border-box!important;
+  min-height: 100%!important;
+}
+@media (max-width: 850px) {
+  body { padding-bottom: 12px!important; }
+}
+</style>
 
 </body></html>
 <style id="xw-deposit-dark-field-surface-final">

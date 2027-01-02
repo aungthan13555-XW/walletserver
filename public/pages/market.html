@@ -407,7 +407,7 @@ body{
   .trade-row .t-qty{width:65px}.trade-row .t-time{width:58px}
   .trade-row{padding:2px 10px;font-size:11px}
 }
-</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style><style id="xw-market-layout-v4">
+</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style><style id="xw-market-layout-v4">
 html,body{width:100%!important;max-width:100%!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;background:#080f20!important}
 body{padding:0 0 96px!important;margin:0!important;box-sizing:border-box!important}
 .container{display:block!important;width:100%!important;max-width:1500px!important;margin:0 auto!important;padding:18px clamp(12px,2vw,28px)!important;box-sizing:border-box!important;float:none!important}
@@ -1650,4 +1650,17 @@ new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&
 :root[data-xw-theme="light"]{color-scheme:light!important}html[data-xw-theme="light"] body{background:#f4f7fb!important;color:#17243a!important}html[data-xw-theme="light"] .modal-content,html[data-xw-theme="light"] .panel,html[data-xw-theme="light"] .card,html[data-xw-theme="light"] .menu-box,html[data-xw-theme="light"] .trade-form-container,html[data-xw-theme="light"] #chart-section{background:#fff!important;color:#17243a!important;border-color:#d5dfec!important}html[data-xw-theme="classic"]{--xw-accent:#00b8d9;color-scheme:dark!important}html[data-xw-theme="dark"]{color-scheme:dark!important}@media(prefers-color-scheme:light){html[data-xw-theme="system"]{color-scheme:light!important}html[data-xw-theme="system"] body{background:#f4f7fb!important;color:#17243a!important}}@media(prefers-color-scheme:dark){html[data-xw-theme="system"]{color-scheme:dark!important}}
 </style>
 <script id="xw-v114-theme-bridge">(function(){function apply(v){v=v||localStorage.getItem('xw_theme_mode')||'dark';document.documentElement.dataset.xwTheme=v;document.body.dataset.xwTheme=v}apply();window.addEventListener('storage',e=>{if(e.key==='xw_theme_mode')apply(e.newValue)});window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='XW_PREFERENCES'){localStorage.setItem('xw_theme_mode',e.data.theme||'dark');apply(e.data.theme)}});window.parent!==window&&window.parent.postMessage({type:'XW_PREFERENCES_READY'},location.origin)})();</script>
+
+<style id="xw-v114-embedded-page-bottom-spacing-market">
+/* This document is hosted inside the Wallet iframe. The outer shell already reserves
+   the complete bottom-navigation area, so the embedded page must not reserve it again. */
+html, body {
+  box-sizing: border-box!important;
+  min-height: 100%!important;
+}
+@media (max-width: 850px) {
+  body { padding-bottom: 12px!important; }
+}
+</style>
+
 </body></html>

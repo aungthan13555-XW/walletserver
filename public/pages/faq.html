@@ -54,4 +54,17 @@ window.addEventListener('storage',function(e){if(e.key==='nexbit_language')apply
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){apply(localStorage.getItem('nexbit_language')||'en')},{once:true});else apply(localStorage.getItem('nexbit_language')||'en');
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
+
+<style id="xw-v114-embedded-page-bottom-spacing-faq">
+/* This document is hosted inside the Wallet iframe. The outer shell already reserves
+   the complete bottom-navigation area, so the embedded page must not reserve it again. */
+html, body {
+  box-sizing: border-box!important;
+  min-height: 100%!important;
+}
+@media (max-width: 850px) {
+  body { padding-bottom: 12px!important; }
+}
+</style>
+
 </body></html>

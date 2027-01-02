@@ -348,7 +348,7 @@
     height: 52px;
   }
 }
-</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{padding-bottom:110px!important;max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
+</style><style id="xw-page-global-v3">html,body{background:#080f20!important;color:#eef5ff!important;min-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}body{max-width:100%!important}*,*::before,*::after{box-sizing:border-box}img,video,canvas,svg{max-width:100%}button,a{touch-action:manipulation}</style>
 <script id="xw-v95-route-passcode-guard">(function(){try{if(sessionStorage.getItem('xw_passcode_verified')!=='1'){var v="ai-bot";location.replace('/wallet.html?view='+encodeURIComponent(v));}}catch(e){location.replace('/wallet.html?view=ai-bot');}})();</script>
 <style id="xw-v97-ai-fullpage-chat">
 html,body{height:100%!important;min-height:100%!important;overflow:hidden!important;background:#080f20!important}body{padding:0!important;margin:0!important}
@@ -763,4 +763,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 new MutationObserver(function(records){records.forEach(function(r){r.addedNodes&&r.addedNodes.forEach(function(n){if(n.nodeType===1||n.nodeType===3)scan(n)})})}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
+
+<style id="xw-v114-embedded-page-bottom-spacing-ai-bot">
+/* This document is hosted inside the Wallet iframe. The outer shell already reserves
+   the complete bottom-navigation area, so the embedded page must not reserve it again. */
+html, body {
+  box-sizing: border-box!important;
+  min-height: 100%!important;
+}
+@media (max-width: 850px) {
+  body { padding-bottom: 12px!important; }
+}
+</style>
+
 </body></html>
