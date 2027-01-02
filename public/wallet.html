@@ -8250,6 +8250,75 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 }
 </style>
 
+
+<style id="xw-v114-single-bottom-divider-and-ai-float">
+@media(max-width:768px){
+  /* Keep one separator only: the navigation owns the top border. */
+  #xw-mobile-bottom-nav{border-top:1px solid rgba(72,143,220,.28)!important;outline:0!important;box-shadow:none!important}
+  #xw-app-shell:after,#xw-app-frame:after{display:none!important}
+  #xw-app-frame{border-bottom:0!important;outline:0!important}
+  #xw-mobile-bottom-nav .xw-ai-nav-avatar{
+    position:relative!important;width:42px!important;height:42px!important;
+    border:1px solid rgba(46,174,255,.78)!important;border-radius:50%!important;
+    background:radial-gradient(circle at 50% 45%,rgba(22,145,255,.34),rgba(5,24,55,.92) 70%)!important;
+    box-shadow:0 0 9px rgba(25,153,255,.75),inset 0 0 10px rgba(37,166,255,.28)!important;
+    animation:xwAiFloatGlow 2.8s ease-in-out infinite!important;
+  }
+  #xw-mobile-bottom-nav .xw-ai-nav-avatar svg{
+    width:29px!important;height:29px!important;stroke:#d9f4ff!important;fill:none!important;
+    stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important;
+    filter:drop-shadow(0 0 4px rgba(35,173,255,.9))!important;
+  }
+  #xw-mobile-bottom-nav button[data-page="ai-bot"]{gap:3px!important}
+}
+@keyframes xwAiFloatGlow{
+  0%,100%{transform:translateY(0);box-shadow:0 0 8px rgba(25,153,255,.65),inset 0 0 8px rgba(37,166,255,.22)}
+  50%{transform:translateY(-4px);box-shadow:0 0 17px rgba(25,174,255,.95),0 0 28px rgba(25,125,255,.35),inset 0 0 13px rgba(37,166,255,.38)}
+}
+/* During iframe navigation, only the parent splash is visible; never expose child
+   password/login UI through the loading state. */
+#xw-app-loading-overlay{position:fixed!important;inset:0!important;z-index:2147483000!important;background:#080f20!important;display:none;align-items:center!important;justify-content:center!important;pointer-events:auto!important}
+#xw-app-loading-overlay img{width: min(28vw,180px)!important;height:auto!important;object-fit:contain!important}
+</style>
+<script id="xw-v114-parent-single-logo-route-loader">
+(function(){
+  var frame=document.getElementById('xw-app-frame');
+  if(!frame||window.__xwSingleLogoRouteLoaderV114)return;
+  window.__xwSingleLogoRouteLoaderV114=true;
+  var overlay=document.getElementById('xw-app-loading-overlay');
+  if(!overlay){
+    overlay=document.createElement('div');overlay.id='xw-app-loading-overlay';
+    var img=document.createElement('img');img.alt='X-WALLET';img.src='/assets/xwallet-mark.png';
+    overlay.appendChild(img);document.body.appendChild(overlay);
+  }
+  var pending=false, timer=null;
+  function show(){overlay.style.display='flex';document.documentElement.style.overflow='hidden';document.body.style.overflow='hidden';}
+  function hide(){overlay.style.display='none';document.documentElement.style.overflow='';document.body.style.overflow='';pending=false;}
+  frame.addEventListener('load',function(){
+    try{
+      var doc=frame.contentDocument;
+      if(doc&&!doc.getElementById('xw-v114-single-bottom-divider-child')){
+        var style=doc.createElement('style');style.id='xw-v114-single-bottom-divider-child';
+        style.textContent='html,body{border-bottom:0!important;outline:0!important}body:after{display:none!important}';
+        (doc.head||doc.documentElement).appendChild(style);
+      }
+    }catch(e){}
+    if(pending){clearTimeout(timer);hide();}
+  });
+  var original=window.__xwNavigate;
+  if(typeof original==='function'&&!original.__xwWrappedV114){
+    var wrapped=function(){
+      var before=frame.getAttribute('src');
+      var result=original.apply(this,arguments);
+      var after=frame.getAttribute('src');
+      if(after&&after!==before){pending=true;clearTimeout(timer);timer=setTimeout(show,380);}
+      return result;
+    };
+    wrapped.__xwWrappedV114=true;window.__xwNavigate=wrapped;
+  }
+})();
+</script>
+
 </body>
 </html>
 

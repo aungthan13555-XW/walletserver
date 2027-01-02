@@ -5672,6 +5672,30 @@ html, body {
 }
 </style>
 
+
+<style id="xw-v114-single-moving-diamond-slider">
+/* One movable diamond only. Keep the five percentage labels as fixed reference points. */
+#tradeBalancePercentTrackWrap{padding-top:3px!important;padding-bottom:0!important;min-height:0!important;margin-top:0!important;margin-bottom:0!important}
+#tradeBalancePercentTrackWrap>.xw-percent-markers{display:none!important}
+#tradeBalancePercentTrack{position:relative!important}
+#tradeBalancePercent{position:relative!important;z-index:2!important;height:20px!important;margin:0 19px!important;width:calc(100% - 38px)!important}
+#tradeBalancePercent::-webkit-slider-thumb{
+ -webkit-appearance:none!important;appearance:none!important;width:14px!important;height:14px!important;
+ margin-top:-6px!important;border:2px solid #eaf8ff!important;border-radius:2px!important;
+ background:#29b9f2!important;transform:rotate(45deg)!important;
+ box-shadow:0 0 0 3px rgba(41,185,242,.18),0 0 10px rgba(41,185,242,.65)!important;
+}
+#tradeBalancePercent::-moz-range-thumb{
+ width:14px!important;height:14px!important;border:2px solid #eaf8ff!important;border-radius:2px!important;
+ background:#29b9f2!important;transform:rotate(45deg)!important;
+ box-shadow:0 0 0 3px rgba(41,185,242,.18),0 0 10px rgba(41,185,242,.65)!important;
+}
+#tradeBalancePercent::-webkit-slider-runnable-track{height:2px!important;background:#e9edf4!important}
+#tradeBalancePercent::-moz-range-track{height:2px!important;background:#e9edf4!important}
+#tradeBalancePercentTrackWrap .xw-percent-labels{margin-top:2px!important;line-height:1.15!important}
+#tradeBalancePercentTrackWrap>div[style*="justify-content:space-between"]{margin-top:2px!important;line-height:1.15!important}
+</style>
+
 </body></html>
 <style id="xw-v7-orderbook-responsive-alignment">
 html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
