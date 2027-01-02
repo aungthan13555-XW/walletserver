@@ -849,100 +849,120 @@ app.get('/api/recovery/snapshot/status/:uid', async (req, res) => {
 
 app.post('/api/recovery/snapshot/backup', async (req, res) => {
   try {
-    if (!db) return res.json({ ok: false, error: 'no-db' });
-    const { userId, phraseHash } = req.body;
-    if (!userId || !phraseHash) return res.status(400).json({ ok: false, error: 'missing fields' });
-    if (!isSafeUid(userId)) return res.status(400).json({ ok: false, error: 'invalid uid' });
-
-    // 1. 保存 uid → hash 映射
-    await db.ref(`recovery/${phraseHash}`).set({
-      userId,
-      created: now()
-    });
-    await db.ref(`users/${userId}/recoveryHash`).set(phraseHash);
-
-    // 2. 读取用户余额
-    const balSnap = await db.ref(`users/${userId}/balance`).once('value');
-    const balance = safeNumber(balSnap.val(), 0);
-
-    // 3. 从 orders/ 路径汇聚用户全部订单 → portfolio
-    const orderTypes = ['recharge', 'withdraw', 'buysell', 'swap', 'plan'];
-    const portfolioMap = {};
-    const allOrders = { recharge: [], withdraw: [], buysell: [], swap: [], plan: [] };
-
-    const snapshots = await Promise.all(
-      orderTypes.map(t => db.ref(`orders/${t}`).once('value'))
-    );
-
-    for (let i = 0; i < orderTypes.length; i++) {
-      const t = orderTypes[i];
-      const snap = snapshots[i];
-      const raw = snap.exists() ? snap.val() : {};
-      const orders = Object.values(raw).filter(o => o.userId === userId || o.user === userId);
-      for (const o of orders) {
-        o.orderType = t;
-        if (t === 'buysell') {
-          o.type = o.side || o.tradeType || o.type || 'buy';
-          const coin = o.coin || '';
-          const coinQty = Number(o.coinQty || o.qty || o.quantity || 0);
-          const isBuy = (String(o.side || o.tradeType || o.type || '').toLowerCase() === 'buy');
-          if (coin && coinQty > 0) {
-            portfolioMap[coin] = (portfolioMap[coin] || 0) + (isBuy ? coinQty : -coinQty);
-          }
-        }
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
+    const { userId, phraseHash, password } = req.body || {};
+    if (!userId || !phraseHash || !password) return res.status(400).json({ ok:false, error:'missing-fields' });
+    if (!isSafeUid(String(userId)) || !/^[a-f0-9]{64}$/i.test(String(phraseHash))) return res.status(400).json({ ok:false, error:'invalid-request' });
+    const userRef = db.ref(`users/${userId}`);
+    const userSnap = await userRef.once('value');
+    if (!userSnap.exists()) return res.status(404).json({ ok:false, error:'user-not-found' });
+    const userDataRaw = userSnap.val() || {};
+    let passwordOk = false;
+    if (userDataRaw.passwordHash) {
+      passwordOk = await bcrypt.compare(String(password), String(userDataRaw.passwordHash));
+    } else {
+      const legacyPassword = userDataRaw.settings && userDataRaw.settings.loginPassword;
+      if (legacyPassword != null) {
+        const a = Buffer.from(String(password)); const b = Buffer.from(String(legacyPassword));
+        passwordOk = a.length === b.length && crypto.timingSafeEqual(a, b);
       }
-      allOrders[t] = sortByTimeDesc(orders);
     }
+    if (!passwordOk) return res.status(401).json({ ok:false, error:'incorrect-password' });
 
-    const portfolio = {};
-    for (const [coin, qty] of Object.entries(portfolioMap)) {
-      if (qty > 0.0000001) portfolio[coin] = Number(qty.toFixed(6));
+    // Keep the phrase hash only; never persist the plaintext recovery phrase or login password.
+    const existing = await db.ref(`recovery/${phraseHash}`).once('value');
+    if (existing.exists() && String((existing.val() || {}).userId || '') !== String(userId))
+      return res.status(409).json({ ok:false, error:'recovery-phrase-already-linked' });
+
+    const orderTypes = ['recharge','withdraw','buysell','swap','plan','loans'];
+    const orderSnaps = await Promise.all(orderTypes.map(t => db.ref(`orders/${t}`).once('value')));
+    const orders = {};
+    for (let i=0;i<orderTypes.length;i++) {
+      const raw = orderSnaps[i].val() || {};
+      orders[orderTypes[i]] = Object.entries(raw).filter(([,o]) => o && String(o.userId || o.user || o.uid || '') === String(userId))
+        .map(([key,o]) => ({ ...o, orderId:o.orderId || key, orderType:orderTypes[i] }))
+        .sort((a,b) => Number(b.timestamp || 0)-Number(a.timestamp || 0));
     }
-
-    // 4. 全量快照写入 recovery/{hash}/snapshot
-    await db.ref(`recovery/${phraseHash}/snapshot`).set({
-      balance,
-      portfolio,
-      orders: allOrders,
-      updatedAt: now()
-    });
-
-    return res.json({ ok: true, balance, coinCount: Object.keys(portfolio).length });
+    const transferSnap = await db.ref(`users/${userId}/internalTransfers`).once('value');
+    const transfersRaw = transferSnap.val() || {};
+    const transfers = Object.entries(transfersRaw).map(([key,row]) => ({ ...(row || {}), orderId:(row && (row.orderId || row.transferId)) || key }))
+      .sort((a,b) => Number(b.timestamp || 0)-Number(a.timestamp || 0));
+    orders.transfers = transfers;
+    const balance = safeNumber(userDataRaw.balance, 0);
+    const portfolio = await calcPortfolio(String(userId));
+    // Strip authentication/session secrets from the client-restorable profile snapshot.
+    const safeUserData = { ...userDataRaw };
+    delete safeUserData.passwordHash;
+    delete safeUserData.deviceSessions;
+    delete safeUserData.recoveryHash;
+    if (safeUserData.settings && typeof safeUserData.settings === 'object') {
+      safeUserData.settings = { ...safeUserData.settings };
+      delete safeUserData.settings.loginPassword;
+      delete safeUserData.settings.withdrawPassword;
+    }
+    const snapshot = {
+      balance, portfolio, orders, transfers,
+      userData:safeUserData,
+      rewardState:{ checkinRecords:userDataRaw.checkinRecords || {}, dailyCheckinState:userDataRaw.dailyCheckinState || null,
+        signIn:userDataRaw.signIn || false, luckyWheelRecords:userDataRaw.luckyWheelRecords || {}, rouletteSpinConsumed:userDataRaw.rouletteSpinConsumed || '' },
+      settings:safeUserData.settings || {}, updatedAt:now()
+    };
+    await db.ref(`recovery/${phraseHash}`).set({ userId:String(userId), created:now(), snapshot });
+    await userRef.child('recoveryHash').set(String(phraseHash).toLowerCase());
+    return res.json({ ok:true, snapshotVersion:2, balance, coinCount:Object.keys(portfolio).length, orderCount:Object.values(orders).reduce((n,a)=>n+a.length,0) });
   } catch(e) {
     console.error('recovery snapshot backup error', e);
-    return res.status(500).json({ ok: false, error: e.message });
+    return res.status(500).json({ ok:false, error:'recovery-backup-failed' });
   }
 });
 
-// ===== 全量快照恢复（恢复词 → 完整钱包数据回传前端） =====
 app.post('/api/recovery/snapshot/restore', async (req, res) => {
   try {
-    if (!db) return res.json({ ok: false, error: 'no-db' });
-    const { phrase } = req.body;
-    if (!phrase) return res.status(400).json({ ok: false, error: 'missing phrase' });
-
-    const phraseHash = hashPhrase(phrase);
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
+    const body = req.body || {};
+    // New clients send phraseHash; older clients may send the phrase itself.
+    const phraseHash = /^[a-f0-9]{64}$/i.test(String(body.phraseHash || ''))
+      ? String(body.phraseHash).toLowerCase()
+      : (body.phrase ? hashPhrase(body.phrase) : '');
+    if (!phraseHash) return res.status(400).json({ ok:false, error:'missing-recovery-phrase' });
     const snap = await db.ref(`recovery/${phraseHash}`).once('value');
-
-    if (!snap.exists()) {
-      return res.json({ ok: false, error: 'phrase not found' });
+    if (!snap.exists()) return res.status(404).json({ ok:false, error:'phrase-not-found' });
+    const data = snap.val() || {};
+    const uid = String(data.userId || '');
+    if (!isSafeUid(uid) || !(await db.ref(`users/${uid}`).once('value')).exists())
+      return res.status(404).json({ ok:false, error:'recovered-user-not-found' });
+    // Restore the latest live Firebase state, not only the point-in-time backup snapshot.
+    const [userSnap, ...orderSnaps] = await Promise.all([
+      db.ref(`users/${uid}`).once('value'),
+      ...['recharge','withdraw','buysell','swap','plan','loans','transfers'].map(t=>db.ref(`orders/${t}`).once('value'))
+    ]);
+    const liveUser = userSnap.val() || {};
+    const types = ['recharge','withdraw','buysell','swap','plan','loans','transfers'];
+    const orders = {};
+    for (let i=0;i<types.length;i++) {
+      const type=types[i], raw=orderSnaps[i].val() || {};
+      orders[type]=Object.entries(raw).filter(([,o])=>o && (type==='transfers'
+        ? (String(o.fromUid||'')===uid || String(o.toUid||'')===uid)
+        : String(o.userId||o.user||o.uid||'')===uid))
+        .map(([key,o])=>({...o,orderId:o.orderId||key,orderType:type,
+          ...(type==='transfers'?{direction:String(o.fromUid||'')===uid?'sent':'received'}:{})}))
+        .sort((a,b)=>Number(b.timestamp||0)-Number(a.timestamp||0));
     }
-
-    const data = snap.val();
-    const uid = data.userId;
-    const snapshot = data.snapshot || {};
-
-    return res.json({
-      ok: true,
-      userId: uid,
-      balance: snapshot.balance || 0,
-      portfolio: snapshot.portfolio || {},
-      orders: snapshot.orders || { recharge: [], withdraw: [], buysell: [], swap: [], plan: [] },
-      updatedAt: snapshot.updatedAt || data.created
-    });
+    const transferSnap=await db.ref(`users/${uid}/internalTransfers`).once('value');
+    const transfers=transferSnap.exists()?Object.entries(transferSnap.val()||{}).map(([key,row])=>({...row,orderId:row.orderId||row.transferId||key})) : [];
+    const safeUserData={...liveUser};
+    delete safeUserData.passwordHash; delete safeUserData.deviceSessions; delete safeUserData.recoveryHash;
+    if(safeUserData.settings&&typeof safeUserData.settings==='object'){
+      safeUserData.settings={...safeUserData.settings}; delete safeUserData.settings.loginPassword; delete safeUserData.settings.withdrawPassword;
+    }
+    const rewardState={checkinRecords:liveUser.checkinRecords||{},dailyCheckinState:liveUser.dailyCheckinState||null,
+      signIn:liveUser.signIn||false,luckyWheelRecords:liveUser.luckyWheelRecords||{},rouletteSpinConsumed:liveUser.rouletteSpinConsumed||''};
+    return res.json({ ok:true, uid, userId:uid, userExists:true, balance:safeNumber(liveUser.balance,0),
+      portfolio:await calcPortfolio(uid), orders, transfers, userData:safeUserData, rewardState,
+      settings:safeUserData.settings||{}, syncedAt:now() });
   } catch(e) {
     console.error('recovery snapshot restore error', e);
-    return res.status(500).json({ ok: false, error: e.message });
+    return res.status(500).json({ ok:false, error:'recovery-restore-failed' });
   }
 });
 
@@ -2590,7 +2610,8 @@ async function saveOrder(type, data) {
     'noticeText',
     'remark',
     'message',
-    'platform_id'
+    'platform_id',
+    'entryPrice', 'tpslSourceOrderId', 'triggerPrice', 'triggerReason'
   ];
 
   const clean = {};
@@ -2708,110 +2729,122 @@ async function saveOrder(type, data) {
 --------------------------------------------------------- */
 async function handleBuySellRequest(req, res){
   try {
-    if(!db) return res.json({ ok:false, error:'no-db' });
+    if(!db) return res.status(503).json({ok:false,error:'no-db'});
+    const b=req.body||{};
+    const uid=String(b.userId||b.user||'').trim();
+    const side=String(b.side||b.tradeType||'').toLowerCase();
+    const coin=String(b.coin||'').toUpperCase();
+    const amount=Number(b.amount||0);
+    const orderId=String(b.orderId||genOrderId('TRD'));
+    if(!isSafeUid(uid)||!['buy','sell'].includes(side)||!coin||!Number.isFinite(amount)||amount<=0)
+      return res.status(400).json({ok:false,error:'invalid-trade-request'});
+    const price=Number(getUSDTPrice(coin));
+    if(!Number.isFinite(price)||price<=0) return res.status(503).json({ok:false,error:'market-price-unavailable'});
+    const userRef=db.ref(`users/${uid}`);
+    const userSnap=await userRef.once('value');
+    if(!userSnap.exists()) return res.status(404).json({ok:false,error:'user-not-found'});
+    const user=userSnap.val()||{};
+    if(safeNumber(user.frozenBalance,0)>0) return res.status(403).json({ok:false,error:'账户余额已被冻结'});
+    const orderRef=db.ref(`orders/buysell/${orderId}`);
+    // Reserve the client order ID atomically before touching balances; duplicate submits cannot double debit/credit.
+    const reservation=await orderRef.transaction(current=>{
+      if(current)return;
+      return {userId:uid,orderId,side,coin,executionState:'processing',status:'processing',createdAt:now()};
+    });
+    if(!reservation.committed) return res.status(409).json({ok:false,error:'duplicate-order-id'});
 
-    const {
-      userId,
-      user,
-      side,
-      tradeType,   // ✅ 兼容 buysell.html
-      coin,
-      amount,
-      converted,
-      qty,          // ✅ 前端直接传币数量
-      tp,
-      sl,
-      orderId,
-      wallet,
-      ip,
-      second,
-      durationSeconds,
-      priceRangePercent,
-      originalAmount,
-      displayAmount,
-      profit,
-      estimatedProfit
-    } = req.body;
-
-    const uid = userId || user;
-    await ensureUserExists(uid);
-    const realSide = side || tradeType;   // ✅ 关键修复
-    const amt = Number(amount || 0);
-
-    if(!uid || !realSide || !coin || amt <= 0){
-      return res.status(400).json({ ok:false, error:'missing fields' });
-    }
-    if(!isSafeUid(uid)){
-      return res.status(400).json({ ok:false, error:'invalid uid' });
-    }
-
-    const userRef = db.ref(`users/${uid}`);
-    const snap = await userRef.once('value');
-    const balance = snap.exists() ? safeNumber(snap.val().balance, 0) : 0;
-    const frozenBalance = snap.exists() ? safeNumber(snap.val().frozenBalance, 0) : 0;
-    if (frozenBalance > 0) {
-      return res.status(403).json({ ok:false, error:'账户余额已被冻结' });
-    }
-
-    const sideLower = String(realSide).toLowerCase();
-
-    // ✅ BUY：立即扣钱
-    if(sideLower === 'buy'){
-      if(balance < amt){
-        return res.status(400).json({ ok:false, error:'余额不足' });
-      }
-      const newBal = balance - amt;
-      await userRef.update({ balance: newBal, lastUpdate: now() });
-      broadcastSSE({ type:'balance', userId: uid, balance: newBal });
+    let coinQty;
+    let usdtAmount;
+    if(side==='buy') {
+      usdtAmount=amount;
+      coinQty=Number((usdtAmount/price).toFixed(8));
+      if(coinQty<=0){await orderRef.remove();return res.status(400).json({ok:false,error:'trade-amount-too-small'});}
+      let insufficient=false;
+      const tx=await userRef.child('balance').transaction(current=>{
+        const bal=safeNumber(current,0);
+        if(bal<usdtAmount){insufficient=true;return;}
+        return Number((bal-usdtAmount).toFixed(8));
+      });
+      if(!tx.committed){await orderRef.remove();return res.status(400).json({ok:false,error:insufficient?'余额不足':'balance-update-failed'});}
+    } else {
+      // Sell quantity is derived from the requested coin quantity; all holdings are recalculated server-side.
+      coinQty=Number(b.qty||b.converted||0);
+      if(!Number.isFinite(coinQty)||coinQty<=0){await orderRef.remove();return res.status(400).json({ok:false,error:'invalid-sell-quantity'});}
+      const portfolio=await calcPortfolio(uid);
+      const held=Number(portfolio[coin]||0);
+      if(coinQty>held+1e-8){await orderRef.remove();return res.status(400).json({ok:false,error:'insufficient-coin-holdings'});}
+      usdtAmount=Number((coinQty*price).toFixed(8));
+      const tx=await userRef.child('balance').transaction(current=>Number((safeNumber(current,0)+usdtAmount).toFixed(8)));
+      if(!tx.committed){await orderRef.remove();return res.status(409).json({ok:false,error:'balance-update-failed'});}
     }
 
-    // ===== 计算币数量（安全版）=====
-let coinQty = 0;
-
-// ① 优先用前端传来的币数量（converted 或 qty）
-const frontendQty = Number(converted ?? qty ?? 0);
-if (frontendQty > 0) {
-  coinQty = frontendQty;
-}
-// ② 否则用 USDT / price 计算
-else {
-  const price = getUSDTPrice(coin);
-  if (price && price > 0) {
-    coinQty = Number((amt / price).toFixed(6));
-  }
-}
-
-// ===== 保存订单 =====
-const id = await saveOrder('buysell', {
-  userId: uid,
-  side: sideLower,
-  coin,
-  amount: amt,              // USDT（保持不变）
-  coinQty,                  // ✅ 新增：币数量
-  tp: tp || null,
-  sl: sl || null,
-  orderId,
-  deducted: (sideLower === 'buy'),
-  wallet: wallet || null,
-  ip: ip || null,
-  second: second ?? durationSeconds ?? null,
-  durationSeconds: durationSeconds ?? second ?? null,
-  priceRangePercent: priceRangePercent ?? null,
-  originalAmount: originalAmount ?? null,
-  displayAmount: displayAmount ?? null,
-  profit: profit ?? estimatedProfit ?? null,
-  estimatedProfit: estimatedProfit ?? profit ?? null,
-  processed: false
-});
-
-    return res.json({ ok:true, orderId: id });
+    const tp=side==='buy'&&b.tp!==''&&b.tp!=null?Number(b.tp):null;
+    const sl=side==='buy'&&b.sl!==''&&b.sl!=null?Number(b.sl):null;
+    const order={userId:uid,side,coin,amount:usdtAmount,estimate:usdtAmount,coinQty,qty:coinQty,entryPrice:price,
+      tp:Number.isFinite(tp)&&tp>0?tp:null,sl:Number.isFinite(sl)&&sl>0?sl:null,orderId,
+      deducted:side==='buy',processed:true,status:side==='buy'?'open':'success',timestamp:now(),time_us:usTime(now()),
+      executionPrice:price,executionSource:'server-market-price',wallet:b.wallet||null,ip:req.ip||null};
+    await orderRef.set({...order,executionState:'completed'});
+    broadcastSSE({type:'balance',userId:uid,source:side==='buy'?'trade_buy':'trade_sell'});
+    broadcastSSE({type:'buysell',typeName:'buysell',userId:uid,order:{...order,orderId}});
+    return res.json({ok:true,orderId,side,coin,coinQty,price,amount:usdtAmount,status:order.status});
   } catch(e){
-    console.error('handleBuySellRequest error', e);
-    return res.status(500).json({ ok:false, error: e.message });
+    console.error('handleBuySellRequest error',e);
+    return res.status(500).json({ok:false,error:'trade-execution-failed'});
   }
 }
+
 app.post('/proxy/buysell', handleBuySellRequest);
 app.post('/api/order/buysell', handleBuySellRequest);
+
+// Server-side TP/SL watcher: uses the server price cache, never a client-supplied quote.
+let xwTpslWatcherBusy=false;
+async function runXwTpslWatcher(){
+  if(!db||xwTpslWatcherBusy)return;
+  xwTpslWatcherBusy=true;
+  try{
+    const snap=await db.ref('orders/buysell').once('value');
+    const rows=Object.entries(snap.val()||{});
+    for(const [key,order] of rows){
+      if(!order||String(order.side||'').toLowerCase()!=='buy'||order.tpslTriggered||order.tpslProcessing||order.status==='closed')continue;
+      const tp=Number(order.tp||0),sl=Number(order.sl||0),entry=Number(order.entryPrice||0);
+      if(entry<=0||(!tp&&!sl))continue;
+      const price=Number(getUSDTPrice(order.coin));
+      if(!Number.isFinite(price)||price<=0)continue;
+      const hitTp=tp>0&&price>=entry*(1+tp/100);
+      const hitSl=sl>0&&price<=entry*(1-sl/100);
+      if(!hitTp&&!hitSl)continue;
+      const ref=db.ref(`orders/buysell/${key}`);
+      const lock=await ref.transaction(current=>{
+        if(!current||current.tpslTriggered||current.tpslProcessing||String(current.side||'').toLowerCase()!=='buy')return;
+        current.tpslProcessing=true; current.tpslProcessingAt=now(); return current;
+      });
+      if(!lock.committed)continue;
+      try{
+        const uid=String(order.userId||'');
+        const portfolio=await calcPortfolio(uid);
+        const qty=Math.min(Number(order.coinQty||order.qty||0),Number(portfolio[String(order.coin||'').toUpperCase()]||0));
+        if(!isSafeUid(uid)||qty<=0)throw new Error('no-open-holding');
+        const proceeds=Number((qty*price).toFixed(8));
+        const balTx=await db.ref(`users/${uid}/balance`).transaction(v=>Number((safeNumber(v,0)+proceeds).toFixed(8)));
+        if(!balTx.committed)throw new Error('balance-credit-failed');
+        const sellId=genOrderId('TPSL');
+        await db.ref(`orders/buysell/${sellId}`).set({userId:uid,side:'sell',coin:order.coin,amount:proceeds,estimate:proceeds,
+          coinQty:qty,qty,entryPrice:entry,executionPrice:price,executionSource:'server-market-price',orderId:sellId,
+          status:'success',processed:true,deducted:false,tpslSourceOrderId:key,triggerReason:hitTp?'take-profit':'stop-loss',
+          triggerPrice:price,timestamp:now(),time_us:usTime(now())});
+        await ref.update({tpslTriggered:true,tpslProcessing:false,tpslTriggeredAt:now(),tpslExitOrderId:sellId,status:'closed',closedAt:now()});
+        broadcastSSE({type:'balance',userId:uid,source:'tpsl-auto-sell'});
+        broadcastSSE({type:'buysell',typeName:'buysell',userId:uid,order:{userId:uid,orderId:sellId,side:'sell',coin:order.coin,amount:proceeds,coinQty:qty,status:'success',triggerReason:hitTp?'take-profit':'stop-loss'}});
+      }catch(e){
+        await ref.update({tpslProcessing:false,tpslLastError:String(e.message||e).slice(0,180)}).catch(()=>{});
+        console.error('[TP/SL] execution failed for',key,e.message);
+      }
+    }
+  }catch(e){console.error('[TP/SL] watcher error',e.message);}finally{xwTpslWatcherBusy=false;}
+}
+setInterval(runXwTpslWatcher,10000);
+
 
 /* ---------------------------------------------------------
    Recharge endpoint

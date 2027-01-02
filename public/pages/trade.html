@@ -1702,7 +1702,7 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 <div id="speedProfitPreview" style="display:none;margin:8px 0;padding:8px 10px;border:1px solid rgba(14,203,129,.35);border-radius:8px;background:rgba(14,203,129,.07);color:#00e676;font-size:13px;font-weight:600;">Estimated Profit: 0.00 USDT</div>
 <div id="tradeBalancePercentControl" style="margin:10px 0 12px;padding:10px 12px;border:1px solid rgba(91,145,205,.35);border-radius:10px;background:rgba(16,34,58,.55);">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;"><b style="font-size:13px;">Use Available Balance</b><span id="tradeBalancePercentValue" style="color:#39aef5;font-weight:700;">0%</span></div>
-  <input id="tradeBalancePercent" type="range" min="0" max="100" step="25" value="0" style="width:100%;accent-color:#269de5;">
+  <input id="tradeBalancePercent" type="range" min="0" max="100" step="1" value="0" style="width:100%;accent-color:#269de5;">
   <div style="display:flex;justify-content:space-between;font-size:12px;color:#b8c9df;"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
   <div id="tradeBalancePercentAmount" style="margin-top:7px;font-size:12px;color:#aabbd1;">Selected amount: 0.00 USDT</div>
 </div>
@@ -2476,8 +2476,16 @@ amtCurEl.value = "USDT";
       const pct = Number(balancePercentEl.value) || 0;
       if (balancePercentAmountEl) balancePercentAmountEl.textContent = `Selected amount: ${(tradePercentBalance * pct / 100).toFixed(2)} USDT`;
     }
+    let lastBalanceHapticAt = 0;
+    let lastBalanceHapticValue = -1;
     balancePercentEl.addEventListener("input", async () => {
       const pct = Number(balancePercentEl.value) || 0;
+      const hapticNow = Date.now();
+      if (pct !== lastBalanceHapticValue && hapticNow - lastBalanceHapticAt >= 90) {
+        try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+        lastBalanceHapticAt = hapticNow;
+        lastBalanceHapticValue = pct;
+      }
       if (balancePercentValueEl) balancePercentValueEl.textContent = `${pct}%`;
       await refreshTradePercentBalance();
       const selected = tradePercentBalance * pct / 100;
@@ -2545,8 +2553,8 @@ document.getElementById("coinQty").addEventListener("input", () => {
   syncFromQty();
 });
 
-// document.getElementById("takeProfit").addEventListener("input", updateTPSL);
-// document.getElementById("stopLoss").addEventListener("input", updateTPSL);
+document.getElementById("takeProfit").addEventListener("input", updateTPSL);
+  document.getElementById("stopLoss").addEventListener("input", updateTPSL);
 
     // ✅ 同步扫描 localStorage 确保 used_speed_ / used_range_ 标记永不丢失
     // （放在 setType 之前，避免 setType 先显示再隐藏的闪烁）
@@ -2871,13 +2879,15 @@ function applyPercent(pct) {
 
   /* ======= TP/SL display ======= */
   function updateTPSL() {
-  // ❌ 已禁用 TP / SL 自动计算
-  // 只作为占位，防止被其他地方调用时报错
-  const tpEl = document.getElementById("tpResult");
-  const slEl = document.getElementById("slResult");
-  if (tpEl) tpEl.innerHTML = "";
-  if (slEl) slEl.innerHTML = "";
-}
+    const tpEl = document.getElementById("tpResult");
+    const slEl = document.getElementById("slResult");
+    const coin = String(document.getElementById("currency")?.value || "").toUpperCase();
+    const price = Number(live && live[coin] || 0);
+    const tp = Number(document.getElementById("takeProfit")?.value || 0);
+    const sl = Number(document.getElementById("stopLoss")?.value || 0);
+    if (tpEl) tpEl.textContent = price > 0 && tp > 0 ? `Take profit trigger: ${(price * (1 + tp / 100)).toFixed(8)} USDT (${tp}%)` : "";
+    if (slEl) slEl.textContent = price > 0 && sl > 0 ? `Stop loss trigger: ${(price * (1 - sl / 100)).toFixed(8)} USDT (${sl}%)` : "";
+  }
 
 
   /* ======= Utility ======= */
