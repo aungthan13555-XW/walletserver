@@ -358,16 +358,17 @@ function closeMainMenuOnOutside() {
 @media(max-width:900px){.xw-home-link{display:none}.xw-mobile-home{display:flex;flex:1 1 0;min-width:0;flex-direction:column;padding:5px 2px;font-size:10px}#xw-app-bottom{display:flex;gap:2px}#xw-app-bottom button{flex:1 1 0;min-width:0}}
 </style>
 <style id="xw-v114-rewards-invite-match-and-network-loader">
-/* My Account → Rewards: use the same navy/blue surface as the Invite panel. */
+/* Keep the rewards panel styling unchanged. */
 #referral-rewards-panel #subordinate-list .no-activity-zone,
 #xw-my-account-panel #subordinate-list .no-activity-zone,
 #xw-my-account-panel .xw-ma-inline-slot #subordinate-list .no-activity-zone{
   background:linear-gradient(145deg,#172e4c 0%,#10213a 58%,#0b192e 100%)!important;
-  border:1px solid rgba(59,130,246,.34)!important;
-  border-radius:16px!important;
+  border:1px solid rgba(59,130,246,.34)!important;border-radius:16px!important;
   box-shadow:0 8px 22px rgba(0,0,0,.16)!important;
 }
-#xw-v114-network-loader{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;overflow:hidden;padding:24px;box-sizing:border-box;background:rgba(7,15,32,.42);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);color:#edf6ff;text-align:center;opacity:0;transition:opacity .18s ease;pointer-events:none}
+/* One opaque host-level loader: no underlying page, duplicate logo, taps or scroll. */
+#xw-v114-network-loader{position:fixed!important;inset:0!important;z-index:2147483647!important;display:none;align-items:center;justify-content:center;overflow:hidden;padding:24px;box-sizing:border-box;background:#080f20!important;color:#edf6ff;text-align:center;opacity:0;visibility:hidden;pointer-events:auto!important;touch-action:none!important;overscroll-behavior:contain!important;transition:opacity .18s ease,visibility .18s ease}
+#xw-v114-network-loader.is-active{display:flex!important;visibility:visible!important}
 #xw-v114-network-loader .xw-net-card{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:0;box-shadow:none}
 #xw-v114-network-loader .xw-net-logo{width:116px;height:116px;object-fit:contain;border-radius:25px;filter:drop-shadow(0 0 22px rgba(35,169,255,.42));animation:xwLogoFloat 2.8s ease-in-out infinite}
 #xw-v114-network-loader .xw-net-orbit{position:absolute;width:7px;height:7px;border-radius:50%;background:#29b9f2;box-shadow:0 0 14px #29b9f2;animation:xwLogoParticle 3.4s ease-in-out infinite}
@@ -379,7 +380,7 @@ function closeMainMenuOnOutside() {
 @media(min-width:851px){#xw-v114-network-loader{display:none!important}}
 @media(prefers-reduced-motion:reduce){#xw-v114-network-loader .xw-net-logo,#xw-v114-network-loader .xw-net-orbit{animation:none!important}}
 </style>
-<div id="xw-v114-network-loader" role="status" aria-label="Loading X-WALLET">
+<div id="xw-v114-network-loader" role="status" aria-label="Loading X-WALLET" aria-hidden="true">
   <div class="xw-net-card">
     <span class="xw-net-orbit one" aria-hidden="true"></span><span class="xw-net-orbit two" aria-hidden="true"></span><span class="xw-net-orbit three" aria-hidden="true"></span>
     <img class="xw-net-logo" src="/assets/xwallet-mark.png" alt="X-WALLET">
@@ -390,12 +391,27 @@ function closeMainMenuOnOutside() {
  'use strict';
  var overlay=document.getElementById('xw-v114-network-loader');
  var frame=document.getElementById('xw-app-frame');
- var pending=0;
+ var pending=0,hideTimer=0,active=false;
  function mobile(){return !!(window.matchMedia&&window.matchMedia('(max-width:850px)').matches)}
- function show(){if(!mobile()||!overlay||document.body.classList.contains('locked-state'))return;overlay.style.display='flex';requestAnimationFrame(function(){overlay.style.opacity='1';});}
- function start(){if(!mobile())return;clearTimeout(pending);if(overlay){overlay.style.opacity='0';overlay.style.display='none';}pending=setTimeout(show,420)}
- function stop(){clearTimeout(pending);pending=0;if(overlay){overlay.style.opacity='0';setTimeout(function(){if(!pending&&overlay.style.opacity==='0')overlay.style.display='none';},190); }if(frame&&!document.body.classList.contains('locked-state')){frame.style.visibility='visible';frame.removeAttribute('aria-hidden');}}
+ function show(){if(!mobile()||!overlay||document.body.classList.contains('locked-state'))return;overlay.classList.add('is-active');overlay.setAttribute('aria-hidden','false');overlay.style.opacity='1';}
+ function start(){
+   if(!mobile()||!overlay)return;
+   clearTimeout(pending);clearTimeout(hideTimer);active=true;
+   /* Activate an invisible, touch-blocking shield immediately; reveal the logo only for longer waits. */
+   overlay.classList.add('is-active');overlay.setAttribute('aria-hidden','false');overlay.style.opacity='0';
+   if(frame){frame.style.setProperty('visibility','hidden','important');frame.setAttribute('aria-hidden','true');}
+   pending=setTimeout(show,420);
+ }
+ function stop(){
+   clearTimeout(pending);pending=0;active=false;
+   if(frame&&!document.body.classList.contains('locked-state')){frame.style.setProperty('visibility','visible','important');frame.removeAttribute('aria-hidden');}
+   if(!overlay)return;
+   overlay.style.opacity='0';
+   hideTimer=setTimeout(function(){if(!active){overlay.classList.remove('is-active');overlay.setAttribute('aria-hidden','true');}},190);
+ }
  window.xwV114NetworkLoading={start:start,stop:stop,show:show};
+ window.addEventListener('offline',start);
+ window.addEventListener('online',function(){if(frame&&frame.contentDocument&&frame.contentDocument.readyState==='complete')stop();});
 })();
 </script>
 
