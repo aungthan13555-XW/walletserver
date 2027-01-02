@@ -8287,6 +8287,24 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 })();
 </script>
 
+
+<div id="xw-frontend-announcement-modal" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:2147483000;background:rgba(3,8,20,.88);align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
+  <div style="position:relative;width:min(440px,94vw);max-height:88vh;overflow:auto;border:1px solid #294b76;border-radius:20px;background:#10213b;color:#edf5ff;box-shadow:0 18px 60px rgba(0,0,0,.55);padding:14px">
+    <button type="button" id="xw-frontend-announcement-close" aria-label="Close" style="position:absolute;right:12px;top:10px;z-index:2;border:0;background:rgba(8,15,32,.78);color:#fff;border-radius:50%;width:34px;height:34px;font-size:22px">×</button>
+    <div id="xw-frontend-announcement-image-wrap" style="display:none;position:relative;border-radius:13px;overflow:hidden;margin-bottom:12px;background:#080f20">
+      <img id="xw-frontend-announcement-image" alt="Announcement" style="display:block;width:100%;max-height:340px;object-fit:cover">
+      <div id="xw-frontend-announcement-image-title" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:22px;background:rgba(3,9,24,.22);color:#fff;font-size:22px;font-weight:800;text-shadow:0 2px 8px #000"></div>
+    </div>
+    <h2 id="xw-frontend-announcement-title" style="margin:8px 42px 10px 4px;color:#f3f8ff;font-size:21px"></h2>
+    <div id="xw-frontend-announcement-message" style="white-space:pre-wrap;line-height:1.55;color:#c7d7ed;padding:4px"></div>
+    <div id="xw-frontend-announcement-buttons" style="display:flex;gap:10px;margin-top:18px"></div>
+  </div>
+</div>
+<script id="xw-frontend-announcement-loader">
+(function(){'use strict';var modal=document.getElementById('xw-frontend-announcement-modal');if(!modal)return;var closed=false,ads=[];function close(){closed=true;modal.style.display='none';modal.setAttribute('aria-hidden','true')}document.getElementById('xw-frontend-announcement-close').addEventListener('click',close);modal.addEventListener('click',function(e){if(e.target===modal)close()});function render(ad){if(!ad||!ad.id)return;var key='xw_frontend_ad_seen_'+String(ad.id);try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1')}catch(e){}var img=ad.imageData||ad.imageUrl||'';var wrap=document.getElementById('xw-frontend-announcement-image-wrap');var image=document.getElementById('xw-frontend-announcement-image');var title=document.getElementById('xw-frontend-announcement-title');var overlay=document.getElementById('xw-frontend-announcement-image-title');title.textContent=String(ad.title||'Announcement');document.getElementById('xw-frontend-announcement-message').textContent=String(ad.message||'');if(img){image.src=img;wrap.style.display='block';overlay.textContent=String(ad.title||'')}else{wrap.style.display='none';image.removeAttribute('src')}var buttons=document.getElementById('xw-frontend-announcement-buttons');buttons.replaceChildren();(Array.isArray(ad.buttons)?ad.buttons:[]).slice(0,2).forEach(function(b){if(!b||!b.label||!b.url)return;var a=document.createElement('a');a.textContent=String(b.label);a.href=String(b.url);a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='flex:1;min-width:0;text-align:center;text-decoration:none;padding:12px 8px;border-radius:11px;background:linear-gradient(110deg,#08bde8,#267fe0);color:#fff;font-weight:700;box-sizing:border-box';buttons.appendChild(a)});modal.style.display='flex';modal.setAttribute('aria-hidden','false')}
+function fetchAds(){fetch('/api/frontend-ads',{cache:'no-store',credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('ads request failed');return r.json()}).then(function(d){ads=d&&Array.isArray(d.ads)?d.ads.filter(function(a){return a&&a.active===true}):[];if(!ads.length)return;setTimeout(function(){if(!closed&&modal.style.display!=='flex')render(ads[0])},5000)}).catch(function(e){console.warn('[XW announcement]',e.message)})}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fetchAds,{once:true});else fetchAds();})();
+</script>
+
 </body>
 </html>
 

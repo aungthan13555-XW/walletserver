@@ -145,14 +145,14 @@ async function load(){
   if(r1.ok){const d=await r1.json();add('recharge',d.recharge);add('withdraw',d.withdraw);add('swap',d.swap);add('buysell',d.buysell);add('loans',d.loans);add('checkin',d.checkins);add('roulette',d.roulette);add('referral',d.referrals)}
   if(r2.ok){const d=await r2.json();if(d&&d.ok&&d.orders){if(!allOrders.some(x=>x.type==='recharge'))add('recharge',d.orders.recharge);if(!allOrders.some(x=>x.type==='withdraw'))add('withdraw',d.orders.withdraw);if(!allOrders.some(x=>x.type==='swap'))add('swap',d.orders.swap);if(!allOrders.some(x=>x.type==='buysell'))add('buysell',d.orders.buysell);add('plan',d.orders.plan);add('transfers',d.orders.transfers)}}
  }catch(e){console.warn('[Order] API read error',e)}
- // Local device records are only used as fallback for existing locally stored history.
- const localMap={recharge:'recharge_history',withdraw:'withdraw_history',swap:'convert_history',buysell:'buysell_history'};
- Object.keys(localMap).forEach(type=>{if(!allOrders.some(x=>x.type===type))add(type,safeArray(localMap[type]))});
+ // Merge local histories for reward categories as well: older check-in, roulette and referral entries may predate server sync.
+ const localMap={recharge:'recharge_history',withdraw:'withdraw_history',swap:'convert_history',buysell:'buysell_history',checkin:'checkin_history',roulette:'roulette_history',referral:'referral_history'};
+ Object.keys(localMap).forEach(type=>add(type,safeArray(localMap[type])));
  // Plan is intentionally read-only and device-local; no Plan data is written or changed.
  const plan=safeArray('plan_history');const planIds=new Set(allOrders.filter(x=>x.type==='plan').map(x=>String(first(x.data,['orderId','id'],'') )));
  plan.filter(o=>!planIds.has(String(first(o,['orderId','id'],'__local__')))).forEach(o=>allOrders.push({type:'plan',data:o}));
  // Deduplicate API/local overlaps by stable order id.
- const seen=new Set();allOrders=allOrders.filter(x=>{const id=String(first(x.data,['orderId','id','tradeId','transactionId'],''));const k=x.type+':'+(id||JSON.stringify(x.data));if(seen.has(k))return false;seen.add(k);return true});
+ const seen=new Set();allOrders=allOrders.filter(x=>{const o=x.data||{};const id=String(first(o,['orderId','id','tradeId','transactionId'],''));const fallback=[first(o,['timestamp','createdAt','time','date'],''),first(o,['amount','reward','commission','bonusAmount'],''),first(o,['day','count','inviteeUid','buyer','uid','userId'],'' )].join('|');const k=x.type+':'+(id||fallback||JSON.stringify(o));if(seen.has(k))return false;seen.add(k);return true});
  $('totalCount').textContent=String(allOrders.length);
  const inTotal=allOrders.filter(x=>x.type==='recharge').reduce((s,x)=>s+Number(first(x.data,['estimate','usdtAmount','amount_usdt','total','amount','value'],0)||0),0);
  const outTotal=allOrders.filter(x=>x.type==='withdraw').reduce((s,x)=>s+Number(first(x.data,['amount','amount_usdt','usdtAmount','value'],0)||0),0);
