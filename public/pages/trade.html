@@ -1703,8 +1703,8 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 <div id="tradeBalancePercentControl" style="margin:14px 0 12px;padding:10px 0 4px;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;">
 <div id="tradeBalancePercentTrackWrap" style="position:relative;padding:11px 10px 0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;">
 <output id="tradeBalancePercentValue" for="tradeBalancePercent" style="position:absolute;top:-2px;left:10px;transform:translateX(-50%);min-width:48px;padding:3px 7px;border-radius:7px;background:#eef3fa;color:#182235;font-size:13px;font-weight:700;text-align:center;line-height:1.35;box-shadow:0 2px 7px rgba(0,0,0,.25);">0%</output>
-<div aria-hidden="true" style="position:absolute;left:19px;right:19px;top:0;height:28px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;z-index:4;"><span style="width:13px;height:13px;background:#edf3fa;border:2px solid #172338;transform:rotate(45deg);box-sizing:border-box;border-radius:2px;"></span><span style="width:13px;height:13px;background:#edf3fa;border:2px solid #172338;transform:rotate(45deg);box-sizing:border-box;border-radius:2px;"></span><span style="width:13px;height:13px;background:#edf3fa;border:2px solid #172338;transform:rotate(45deg);box-sizing:border-box;border-radius:2px;"></span><span style="width:13px;height:13px;background:#edf3fa;border:2px solid #172338;transform:rotate(45deg);box-sizing:border-box;border-radius:2px;"></span><span style="width:13px;height:13px;background:#edf3fa;border:2px solid #172338;transform:rotate(45deg);box-sizing:border-box;border-radius:2px;"></span></div>
-<input id="tradeBalancePercent" type="range" min="0" max="100" step="1" value="0" aria-label="Available balance percentage" style="position:relative;z-index:3;display:block;width:100%;height:28px;margin:0;padding:0;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;accent-color:#fff;touch-action:pan-y;cursor:pointer;appearance:none;-webkit-appearance:none;">
+<div id="tradePercentMarkers" aria-hidden="true" style="position:absolute;left:19px;right:19px;top:11px;height:28px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;z-index:4;"><span class="trade-percent-marker" data-percent="0"></span><span class="trade-percent-marker" data-percent="25"></span><span class="trade-percent-marker" data-percent="50"></span><span class="trade-percent-marker" data-percent="75"></span><span class="trade-percent-marker" data-percent="100"></span></div>
+<input id="tradeBalancePercent" type="range" min="0" max="100" step="25" value="0" aria-label="Available balance percentage" style="position:relative;z-index:3;display:block;width:100%;height:28px;margin:0;padding:0;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;accent-color:#fff;touch-action:pan-y;cursor:pointer;appearance:none;-webkit-appearance:none;">
 <div style="display:flex;justify-content:space-between;margin-top:7px;font-size:12px;color:#b8c9df;line-height:1.2;"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
 </div></div>
 <style id="xw-binance-percent-slider">
@@ -1713,6 +1713,9 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
 #tradeBalancePercent::-moz-range-track{height:2px;background:#e9edf4;border-radius:2px}
 #tradeBalancePercent::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:19px;height:19px;margin-top:-8.5px;background:#f4f7fb;border:2px solid #182235;border-radius:3px;transform:rotate(45deg);box-shadow:0 1px 4px rgba(0,0,0,.35)}
 #tradeBalancePercent::-moz-range-thumb{width:15px;height:15px;background:#f4f7fb;border:2px solid #182235;border-radius:3px;transform:rotate(45deg);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+#tradePercentMarkers .trade-percent-marker{display:block;flex:0 0 13px;width:13px;height:13px;background:#edf3fa;border:2px solid #172338;transform:rotate(45deg);box-sizing:border-box;border-radius:2px;box-shadow:0 0 0 2px rgba(12,25,46,.45);transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+#tradePercentMarkers .trade-percent-marker.is-active{background:#29b6f6;border-color:#eaf7ff;box-shadow:0 0 0 3px rgba(41,182,246,.28),0 0 12px rgba(41,182,246,.85);transform:rotate(45deg) scale(1.18)}
+#tradeBalancePercentValue{z-index:6}
 </style>
 <label for="amountCurrency">Amount Currency:</label>
 <select disabled="" id="amountCurrency">
@@ -2488,6 +2491,14 @@ amtCurEl.value = "USDT";
       const usable = Math.max(0, balancePercentTrackWrap.clientWidth - 38);
       balancePercentValueEl.style.left = `${19 + usable * pct / 100}px`;
     }
+    function updateTradePercentMarkers(pct) {
+      const markers = document.querySelectorAll('#tradePercentMarkers .trade-percent-marker');
+      markers.forEach((marker) => {
+        const selected = Number(marker.dataset.percent) === Number(pct);
+        marker.classList.toggle('is-active', selected);
+        marker.setAttribute('aria-current', selected ? 'true' : 'false');
+      });
+    }
     function getSelectedCoinHoldingForPercent() {
       const coin = String(document.getElementById("currency")?.value || "").toUpperCase();
       let list = [];
@@ -2502,6 +2513,7 @@ amtCurEl.value = "USDT";
       const pct = Math.max(0, Math.min(100, Math.round(Number(balancePercentEl.value) || 0)));
       balancePercentEl.value = String(pct);
       if (balancePercentValueEl) balancePercentValueEl.textContent = `${pct}%`;
+      updateTradePercentMarkers(pct);
       positionTradePercentBubble(pct);
       const hapticNow = Date.now();
       if (hapticNow - lastBalanceHapticAt >= 55 && navigator.vibrate) {
@@ -2527,6 +2539,7 @@ amtCurEl.value = "USDT";
       updateOriginalAmountDisplay();
       syncFromUSDT();
     });
+    updateTradePercentMarkers(Number(balancePercentEl.value) || 0);
     positionTradePercentBubble(Number(balancePercentEl.value) || 0);
     window.addEventListener("resize", () => positionTradePercentBubble(Number(balancePercentEl.value) || 0));
     refreshTradePercentBalance();
@@ -5770,5 +5783,30 @@ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!import
 }
 @media(max-width:480px){
   #tradeBtn.trade-btn{min-height:60px!important;font-size:19px!important;}
+}
+</style>
+
+<style id="xw-trade-controls-visual-adjustment">
+#buyBtn,#sellBtn{
+  min-height:52px!important;
+  padding:12px 18px!important;
+  font-size:18px!important;
+  font-weight:700!important;
+  border-radius:14px!important;
+}
+#tradeBtn.trade-btn{
+  min-height:60px!important;
+  padding:15px 22px!important;
+  font-size:19px!important;
+  font-weight:700!important;
+  color:#29b6f6!important;
+  border:2px solid #29b6f6!important;
+  background:linear-gradient(135deg,rgba(41,182,246,.13),rgba(33,150,243,.08))!important;
+  box-shadow:0 0 13px rgba(41,182,246,.18),inset 0 0 10px rgba(41,182,246,.06)!important;
+  border-radius:13px!important;
+}
+@media(max-width:480px){
+  #buyBtn,#sellBtn{min-height:50px!important;font-size:17px!important;}
+  #tradeBtn.trade-btn{min-height:58px!important;font-size:18px!important;}
 }
 </style>
