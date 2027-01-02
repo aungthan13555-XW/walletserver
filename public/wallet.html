@@ -182,7 +182,22 @@ html[data-xw-theme="light"] body .xw-theme-dark-surface,html[data-xw-theme="syst
 }
 </style>
 
-</head>
+<style id="xw-forgot-password-fullscreen-final">
+#forget-pass-view.modal-overlay.full-view{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:100svh!important;
+ display:none;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+ padding:0!important;margin:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+ z-index:2147483647!important;background:#080f20!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+#forget-pass-view.modal-overlay.full-view .edit-content-container{
+ width:100%!important;min-width:0!important;min-height:100dvh!important;height:auto!important;max-width:none!important;
+ box-sizing:border-box!important;display:flex!important;flex-direction:column!important;
+ padding:calc(24px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom))!important;
+ overflow:visible!important;background:linear-gradient(145deg,#101d34 0%,#0b1730 100%)!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+#forget-pass-view #reset-success-dialog{position:fixed!important;inset:0!important;min-height:100dvh!important;z-index:2147483647!important;}
+</style></head>
 <body class="xw-app-body">
 
 
@@ -1692,13 +1707,28 @@ closeEditView();
 
     window.showForgetPanel = () => {
         const panel = document.getElementById('forget-pass-view');
-        panel.style.display = 'flex';
+        const lockScreen = document.getElementById('lock-screen-ui');
+        if (lockScreen) lockScreen.style.setProperty('display', 'none', 'important');
+        panel.style.setProperty('position', 'fixed', 'important');
+        panel.style.setProperty('inset', '0', 'important');
+        panel.style.setProperty('width', '100vw', 'important');
+        panel.style.setProperty('height', '100dvh', 'important');
+        panel.style.setProperty('min-height', '100svh', 'important');
+        panel.style.setProperty('z-index', '2147483647', 'important');
+        panel.style.setProperty('display', 'flex', 'important');
+        panel.style.setProperty('flex-direction', 'column', 'important');
+        panel.style.setProperty('align-items', 'stretch', 'important');
+        panel.style.setProperty('justify-content', 'flex-start', 'important');
+        panel.style.setProperty('overflow-y', 'auto', 'important');
+        panel.style.setProperty('background', '#080f20', 'important');
         document.getElementById('reset-success-dialog').style.display = 'none';
         document.getElementById('reset-error-hint').style.display = 'none';
         document.getElementById('reset-balance-input').value = '';
     };
     window.hideForgetPanel = () => {
-        document.getElementById('forget-pass-view').style.display = 'none';
+        document.getElementById('forget-pass-view').style.setProperty('display', 'none', 'important');
+        const lockScreen = document.getElementById('lock-screen-ui');
+        if (lockScreen) lockScreen.style.setProperty('display', 'flex', 'important');
         document.getElementById('reset-error-hint').style.display = 'none';
         document.getElementById('reset-success-dialog').style.display = 'none';
     };

@@ -1423,6 +1423,32 @@ html,body{width:100%;max-width:100%;overflow-x:hidden!important;background:#080f
 #internalReceivePanel .xw-receive-tool-btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;border:1px solid #2b789f!important;color:#eaf8ff!important}
 #internalReceivePanel .xw-receive-tool-btn svg{display:block;width:19px;height:19px;flex:0 0 19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #internalReceivePanel .xw-receive-tool-btn span{white-space:nowrap}
+</style><style id="xw-receive-all-actions-transparent-final">
+#internalReceivePanel #xwReceiveAmountOptions .xw-recv-amount,
+#internalReceivePanel #xwReceiveAmountOptions .xw-recv-amount.active,
+#internalReceivePanel #xwConfirmReceiveAmount,
+#internalReceivePanel #xwSaveReceiveQr,
+#internalReceivePanel #xwShareReceiveLink,
+#internalReceivePanel>button[onclick="copyInternalUid()"]{
+ background:transparent!important;background-image:none!important;
+ border:1px solid #2b789f!important;border-radius:12px!important;
+ color:#eaf8ff!important;box-shadow:none!important;text-shadow:none!important;
+}
+#internalReceivePanel #xwReceiveAmountOptions .xw-recv-amount.active{
+ border-color:#38a9df!important;color:#ffffff!important;
+}
+#internalReceivePanel #xwReceiveAmountOptions .xw-recv-amount:active,
+#internalReceivePanel #xwConfirmReceiveAmount:active,
+#internalReceivePanel #xwSaveReceiveQr:active,
+#internalReceivePanel #xwShareReceiveLink:active,
+#internalReceivePanel>button[onclick="copyInternalUid()"]:active{
+ background:rgba(43,121,159,.16)!important;
+}
+#internalReceivePanel .xw-receive-tool-btn svg{
+ width:19px!important;height:19px!important;flex:0 0 19px!important;
+ fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;
+ stroke-linecap:round!important;stroke-linejoin:round!important;
+}
 </style></head><body><div id="wallet-widget">
 </div>
 </div>
@@ -3648,7 +3674,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    <div style="position:relative;background:#fff;border-radius:14px;padding:10px;width:220px;height:220px;max-width:100%;box-sizing:border-box;margin:0 auto 12px;display:flex;align-items:center;justify-content:center"><img id="internalReceiveQr" alt="Receive QR Code" style="width:100%;height:100%;object-fit:contain;display:none"><div id="internalQrLoading" style="color:#26364d;font-size:12px">Generating QR code…</div><span id="internalQrLogoPlate" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:32px;height:32px;padding:3px;border:2px solid #fff;border-radius:10px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.28);align-items:center;justify-content:center"><img id="internalQrCoinLogo" alt="Asset logo" style="display:block;width:100%;height:100%;object-fit:contain"></span></div>
    <div style="margin:12px auto 8px;max-width:340px;text-align:center;color:#dceaff;font-size:13px;font-weight:700">Set Amount</div><div id="xwReceiveAmountOptions" style="display:flex;gap:8px;justify-content:center;margin:0 auto 12px;max-width:340px"><button type="button" data-amount="10" class="xw-recv-amount">$10</button><button type="button" data-amount="50" class="xw-recv-amount">$50</button><button type="button" data-amount="100" class="xw-recv-amount">$100</button></div><div style="max-width:340px;margin:0 auto 12px"><input id="xwReceiveCustomAmount" type="number" inputmode="decimal" min="0.00000001" max="1000000000" step="any" placeholder="Enter any amount" aria-label="Custom receive amount" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #28769a;border-radius:10px;background:#0b1930;color:#f1f7ff;text-align:center;font-size:15px"></div><button type="button" id="xwConfirmReceiveAmount" style="display:block;width:100%;max-width:340px;margin:0 auto 10px;padding:12px 16px;border:0;border-radius:12px;background:linear-gradient(110deg,#08b8e8,#2878ed);color:#fff;font-size:14px;font-weight:800;cursor:pointer">Confirm Amount</button><div id="xwReceiveAmountStatus" role="status" aria-live="polite" style="min-height:18px;margin:-2px auto 8px;text-align:center;color:#8fdcff;font-size:12px"></div>
    <div style="color:#9aa9bd;font-size:12px;margin-bottom:8px">Your X-WALLET UID</div><div id="internalMyUid" style="word-break:break-all;padding:14px;background:#081225;border-radius:9px"></div>
-   <div style="display:flex;gap:9px;margin-top:12px"><button id="xwSaveReceiveQr" type="button" class="close-btn xw-receive-tool-btn" style="flex:1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4"/></svg><span>Save QR Code</span></button><button id="xwShareReceiveLink" type="button" class="close-btn xw-receive-tool-btn" style="flex:1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a3 3 0 1 0-2.8-4M8.5 13.5l7-3M8.5 10.5l7 3M8 12a3 3 0 1 0-3-3 3 3 0 0 0 3 3Zm11 8a3 3 0 1 0-3-3 3 3 0 0 0 3 3Z"/></svg><span>Share Link</span></button></div>
+   <div style="display:flex;gap:9px;margin-top:12px"><button id="xwSaveReceiveQr" type="button" class="close-btn xw-receive-tool-btn" style="flex:1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4"/></svg><span>Save QR Code</span></button><button id="xwShareReceiveLink" type="button" class="close-btn xw-receive-tool-btn" style="flex:1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.6 6.6-4.2M8.7 13.4l6.6 4.2"/></svg><span>Share Link</span></button></div>
    <button onclick="copyInternalUid()" class="close-btn" style="width:100%;margin-top:14px">COPY UID</button>
    <p style="font-size:12px;color:#9aa9bd">Scan this QR code or share your UID with another X-WALLET user.</p>
   </div>
