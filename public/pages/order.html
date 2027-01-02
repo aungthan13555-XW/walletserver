@@ -112,6 +112,12 @@ function makeCard(item){
  const right=document.createElement('div');right.className='amount';right.textContent=orderAmount(o,type);if(type==='buysell'){const side=String(first(o,['side','tradeType','type'],'')).trim().toLowerCase();if(side==='buy')right.style.color='#16c784';else if(side==='sell')right.style.color='#ea3943';}top.append(left,right);
  const meta=document.createElement('div');meta.className='meta';meta.textContent=formatNY(o);
  details.forEach(x=>{const s=document.createElement('span');s.textContent=x;meta.appendChild(s)});
+ if(type==='transfers'){
+   const parties=document.createElement('div');parties.className='meta';parties.style.cssText='display:flex;flex-wrap:wrap;gap:10px;margin-top:7px';
+   const addUidLink=(label,uid)=>{const a=document.createElement('a');a.href='#';a.textContent=label+': '+String(uid||'—');a.style.cssText='color:#35bdf2;text-decoration:underline;overflow-wrap:anywhere';a.addEventListener('click',e=>{e.preventDefault();if(uid&&navigator.clipboard)navigator.clipboard.writeText(String(uid));});parties.appendChild(a)};
+   addUidLink('Sender',o.fromUid);addUidLink('Receiver',o.toUid);div.appendChild(parties);
+   const hash=String(first(o,['txHash','transactionHash','transferId','orderId'],'')||'');if(hash){const h=document.createElement('div');h.className='meta';h.style.cssText='margin-top:6px;overflow-wrap:anywhere';h.textContent='Transaction Hash (Internal): '+hash;div.appendChild(h);}
+ }
  const side=String(first(o,['side','tradeType','type'],'')).toLowerCase();
  const label=statusLabel(o,type);
  const hideBuyProcessing=type==='buysell' && side==='buy' && /^processing$/i.test(label);

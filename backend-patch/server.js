@@ -1102,7 +1102,7 @@ app.post('/api/internal-transfer', async (req, res) => {
     }
 
     const ts = Date.now();
-    const record = { orderId:transferId, transferId, requestId, fromUid:senderUid, toUid:receiverUid, coin, amount:Number(amount.toFixed(8)), fee, totalDebit, feeRate, usdValue:Number(usdValue.toFixed(2)), status:'success', timestamp:ts, createdAt:ts };
+    const record = { orderId:transferId, transferId, txHash:transferId, txHashType:'internal-ledger-reference', requestId, fromUid:senderUid, toUid:receiverUid, coin, amount:Number(amount.toFixed(8)), fee, totalDebit, feeRate, usdValue:Number(usdValue.toFixed(2)), status:'success', timestamp:ts, createdAt:ts };
     const updates = {};
     updates[`orders/transfers/${transferId}`] = record;
     updates[`users/${senderUid}/internalTransfers/${transferId}`] = { ...record, direction:'sent' };

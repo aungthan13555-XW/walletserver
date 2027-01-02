@@ -2506,8 +2506,7 @@ amtCurEl.value = "USDT";
       balancePercentEl.value = String(pct);
       if (balancePercentValueEl) balancePercentValueEl.textContent = `${pct}%`;
       const markerNodes = balancePercentTrackWrap ? balancePercentTrackWrap.querySelectorAll('.xw-percent-marker') : [];
-      const nearestMarker = Math.round(pct / 25) * 25;
-      markerNodes.forEach(node => node.classList.toggle('is-nearest', Number(node.dataset.marker) === nearestMarker));
+      markerNodes.forEach(node => node.classList.toggle('is-nearest', Number(node.dataset.marker) === pct));
       positionTradePercentBubble(pct);
       const hapticNow = Date.now();
       if (hapticNow - lastBalanceHapticAt >= 55 && navigator.vibrate) {
@@ -5878,3 +5877,22 @@ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!import
 @media(max-width:480px){#buyBtn.btn,#sellBtn.btn{min-height:40px!important;padding:8px 10px!important;font-size:14px!important;}}
 
 </style>
+
+<style id="xw-v114-slider-final-axis-alignment">
+/* Track, five tick diamonds and the movable diamond share one exact vertical axis. */
+#tradeBalancePercentTrackWrap{position:relative!important;padding:14px 19px 0!important;min-height:56px!important;box-sizing:border-box!important;}
+#tradeBalancePercentTrackWrap>#tradeBalancePercent{height:28px!important;min-height:28px!important;position:relative!important;z-index:5!important;}
+#tradeBalancePercentTrackWrap>.xw-percent-markers{position:absolute!important;left:19px!important;right:19px!important;top:28px!important;height:0!important;display:flex!important;align-items:center!important;justify-content:space-between!important;transform:none!important;z-index:4!important;pointer-events:none!important;}
+#tradeBalancePercentTrackWrap>.xw-percent-markers>.xw-percent-marker{width:13px!important;height:13px!important;flex:0 0 13px!important;transform:translateY(-50%) rotate(45deg)!important;opacity:1!important;}
+#tradeBalancePercentTrackWrap>.xw-percent-markers>.xw-percent-marker.is-nearest{opacity:0!important;}
+#tradeBalancePercent::-webkit-slider-runnable-track{height:3px!important;background:#edf3fa!important;}
+#tradeBalancePercent::-moz-range-track{height:3px!important;background:#edf3fa!important;}
+#tradeBalancePercent::-webkit-slider-thumb{margin-top:-8px!important;width:17px!important;height:17px!important;}
+#tradeBalancePercent::-moz-range-thumb{width:15px!important;height:15px!important;}
+#tradeBalancePercentValue{top:-5px!important;}
+#tradeBalancePercentTrackWrap>div[style*="justify-content:space-between"]{margin-top:6px!important;line-height:1.1!important;}
+</style>
+
+<script id="xw-v114-slider-initial-marker-state">
+(function(){function sync(){var wrap=document.getElementById('tradeBalancePercentTrackWrap'),range=document.getElementById('tradeBalancePercent'),bubble=document.getElementById('tradeBalancePercentValue');if(!wrap||!range)return;var pct=Math.max(0,Math.min(100,Number(range.value)||0));wrap.querySelectorAll('.xw-percent-marker').forEach(function(n){n.classList.toggle('is-nearest',Number(n.dataset.marker)===pct)});if(bubble){bubble.textContent=pct+'%';var usable=Math.max(0,wrap.clientWidth-38);bubble.style.left=(19+usable*pct/100)+'px';}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sync,{once:true});else sync();window.addEventListener('resize',sync);})();
+</script>
