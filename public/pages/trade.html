@@ -1700,6 +1700,12 @@ body{padding:12px clamp(8px,1.5vw,22px) 100px!important;margin:0!important;max-w
   ⏳ Trade must be submitted before countdown ends
 </div>
 <div id="speedProfitPreview" style="display:none;margin:8px 0;padding:8px 10px;border:1px solid rgba(14,203,129,.35);border-radius:8px;background:rgba(14,203,129,.07);color:#00e676;font-size:13px;font-weight:600;">Estimated Profit: 0.00 USDT</div>
+<div id="tradeBalancePercentControl" style="margin:10px 0 12px;padding:10px 12px;border:1px solid rgba(91,145,205,.35);border-radius:10px;background:rgba(16,34,58,.55);">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;"><b style="font-size:13px;">Use Available Balance</b><span id="tradeBalancePercentValue" style="color:#39aef5;font-weight:700;">0%</span></div>
+  <input id="tradeBalancePercent" type="range" min="0" max="100" step="25" value="0" style="width:100%;accent-color:#269de5;">
+  <div style="display:flex;justify-content:space-between;font-size:12px;color:#b8c9df;"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+  <div id="tradeBalancePercentAmount" style="margin-top:7px;font-size:12px;color:#aabbd1;">Selected amount: 0.00 USDT</div>
+</div>
 <label for="amountCurrency">Amount Currency:</label>
 <select disabled="" id="amountCurrency">
 <option value="USDT">USDT</option>
@@ -2459,6 +2465,32 @@ COINS.forEach(c => {
 });
 
 amtCurEl.value = "USDT";
+
+    // Available-balance percentage selector; reuses the existing amount/quantity conversion.
+    const balancePercentEl = document.getElementById("tradeBalancePercent");
+    const balancePercentValueEl = document.getElementById("tradeBalancePercentValue");
+    const balancePercentAmountEl = document.getElementById("tradeBalancePercentAmount");
+    let tradePercentBalance = 0;
+    async function refreshTradePercentBalance() {
+      tradePercentBalance = Number(await checkBalance()) || 0;
+      const pct = Number(balancePercentEl.value) || 0;
+      if (balancePercentAmountEl) balancePercentAmountEl.textContent = `Selected amount: ${(tradePercentBalance * pct / 100).toFixed(2)} USDT`;
+    }
+    balancePercentEl.addEventListener("input", async () => {
+      const pct = Number(balancePercentEl.value) || 0;
+      if (balancePercentValueEl) balancePercentValueEl.textContent = `${pct}%`;
+      await refreshTradePercentBalance();
+      const selected = tradePercentBalance * pct / 100;
+      const amountInput = document.getElementById("amount");
+      amountInput.value = selected.toFixed(2);
+      lastEdit = "usdt";
+      originalAmount = selected;
+      updateOriginalAmountDisplay();
+      syncFromUSDT();
+      if (balancePercentAmountEl) balancePercentAmountEl.textContent = `Selected amount: ${selected.toFixed(2)} USDT`;
+    });
+    refreshTradePercentBalance();
+    window.addEventListener("nexbit-balance-change", refreshTradePercentBalance);
 
     // 恢复上次选中的币种
     const savedCoin = localStorage.getItem(`buysell_coin_${USERID}`);

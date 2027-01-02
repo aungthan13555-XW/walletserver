@@ -565,10 +565,19 @@ function getPlanRecordTotalUSDT(o){
   return amount+(amount*rate/100*days);
 }
 function getPlanRecordTime(o){
-  if(o&&o.time)return String(o.time);
-  const stamp=Number(o&&(o.createdAt||o.startTime)||0);
-  if(!stamp)return "N/A";
-  return new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true,timeZoneName:"short"}).format(new Date(stamp));
+  const raw=o&&o.time;
+  let date=null;
+  if(raw!==undefined&&raw!==null&&String(raw).trim()!==''&&String(raw).trim().toUpperCase()!=='N/A'){
+    const numeric=Number(raw);
+    if(Number.isFinite(numeric)&&numeric>0) date=new Date(numeric<1e12?numeric*1000:numeric);
+    else { const parsed=Date.parse(String(raw)); if(Number.isFinite(parsed)) date=new Date(parsed); }
+  }
+  if(!date||!Number.isFinite(date.getTime())){
+    const stamp=Number(o&&(o.createdAt||o.startTime||o.timestamp)||0);
+    if(stamp>0) date=new Date(stamp<1e12?stamp*1000:stamp);
+  }
+  if(!date||!Number.isFinite(date.getTime()))return "Time unavailable";
+  return new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true,timeZoneName:"short"}).format(date);
 }
 function renderPlanHistoryPage(){
   const box=document.getElementById("planHistoryBox");

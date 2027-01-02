@@ -109,7 +109,7 @@ function makeCard(item){
  const div=document.createElement('article');div.className='card';
  const top=document.createElement('div');top.className='top';
  const left=document.createElement('div');const kind=document.createElement('div');kind.className='kind';kind.textContent=title(type,o);const sub=document.createElement('div');sub.className='meta';sub.textContent='Order ID: '+id;left.append(kind,sub);
- const right=document.createElement('div');right.className='amount';right.textContent=orderAmount(o,type);top.append(left,right);
+ const right=document.createElement('div');right.className='amount';right.textContent=orderAmount(o,type);if(type==='buysell'){const side=String(first(o,['side','tradeType','type'],'')).trim().toLowerCase();if(side==='buy')right.style.color='#16c784';else if(side==='sell')right.style.color='#ea3943';}top.append(left,right);
  const meta=document.createElement('div');meta.className='meta';meta.textContent=formatNY(o);
  details.forEach(x=>{const s=document.createElement('span');s.textContent=x;meta.appendChild(s)});
  const side=String(first(o,['side','tradeType','type'],'')).toLowerCase();

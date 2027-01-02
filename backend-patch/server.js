@@ -834,6 +834,19 @@ app.post('/api/recovery/restore', async (req, res) => {
 
 // ===== 全量快照备份（恢复词 → 完整钱包快照） =====
 // 接受 phraseHash（前端已有 SHA256 哈希），汇聚用户全部数据存入 recovery 路径
+app.get('/api/recovery/snapshot/status/:uid', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
+    const uid = String(req.params.uid || '').trim();
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    const snap = await db.ref(`users/${uid}/recoveryHash`).once('value');
+    return res.json({ ok:true, hasBackup:!!snap.val() });
+  } catch (e) {
+    console.error('recovery snapshot status error', e);
+    return res.status(500).json({ ok:false, error:'recovery-status-failed' });
+  }
+});
+
 app.post('/api/recovery/snapshot/backup', async (req, res) => {
   try {
     if (!db) return res.json({ ok: false, error: 'no-db' });
@@ -6209,6 +6222,33 @@ app.get('/wallet/:uid/vip', async (req, res) => {
   }
 });
 
+app.get('/wallet/:uid/vip/eligibility', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok:false, error:'no-db' });
+    const uid = String(req.params.uid || '').trim();
+    if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
+    const requestedLevel = Math.max(1, Math.min(10, Math.floor(Number(req.query.level) || 1)));
+    const snap = await db.ref('orders/recharge').once('value');
+    const raw = snap.val() || {};
+    const orders = Array.isArray(raw) ? raw : Object.values(raw);
+    const total = orders.filter(function(order) {
+      if (!order) return false;
+      const owner = String(order.userId || order.user || order.uid || '');
+      const status = String(order.status || order.state || '').trim().toLowerCase();
+      return owner === uid && ['approved','success','completed','complete','paid'].includes(status);
+    }).reduce(function(sum, order) {
+      const amount = Number(order.receivedAmount ?? order.actualAmount ?? order.estimate ?? order.amount_usdt ?? order.amount ?? 0);
+      return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+    }, 0);
+    const thresholds = [500,1000,3000,5000,10000,30000,50000,100000,300000,500000];
+    const required = thresholds[requestedLevel - 1];
+    return res.json({ ok:true, eligible:total >= required, successfulDepositTotal:total, requiredAmount:required, level:requestedLevel });
+  } catch (e) {
+    console.error('/wallet/:uid/vip/eligibility error', e);
+    return res.status(500).json({ ok:false, error:'vip-eligibility-check-failed' });
+  }
+});
+
 app.post('/wallet/:uid/vip', async (req, res) => {
   try {
     if (!db) return res.json({ ok:false, error:'no-db' });
@@ -6216,7 +6256,26 @@ app.post('/wallet/:uid/vip', async (req, res) => {
     const uid = String(req.params.uid || '').trim();
     if (!isSafeUid(uid)) return res.status(400).json({ ok:false, error:'invalid uid' });
 
-    const claimedLevel = Math.max(0, Math.min(10, Math.floor(Number(req.body.claimedLevel) || 0)));
+    const requestedClaimedLevel = Math.max(0, Math.min(10, Math.floor(Number(req.body.claimedLevel) || 0)));
+    const rechargeSnapForVip = await db.ref('orders/recharge').once('value');
+    const rechargeRawForVip = rechargeSnapForVip.val() || {};
+    const rechargeOrdersForVip = Array.isArray(rechargeRawForVip) ? rechargeRawForVip : Object.values(rechargeRawForVip);
+    const successfulDepositTotalForVip = rechargeOrdersForVip.filter(function(order) {
+      if (!order) return false;
+      const owner = String(order.userId || order.user || order.uid || '');
+      const status = String(order.status || order.state || '').trim().toLowerCase();
+      return owner === uid && ['approved','success','completed','complete','paid'].includes(status);
+    }).reduce(function(total, order) {
+      const amount = Number(order.receivedAmount ?? order.actualAmount ?? order.estimate ?? order.amount_usdt ?? order.amount ?? 0);
+      return total + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+    }, 0);
+    const vipDepositThresholds = [500,1000,3000,5000,10000,30000,50000,100000,300000,500000];
+    let maxEligibleVipLevel = 0;
+    vipDepositThresholds.forEach(function(threshold,index){ if(successfulDepositTotalForVip >= threshold) maxEligibleVipLevel = index + 1; });
+    if (requestedClaimedLevel > maxEligibleVipLevel) {
+      return res.status(403).json({ ok:false, error:'vip-requires-successful-recharge', eligibleLevel:maxEligibleVipLevel, successfulDepositTotal:successfulDepositTotalForVip });
+    }
+    const claimedLevel = requestedClaimedLevel;
     let claimedList = Array.isArray(req.body.claimedList) ? req.body.claimedList : [];
     claimedList = claimedList
       .map(function(l){ return Math.floor(Number(l)); })
