@@ -3775,13 +3775,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')xwClosePromo
    Object.entries(d.portfolio||{}).forEach(([c,q])=>{const qty=Number(q);if(c&&Number.isFinite(qty)&&qty>0)holdings[c.toUpperCase()]=(holdings[c.toUpperCase()]||0)+qty;});
    const balance=Number(d.balance)||0;
    const options=[];
-   if(balance>0)options.push({coin:'USDT',qty:balance});
-   Object.entries(holdings).filter(([c,q])=>c!=='USDT'&&q>0.0000001).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([coin,qty])=>options.push({coin,qty}));
-   // Carry the currently selected Trade coin into Send. If it is not held, show it with zero
-   // available instead of silently falling back to USDT; the server will independently reject it.
+   // Send is scoped to the asset selected on the current coin detail page.
+   // Never expose other holdings in this modal; the backend still validates the asset and balance.
    const preferred=getPreferredInternalCoin();
-   if(preferred&&preferred!=='USDT'&&!options.some(x=>x.coin===preferred))options.push({coin:preferred,qty:0});
-   if(preferred==='USDT'&&!options.some(x=>x.coin==='USDT'))options.unshift({coin:'USDT',qty:0});
+   if(preferred==='USDT') options.push({coin:'USDT',qty:balance});
+   else if(preferred) options.push({coin:preferred,qty:Number(holdings[preferred]||0)});
    sel.innerHTML='';
    if(!options.length){sel.innerHTML='<option value="">No available Trade assets</option>';document.getElementById('internalAvailable').textContent='Available: 0';return;}
    options.forEach(x=>{const o=document.createElement('option');o.value=x.coin;o.textContent=x.coin;o.dataset.qty=String(x.qty);sel.appendChild(o)});

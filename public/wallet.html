@@ -8277,6 +8277,21 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 })();
 </script>
 
+<script id="xw-v114-disable-longpress-site-menu">
+(function(){
+  function suppress(doc){if(!doc||doc.__xwLongPressBlocked)return;doc.__xwLongPressBlocked=true;
+    const stop=e=>{e.preventDefault();};
+    doc.addEventListener('contextmenu',stop,{capture:true});
+    doc.addEventListener('selectstart',e=>{const t=e.target;if(t&&/^(IMG|SVG|VIDEO|CANVAS)$/.test(t.tagName))e.preventDefault();},{capture:true});
+    doc.addEventListener('touchstart',e=>{if(e.target&&e.target.closest&&e.target.closest('a,button,img,svg,video')){clearTimeout(doc.__xwLongTimer);doc.__xwLongTimer=setTimeout(()=>{doc.__xwLongTriggered=true;},450);}},{capture:true,passive:true});
+    ['touchend','touchmove','touchcancel'].forEach(n=>doc.addEventListener(n,()=>{clearTimeout(doc.__xwLongTimer);doc.__xwLongTriggered=false;},{capture:true,passive:true}));
+  }
+  suppress(document);
+  const frame=document.getElementById('xw-app-frame');
+  if(frame){const apply=()=>{try{suppress(frame.contentDocument);}catch(e){}};frame.addEventListener('load',apply);apply();}
+})();
+</script>
+
 </body>
 </html>
 

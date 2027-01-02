@@ -1092,6 +1092,9 @@ app.post('/api/internal-transfer', async (req, res) => {
       // Re-read the server-calculated Trade holdings while the per-asset lock is held.
       // Never trust the amount/asset list sent by the browser for non-USDT transfers.
       const portfolio = await calcPortfolio(senderUid);
+      if (!Object.prototype.hasOwnProperty.call(portfolio || {}, coin)) {
+        throw new Error(`Selected asset ${coin} is not available in the sender wallet`);
+      }
       const available = Number(portfolio[coin] || 0);
       if (!Number.isFinite(available) || available <= 0 || available + 1e-10 < totalDebit) {
         throw new Error(`Insufficient ${coin} holdings`);
