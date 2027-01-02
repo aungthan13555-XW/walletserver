@@ -8134,7 +8134,33 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 #splash-screen>div:first-child{
   position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
   display:flex!important;align-items:center!important;justify-content:center!important;
-  margin:0!important;transform:none!important;
+  margin:0!important;transform:translateY(-7vh)!important;
+}
+#splash-screen::before,
+#splash-screen::after{
+  content:""!important;
+  position:absolute!important;
+  width:7px!important;height:7px!important;border-radius:50%!important;
+  background:#29b6f6!important;
+  pointer-events:none!important;
+  z-index:1!important;
+  box-shadow:
+    0 0 12px 2px rgba(41,182,246,.55),
+    118px -92px 0 -1px rgba(41,182,246,.9),
+    -142px 74px 0 -2px rgba(41,182,246,.8),
+    174px 168px 0 -2px rgba(41,182,246,.65),
+    -176px -156px 0 -2px rgba(41,182,246,.75),
+    42px 218px 0 -2px rgba(41,182,246,.6);
+  animation:xwSplashParticleDrift 5.5s ease-in-out infinite alternate!important;
+}
+#splash-screen::before{left:22%;top:38%!important;opacity:.8!important;}
+#splash-screen::after{
+  left:76%;top:62%!important;width:5px!important;height:5px!important;
+  animation-duration:7s!important;animation-direction:alternate-reverse!important;
+}
+@keyframes xwSplashParticleDrift{
+  from{transform:translate3d(0,0,0);opacity:.45}
+  to{transform:translate3d(0,-13px,0);opacity:1}
 }
 #splash-screen>div:first-child>img{
   content:url('/assets/xwallet-mark.png')!important;
@@ -8150,7 +8176,7 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
   50%{transform:translate3d(0,-12px,0) scale(1.025)}
 }
 @media(prefers-reduced-motion:reduce){
-  #splash-screen>div:first-child>img{animation:none!important}
+  #splash-screen>div:first-child>img{animation:none!important}#splash-screen::before,#splash-screen::after{animation:none!important}
 }
 </style>
 
@@ -12027,7 +12053,7 @@ html,body{background:#080f20!important}
  function updateRowState(text,backed){var n=el('xw-recovery-row-state');if(n){n.textContent=text;n.style.color=backed?'#72e6bd':'#a9c0e5';n.style.background=backed?'rgba(20,153,111,.14)':'rgba(104,145,196,.12)';n.style.borderColor=backed?'rgba(67,220,169,.35)':'rgba(104,145,196,.28)';}}
  function setModalState(text,backed){var n=el('xw-recovery-backup-state');if(n){n.textContent=text;n.style.color=backed?'#72e6bd':'#b8cbed';n.style.borderColor=backed?'rgba(67,220,169,.35)':'rgba(104,145,196,.3)';n.style.background=backed?'rgba(20,153,111,.14)':'rgba(104,145,196,.12)';}}
  function renderPhrase(value){var grid=el('xw-recovery-phrase-grid');if(!grid)return;grid.innerHTML='';if(!value){var empty=document.createElement('div');empty.className='xw-recovery-empty';empty.textContent='Your recovery words are hidden. Use “View Saved Phrase” or “Re-backup”.';grid.appendChild(empty);return;}value.split(' ').forEach(function(word,i){var item=document.createElement('div');item.style.cssText='padding:9px 7px;border:1px solid #29466e;border-radius:9px;background:#10213b;color:#eaf4ff;font-size:13px;text-align:left';var num=document.createElement('small');num.style.cssText='color:#75bde9;margin-right:6px';num.textContent=String(i+1)+'.';item.appendChild(num);item.appendChild(document.createTextNode(word));grid.appendChild(item);});}
- function syncBackupState(){var uid=getUid(),saved=uid?readLocalBackup(uid):null;if(saved){setModalState('Backed up on this device · encrypted recovery copy available',true);updateRowState('Backed up',true);el('xw-recovery-reveal').style.display='';}else{setModalState('Backup status unavailable on this device',false);updateRowState('Backup status unavailable',false);el('xw-recovery-reveal').style.display='';}return saved;}
+ function syncBackupState(){var uid=getUid(),saved=uid?readLocalBackup(uid):null;if(saved){setModalState('Backed up · encrypted recovery copy available on this device',true);updateRowState('Backed up',true);el('xw-recovery-reveal').style.display='';}else{setModalState('Checking recovery backup status…',false);updateRowState('Checking backup status…',false);el('xw-recovery-reveal').style.display='';if(uid){fetch('/api/recovery/snapshot/status/'+encodeURIComponent(uid),{method:'GET',cache:'no-store',credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){return r.json().then(function(j){return {ok:r.ok,data:j};});}).then(function(result){if(getUid()!==uid)return;if(result.ok&&result.data&&result.data.ok&&result.data.hasBackup){setModalState('Backed up · recovery phrase already linked to this wallet',true);updateRowState('Backed up',true);}else if(result.ok&&result.data&&result.data.ok){setModalState('Not backed up on this wallet',false);updateRowState('Not backed up',false);}else{setModalState('Backup status unavailable',false);updateRowState('Backup status unavailable',false);}}).catch(function(){if(getUid()===uid){setModalState('Backup status unavailable',false);updateRowState('Backup status unavailable',false);}});}}return saved;}
  window.xwRefreshRecoveryBackupState=syncBackupState;
  window.xwOpenRecoveryBackup=async function(){var uid=getUid();if(!uid){alert('Please log in to your X-WALLET account first.');return;}var saved=syncBackupState();el('xw-recovery-backup-password').value='';var serverHasBackup=false;try{var statusRes=await fetch('/api/recovery/snapshot/status/'+encodeURIComponent(uid));var statusData=await statusRes.json();serverHasBackup=!!(statusRes.ok&&statusData&&statusData.ok&&statusData.hasBackup);}catch(statusError){setStatus('xw-recovery-backup-status','Unable to check existing backup status. Please try again before creating a new phrase.',false);show('xw-recovery-backup-modal');return;}if(!saved&&!serverHasBackup&&!phrase){try{phrase=randomWords();phraseWasGeneratedByUser=true;renderPhrase(phrase);el('xw-recovery-save').style.display='';setStatus('xw-recovery-backup-status','Your first recovery phrase is ready. Write down all 12 words, enter the wallet password you created, then select Secure Backup.',true);}catch(e){setStatus('xw-recovery-backup-status',e.message||'Recovery phrase generation failed.',false);}}else{if(!phrase)renderPhrase('');setStatus('xw-recovery-backup-status',saved?'Your encrypted recovery copy is saved on this device. Enter your login password and select “View Saved Phrase” to reveal it.':(serverHasBackup?'A recovery backup already exists on the server, but this device has no encrypted local copy. Do not create a new phrase unless you intend to replace the existing backup.':'No encrypted recovery phrase is stored on this device. Use Re-backup only if you intend to replace an existing phrase.'),!!(saved||serverHasBackup));}show('xw-recovery-backup-modal');};
  window.xwOpenRecoveryRestore=function(){el('xw-recovery-restore-phrase').value='';setStatus('xw-recovery-restore-status','',false);show('xw-recovery-restore-modal');};
