@@ -71,7 +71,7 @@ html[data-xw-theme="light"] .status.success{background:#d9f6eb!important;color:#
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-let allOrders=[],activeFilter='all',currentUid='';
+let allOrders=[],activeFilter='all',currentUid='',currentPage=1;const PAGE_SIZE=5;
 const money=v=>{const n=Number(v);return Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:8}):'—'};
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:8}):'—'};
 function first(o,keys,fallback='—'){for(const k of keys){if(o&&o[k]!==undefined&&o[k]!==null&&o[k]!=='')return o[k]}return fallback}
@@ -125,10 +125,12 @@ function makeCard(item){
  div.append(top,meta);return div;
 }
 function render(){
- const list=activeFilter==='all'?allOrders:allOrders.filter(x=>x.type===activeFilter);
+ const list=(activeFilter==='all'?allOrders:allOrders.filter(x=>x.type===activeFilter)).slice().sort((a,b)=>timestamp(b.data)-timestamp(a.data));
  $('orders').replaceChildren();
  if(!list.length){const e=document.createElement('div');e.className='empty';e.textContent='No '+(activeFilter==='all'?'':activeFilter+' ')+'orders found.';$('orders').append(e);return}
- list.slice().sort((a,b)=>timestamp(b.data)-timestamp(a.data)).forEach(x=>$('orders').append(makeCard(x)));
+ const pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));currentPage=Math.min(Math.max(1,currentPage),pages);
+ list.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE).forEach(x=>$('orders').append(makeCard(x)));
+ if(pages>1){const nav=document.createElement('div');nav.className='order-pagination';nav.style.cssText='display:flex;justify-content:center;align-items:center;gap:12px;margin:14px 0';const prev=document.createElement('button');prev.className='refresh';prev.textContent='‹ Previous';prev.disabled=currentPage===1;prev.onclick=()=>{currentPage--;render()};const label=document.createElement('span');label.style.cssText='color:var(--muted);font-size:12px';label.textContent='Page '+currentPage+' / '+pages;const next=document.createElement('button');next.className='refresh';next.textContent='Next ›';next.disabled=currentPage===pages;next.onclick=()=>{currentPage++;render()};nav.append(prev,label,next);$('orders').append(nav)}
 }
 function add(type,arr){if(!Array.isArray(arr))return;arr.forEach(o=>{if(o&&typeof o==='object')allOrders.push({type,data:o})})}
 function safeArray(key){try{const x=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(x)?x:[]}catch(e){return []}}
@@ -143,23 +145,24 @@ async function load(){
    fetch('/api/sync/'+encodeURIComponent(currentUid),{cache:'no-store'})
   ]);
   if(r1.ok){const d=await r1.json();add('recharge',d.recharge);add('withdraw',d.withdraw);add('swap',d.swap);add('buysell',d.buysell);add('loans',d.loans);add('checkin',d.checkins);add('roulette',d.roulette);add('referral',d.referrals)}
-  if(r2.ok){const d=await r2.json();if(d&&d.ok&&d.orders){if(!allOrders.some(x=>x.type==='recharge'))add('recharge',d.orders.recharge);if(!allOrders.some(x=>x.type==='withdraw'))add('withdraw',d.orders.withdraw);if(!allOrders.some(x=>x.type==='swap'))add('swap',d.orders.swap);if(!allOrders.some(x=>x.type==='buysell'))add('buysell',d.orders.buysell);add('plan',d.orders.plan);add('transfers',d.orders.transfers)}}
+  if(r2.ok){const d=await r2.json();if(d&&d.ok&&d.orders){if(!allOrders.some(x=>x.type==='recharge'))add('recharge',d.orders.recharge);if(!allOrders.some(x=>x.type==='withdraw'))add('withdraw',d.orders.withdraw);if(!allOrders.some(x=>x.type==='swap'))add('swap',d.orders.swap);if(!allOrders.some(x=>x.type==='buysell'))add('buysell',d.orders.buysell);add('plan',d.orders.plan);add('transfers',d.orders.transfers);add('checkin',d.orders.checkins);add('roulette',d.orders.roulette);add('referral',d.orders.referrals)}}
  }catch(e){console.warn('[Order] API read error',e)}
- // Merge local histories for reward categories as well: older check-in, roulette and referral entries may predate server sync.
+ // Local device records are only used as fallback for existing locally stored history.
  const localMap={recharge:'recharge_history',withdraw:'withdraw_history',swap:'convert_history',buysell:'buysell_history',checkin:'checkin_history',roulette:'roulette_history',referral:'referral_history'};
  Object.keys(localMap).forEach(type=>add(type,safeArray(localMap[type])));
  // Plan is intentionally read-only and device-local; no Plan data is written or changed.
  const plan=safeArray('plan_history');const planIds=new Set(allOrders.filter(x=>x.type==='plan').map(x=>String(first(x.data,['orderId','id'],'') )));
  plan.filter(o=>!planIds.has(String(first(o,['orderId','id'],'__local__')))).forEach(o=>allOrders.push({type:'plan',data:o}));
  // Deduplicate API/local overlaps by stable order id.
- const seen=new Set();allOrders=allOrders.filter(x=>{const o=x.data||{};const id=String(first(o,['orderId','id','tradeId','transactionId'],''));const fallback=[first(o,['timestamp','createdAt','time','date'],''),first(o,['amount','reward','commission','bonusAmount'],''),first(o,['day','count','inviteeUid','buyer','uid','userId'],'' )].join('|');const k=x.type+':'+(id||fallback||JSON.stringify(o));if(seen.has(k))return false;seen.add(k);return true});
+ const seen=new Set();allOrders=allOrders.filter(x=>{const id=String(first(x.data,['orderId','id','tradeId','transactionId'],''));const k=x.type+':'+(id||JSON.stringify(x.data));if(seen.has(k))return false;seen.add(k);return true});
+ currentPage=1;
  $('totalCount').textContent=String(allOrders.length);
  const inTotal=allOrders.filter(x=>x.type==='recharge').reduce((s,x)=>s+Number(first(x.data,['estimate','usdtAmount','amount_usdt','total','amount','value'],0)||0),0);
  const outTotal=allOrders.filter(x=>x.type==='withdraw').reduce((s,x)=>s+Number(first(x.data,['amount','amount_usdt','usdtAmount','value'],0)||0),0);
  $('totalIn').textContent='$'+money(inTotal);$('totalOut').textContent='$'+money(outTotal);
  render();
 }
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-filter]');if(!b)return;activeFilter=b.dataset.filter;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));render()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-filter]');if(!b)return;activeFilter=b.dataset.filter;currentPage=1;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));render()});
 $('refresh').addEventListener('click',load);
 function applyOrderTheme(mode){const m=mode||localStorage.getItem('xw_theme_mode')||'dark';const light=m==='light'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.dataset.xwTheme=m;document.documentElement.style.setProperty('--bg',light?'#f4f7fb':'#080f20');document.documentElement.style.setProperty('--panel',light?'#ffffff':'#111d33');document.documentElement.style.setProperty('--line',light?'#d5dfec':'#263b5c');document.documentElement.style.setProperty('--muted',light?'#53657d':'#91a3bd');document.documentElement.style.setProperty('--fg',light?'#17243a':'#edf5ff');document.documentElement.style.setProperty('--card',light?'#ffffff':'#0e192b');document.documentElement.style.setProperty('--tab',light?'#e8eef6':'#101d31');document.querySelectorAll('.sum,.card,.tab,.refresh').forEach(el=>{if(light){el.style.color='#17243a';el.style.borderColor='#d5dfec'}else{el.style.color='';el.style.borderColor=''}})}
 applyOrderTheme();window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='XW_PREFERENCES')applyOrderTheme(e.data.theme)});window.addEventListener('storage',e=>{if(e.key==='xw_theme_mode')applyOrderTheme(e.newValue)});window.parent!==window&&window.parent.postMessage({type:'XW_PREFERENCES_READY'},location.origin);

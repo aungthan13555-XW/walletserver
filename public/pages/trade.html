@@ -5830,14 +5830,14 @@ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!import
 
 <style id="xw-trade-button-size-adjustment">
 #tradeBtn.trade-btn{
-  min-height:58px!important;
-  padding:15px 22px!important;
-  font-size:18px!important;
+  min-height:48px!important;
+  padding:10px 16px!important;
+  font-size:15px!important;
   font-weight:700!important;
   border-radius:13px!important;
 }
 @media(max-width:480px){
-  #tradeBtn.trade-btn{min-height:60px!important;font-size:19px!important;}
+  #tradeBtn.trade-btn{min-height:48px!important;padding:10px 16px!important;font-size:15px!important;}
 }
 </style>
 
@@ -5900,5 +5900,4 @@ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!import
 (function(){function sync(){var wrap=document.getElementById('tradeBalancePercentTrackWrap'),range=document.getElementById('tradeBalancePercent'),bubble=document.getElementById('tradeBalancePercentValue');if(!wrap||!range)return;var pct=Math.max(0,Math.min(100,Number(range.value)||0));wrap.querySelectorAll('.xw-percent-marker').forEach(function(n){n.classList.toggle('is-nearest',Number(n.dataset.marker)===pct)});if(bubble){bubble.textContent=pct+'%';var usable=Math.max(0,wrap.clientWidth-38);bubble.style.left=(19+usable*pct/100)+'px';}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sync,{once:true});else sync();window.addEventListener('resize',sync);})();
 </script>
 
-<style id="xw-v114-trade-button-neutral-compact">#tradeBtn.trade-btn{min-height:48px!important;height:48px!important;padding:9px 18px!important;font-size:17px!important;border:2px solid #29b9f2!important;background:#10213b!important;color:#35bdf2!important;box-shadow:none!important;filter:none!important;text-shadow:none!important}#tradeBtn.trade-btn:hover,#tradeBtn.trade-btn:focus{box-shadow:none!important;filter:none!important;background:#142a49!important}@media(max-width:480px){#tradeBtn.trade-btn{min-height:48px!important;height:48px!important;font-size:17px!important}}
-</style>
+<style id="xw-trade-button-blue-no-glow">#tradeBtn.trade-btn{box-shadow:none!important;text-shadow:none!important;filter:none!important;min-height:48px!important;padding:10px 16px!important;font-size:15px!important;background:#102b4b!important;border:1px solid #258bd5!important;color:#eaf5ff!important;}@media(max-width:480px){#tradeBtn.trade-btn{min-height:46px!important;padding:9px 14px!important;font-size:14px!important;}}</style>

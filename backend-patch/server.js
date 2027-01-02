@@ -1713,6 +1713,23 @@ app.post('/api/ai/history/:uid', async (req, res) => {
   } catch(e) { console.error('POST /api/ai/history error',e); return res.status(500).json({ok:false,error:'history-save-failed'}); }
 });
 
+/* Public X-WALLET announcement feed: reads active ads published by Crypto Management. */
+app.get('/api/frontend-ads', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok:false, error:'database_unavailable', ads:[] });
+    const snap = await db.ref('frontend_ads').once('value');
+    const raw = snap.val() || {};
+    const ads = Object.entries(raw).map(([id, ad]) => ({ id, ...(ad || {}) }))
+      .filter(ad => ad.active === true)
+      .sort((a,b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0));
+    res.set('Cache-Control','no-store');
+    return res.json({ ok:true, ads });
+  } catch (e) {
+    console.error('[XW announcements] read failed:', e);
+    return res.status(503).json({ ok:false, error:'announcements_unavailable', ads:[] });
+  }
+});
+
 app.get('/api/user/orders', async (req, res) => {
   try {
     if (!db) return res.status(500).json({ ok: false, error: 'Database not connected' });
@@ -1721,7 +1738,7 @@ app.get('/api/user/orders', async (req, res) => {
     if (!uid) return res.status(400).json({ ok: false, error: 'missing userId' });
     if (!isSafeUid(uid)) return res.status(400).json({ ok: false, error: 'invalid uid' });
 
-    const match = (o) => o && (String(o.userId || o.user || o.uid || o.inviterUid || o.referrerUid || '') === String(uid));
+    const match = (o) => o && (String(o.userId || o.user || o.uid || '') === String(uid));
 
     const [rechargeSnap, withdrawSnap, buysellSnap, loansSnap, swapSnap, planSnap] =
       await Promise.all([
@@ -1755,14 +1772,10 @@ app.get('/api/user/orders', async (req, res) => {
     ]);
     const transfers = transferSnap.exists() ? Object.entries(transferSnap.val() || {}).map(([key,row])=>({ ...row, orderId:row.orderId||row.transferId||key })).sort((a,b)=>Number(b.timestamp||0)-Number(a.timestamp||0)) : [];
     const userData = userSnap.exists() ? (userSnap.val() || {}) : {};
-    const checkinMap = new Map();
-    Object.entries(userData.checkinRecords || {}).forEach(([id,row])=>{const r=row||{};const item={...r,id:String(r.orderId||r.id||id),timestamp:Number(r.timestamp||r.createdAt||0),source:'daily_checkin'};checkinMap.set(item.id,item);});
-    const dailyState=userData.dailyCheckinState||{};
-    (Array.isArray(dailyState.checkinHistory)?dailyState.checkinHistory:[]).forEach((r,index)=>{const row=r||{};const ts=Number(row.timestamp||row.createdAt||0)||Date.parse(String(row.date||''))||0;const id=String(row.orderId||row.id||('daily-state-'+ts+'-'+index));if(!checkinMap.has(id))checkinMap.set(id,{...row,id,timestamp:ts,source:'daily_checkin'});});
-    const checkins=Array.from(checkinMap.values()).sort((a,b)=>b.timestamp-a.timestamp);
+    const checkins = Object.entries(userData.checkinRecords || {}).map(([id,row])=>({ ...(row||{}), id, timestamp:Number((row||{}).timestamp||0), source:'daily_checkin' })).sort((a,b)=>b.timestamp-a.timestamp);
     const bonusRaw = bonusSnap.exists() ? bonusSnap.val() : {};
     const bonusRows = Array.isArray(bonusRaw) ? bonusRaw.map((row,index)=>[String(index),row]) : Object.entries(bonusRaw || {});
-    const roulette = bonusRows.filter(([,row])=>row && String(row.uid||row.userId||row.user||'')===uid && /lucky_wheel|lucky.?roulette|roulette|spin.?wheel/i.test(String(row.type||row.source||row.category||row.event||''))).map(([id,row])=>({ ...row, id, timestamp:Number(row.timestamp||row.time||row.createdAt||0), source:'lucky_roulette' })).sort((a,b)=>b.timestamp-a.timestamp);
+    const roulette = bonusRows.filter(([,row])=>row && String(row.uid||row.userId||row.user||'')===uid && /lucky_wheel|roulette/i.test(String(row.type||row.source||''))).map(([id,row])=>({ ...row, id, timestamp:Number(row.timestamp||row.time||row.createdAt||0), source:'lucky_roulette' })).sort((a,b)=>b.timestamp-a.timestamp);
     const referralRaw = referralSnap.exists() ? referralSnap.val() : {};
     const referrals = Object.entries(referralRaw || {}).map(([id,row])=>({ ...(row||{}), id, timestamp:Number((row||{}).createdAt||(row||{}).timestamp||0), source:'referral_commission' }));
     const planCommissionRaw = planCommissionSnap.exists() ? planCommissionSnap.val() : {};
@@ -1787,19 +1800,6 @@ app.get('/api/user/orders', async (req, res) => {
     console.error('/api/user/orders error', e);
     return res.status(500).json({ ok: false, error: e.message });
   }
-});
-
-// Public active frontend announcements shared with Crypto Management admin.
-app.get('/api/frontend-ads', async (req,res)=>{
-  try {
-    const snap=await db.ref('frontend_ads').once('value');
-    const raw=snap.val()||{};
-    const ads=Object.entries(raw).map(([id,row])=>({id,...(row||{})}))
-      .filter(a=>a.active===true)
-      .sort((a,b)=>Number(b.updatedAt||b.createdAt||0)-Number(a.updatedAt||a.createdAt||0));
-    res.set('Cache-Control','no-store');
-    return res.json({ok:true,ads});
-  } catch(e) { console.error('[frontend-ads] read failed',e); return res.status(503).json({ok:false,error:'ads_unavailable'}); }
 });
 
 // 同步币种持有接口

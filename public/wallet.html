@@ -8288,23 +8288,49 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 </script>
 
 
-<div id="xw-frontend-announcement-modal" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:2147483000;background:rgba(3,8,20,.88);align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
-  <div style="position:relative;width:min(440px,94vw);max-height:88vh;overflow:auto;border:1px solid #294b76;border-radius:20px;background:#10213b;color:#edf5ff;box-shadow:0 18px 60px rgba(0,0,0,.55);padding:14px">
-    <button type="button" id="xw-frontend-announcement-close" aria-label="Close" style="position:absolute;right:12px;top:10px;z-index:2;border:0;background:rgba(8,15,32,.78);color:#fff;border-radius:50%;width:34px;height:34px;font-size:22px">×</button>
-    <div id="xw-frontend-announcement-image-wrap" style="display:none;position:relative;border-radius:13px;overflow:hidden;margin-bottom:12px;background:#080f20">
-      <img id="xw-frontend-announcement-image" alt="Announcement" style="display:block;width:100%;max-height:340px;object-fit:cover">
-      <div id="xw-frontend-announcement-image-title" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:22px;background:rgba(3,9,24,.22);color:#fff;font-size:22px;font-weight:800;text-shadow:0 2px 8px #000"></div>
-    </div>
-    <h2 id="xw-frontend-announcement-title" style="margin:8px 42px 10px 4px;color:#f3f8ff;font-size:21px"></h2>
-    <div id="xw-frontend-announcement-message" style="white-space:pre-wrap;line-height:1.55;color:#c7d7ed;padding:4px"></div>
-    <div id="xw-frontend-announcement-buttons" style="display:flex;gap:10px;margin-top:18px"></div>
-  </div>
-</div>
-<script id="xw-frontend-announcement-loader">
-(function(){'use strict';var modal=document.getElementById('xw-frontend-announcement-modal');if(!modal)return;var closed=false,ads=[];function close(){closed=true;modal.style.display='none';modal.setAttribute('aria-hidden','true')}document.getElementById('xw-frontend-announcement-close').addEventListener('click',close);modal.addEventListener('click',function(e){if(e.target===modal)close()});function render(ad){if(!ad||!ad.id)return;var key='xw_frontend_ad_seen_'+String(ad.id);try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1')}catch(e){}var img=ad.imageData||ad.imageUrl||'';var wrap=document.getElementById('xw-frontend-announcement-image-wrap');var image=document.getElementById('xw-frontend-announcement-image');var title=document.getElementById('xw-frontend-announcement-title');var overlay=document.getElementById('xw-frontend-announcement-image-title');title.textContent=String(ad.title||'Announcement');document.getElementById('xw-frontend-announcement-message').textContent=String(ad.message||'');if(img){image.src=img;wrap.style.display='block';overlay.textContent=String(ad.title||'')}else{wrap.style.display='none';image.removeAttribute('src')}var buttons=document.getElementById('xw-frontend-announcement-buttons');buttons.replaceChildren();(Array.isArray(ad.buttons)?ad.buttons:[]).slice(0,2).forEach(function(b){if(!b||!b.label||!b.url)return;var a=document.createElement('a');a.textContent=String(b.label);a.href=String(b.url);a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='flex:1;min-width:0;text-align:center;text-decoration:none;padding:12px 8px;border-radius:11px;background:linear-gradient(110deg,#08bde8,#267fe0);color:#fff;font-weight:700;box-sizing:border-box';buttons.appendChild(a)});modal.style.display='flex';modal.setAttribute('aria-hidden','false')}
-function fetchAds(){fetch('/api/frontend-ads',{cache:'no-store',credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('ads request failed');return r.json()}).then(function(d){ads=d&&Array.isArray(d.ads)?d.ads.filter(function(a){return a&&a.active===true}):[];if(!ads.length)return;setTimeout(function(){if(!closed&&modal.style.display!=='flex')render(ads[0])},5000)}).catch(function(e){console.warn('[XW announcement]',e.message)})}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fetchAds,{once:true});else fetchAds();})();
+<style id="xw-announcement-modal-style">
+#xw-announcement-modal{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(2,8,20,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#xw-announcement-modal.is-open{display:flex}
+#xw-announcement-modal .xw-announcement-card{position:relative;width:min(760px,94vw);max-height:88vh;overflow:auto;background:#102440;border:1px solid #31577f;border-radius:22px;padding:22px;color:#f2f7ff;box-shadow:0 18px 55px rgba(0,0,0,.45)}
+#xw-announcement-modal .xw-announcement-title{text-align:center;font-size:clamp(21px,4vw,32px);font-weight:800;letter-spacing:.2px;line-height:1.25;margin:0 42px 16px}
+#xw-announcement-modal .xw-announcement-image{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:14px;margin:0 auto;background:#0a1729}
+#xw-announcement-modal .xw-announcement-message{text-align:center;white-space:pre-wrap;line-height:1.55;margin:14px 4px;color:#dbeafe}
+#xw-announcement-modal .xw-announcement-nav{display:flex;justify-content:center;align-items:center;gap:14px;margin:16px auto 0}
+#xw-announcement-modal button{border:1px solid #3973a8;border-radius:10px;background:#173b63;color:#fff;padding:9px 17px;font-weight:700;cursor:pointer}
+#xw-announcement-modal .xw-announcement-close{position:absolute;right:12px;top:12px;width:38px;height:38px;border-radius:50%;padding:0;font-size:23px;background:#0b1b31}
+#xw-announcement-modal .xw-announcement-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:12px}
+@media(max-width:520px){#xw-announcement-modal .xw-announcement-card{padding:16px;border-radius:17px}#xw-announcement-modal .xw-announcement-image{max-height:48vh}}
+</style>
+<div id="xw-announcement-modal" aria-hidden="true"><div class="xw-announcement-card" role="dialog" aria-modal="true" aria-label="X-WALLET Announcement"><button class="xw-announcement-close" type="button" aria-label="Close">×</button><h2 class="xw-announcement-title"></h2><img class="xw-announcement-image" alt="Announcement"><div class="xw-announcement-message"></div><div class="xw-announcement-nav"><button type="button" class="xw-announcement-prev" aria-label="Previous announcement">‹ Previous</button><span class="xw-announcement-count"></span><button type="button" class="xw-announcement-next" aria-label="Next announcement">Next ›</button></div><div class="xw-announcement-actions"></div></div></div>
+<script id="xw-announcement-modal-controller">
+(function(){'use strict';
+  var KEY='xw_announcement_shown_session_v1';
+  function start(){
+    if(sessionStorage.getItem(KEY)==='1')return;
+    window.setTimeout(async function(){
+      if(sessionStorage.getItem(KEY)==='1')return;
+      try{
+        var response=await fetch('/api/frontend-ads',{cache:'no-store',headers:{'Accept':'application/json'}});
+        if(!response.ok)throw new Error('announcement feed unavailable');
+        var payload=await response.json();
+        var ads=Array.isArray(payload.ads)?payload.ads.filter(function(a){return a&&a.active===true}):[];
+        if(!ads.length)return;
+        var root=document.getElementById('xw-announcement-modal');if(!root)return;
+        var title=root.querySelector('.xw-announcement-title'),img=root.querySelector('.xw-announcement-image'),message=root.querySelector('.xw-announcement-message'),count=root.querySelector('.xw-announcement-count'),actions=root.querySelector('.xw-announcement-actions');
+        var index=0;
+        function draw(){var ad=ads[index]||{};title.textContent=String(ad.title||'Announcement');message.textContent=String(ad.message||'');if(ad.imageData){img.src=ad.imageData;img.style.display='block'}else{img.removeAttribute('src');img.style.display='none'}count.textContent=(index+1)+' / '+ads.length;root.querySelector('.xw-announcement-prev').disabled=ads.length<2;root.querySelector('.xw-announcement-next').disabled=ads.length<2;actions.replaceChildren();(Array.isArray(ad.buttons)?ad.buttons:[]).slice(0,2).forEach(function(b){if(!b||!b.label||!b.url)return;var button=document.createElement('button');button.type='button';button.textContent=String(b.label);button.addEventListener('click',function(){try{var u=new URL(String(b.url),location.origin);if(u.origin===location.origin||u.protocol==='https:')window.open(u.href,'_blank','noopener,noreferrer')}catch(e){}});actions.appendChild(button)});}
+        function close(){root.classList.remove('is-open');root.setAttribute('aria-hidden','true');}
+        root.querySelector('.xw-announcement-close').onclick=close;
+        root.querySelector('.xw-announcement-prev').onclick=function(){index=(index-1+ads.length)%ads.length;draw()};
+        root.querySelector('.xw-announcement-next').onclick=function(){index=(index+1)%ads.length;draw()};
+        root.addEventListener('click',function(e){if(e.target===root)close()});
+        draw();root.classList.add('is-open');root.setAttribute('aria-hidden','false');sessionStorage.setItem(KEY,'1');
+      }catch(e){console.warn('[XW announcement]',e)}
+    },5000);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
 </script>
-
 </body>
 </html>
 
