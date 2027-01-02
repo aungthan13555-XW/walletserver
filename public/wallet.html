@@ -1659,7 +1659,7 @@ closeEditView();
                     document.getElementById('lock-title').innerText = 'Enter New Passcode';
                     return;
                 }
-                alert("Passcode changed successfully!");
+                window.xwShowPasscodeSuccessDialog();
                 // 成功修改密码，同步重置错误计数器
                 wrongCount = 0;
                 localStorage.setItem('pass_wrong_count_v4', "0");
@@ -2759,7 +2759,7 @@ async function processPasscode() {
         updateDots();
         lockMode = 'unlock';
 
-        alert('Passcode changed successfully!');
+        window.xwShowPasscodeSuccessDialog();
         closeLockUI();
         return;
     }
@@ -8097,7 +8097,35 @@ document.addEventListener('DOMContentLoaded',function(){var section=document.get
 }
 </style>
 
-</body>
+<style id="xw-passcode-success-dialog-theme">
+#xw-passcode-success-overlay{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(3,10,24,.78);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#xw-passcode-success-overlay .xw-passcode-success-card{width:min(100%,420px);box-sizing:border-box;padding:22px 20px;border:1px solid rgba(56,189,248,.42);border-radius:18px;background:linear-gradient(155deg,#142944 0%,#0b192e 70%,#081326 100%);box-shadow:0 18px 50px rgba(0,0,0,.48);color:#edf6ff;text-align:left}
+#xw-passcode-success-overlay .xw-passcode-success-title{font-size:18px;line-height:1.45;font-weight:700;color:#edf6ff}
+#xw-passcode-success-overlay .xw-passcode-success-mark{width:42px;height:42px;margin:0 0 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(14,203,129,.16);color:#36d99a;font-size:25px}
+#xw-passcode-success-overlay button{display:block;width:100%;margin-top:20px;padding:12px 16px;border:1px solid #2588bb;border-radius:10px;background:linear-gradient(110deg,#08b8e8,#2878ed);color:#fff;font-size:15px;font-weight:700}
+</style>
+<div id="xw-passcode-success-overlay" role="dialog" aria-modal="true" aria-labelledby="xw-passcode-success-title">
+ <div class="xw-passcode-success-card">
+  <div class="xw-passcode-success-mark" aria-hidden="true">✓</div>
+  <div class="xw-passcode-success-title" id="xw-passcode-success-title">Passcode changed successfully!</div>
+  <button type="button" id="xw-passcode-success-close">Continue</button>
+ </div>
+</div>
+<script id="xw-passcode-success-dialog-controller">
+(function(){
+ const overlay=document.getElementById('xw-passcode-success-overlay');
+ const close=document.getElementById('xw-passcode-success-close');
+ window.xwShowPasscodeSuccessDialog=function(){
+  if(!overlay)return;
+  overlay.style.display='flex';
+  if(close)close.focus();
+ };
+ function dismiss(){if(overlay)overlay.style.display='none';}
+ if(close)close.addEventListener('click',dismiss);
+ if(overlay)overlay.addEventListener('click',function(e){if(e.target===overlay)dismiss();});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&overlay&&overlay.style.display==='flex')dismiss();});
+})();
+</script></body>
 </html>
 
 <style id="strikingly-full-inject">
